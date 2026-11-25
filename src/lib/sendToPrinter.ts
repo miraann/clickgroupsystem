@@ -95,6 +95,30 @@ export async function sendPrinterBytes(p: PrinterDispatch): Promise<void> {
   throw new Error(`Unsupported printer connection: ${connectionType || 'none set'}`)
 }
 
+/**
+ * POST a job to one of the /api/print/* routes and print the ESC/POS bytes it
+ * returns on the printer it picked. Throws the route's error, or `notSetUp`
+ * when it sends back no job without saying why.
+ */
+export async function printViaRoute(route: string, body: unknown, notSetUp: string): Promise<void> {
+  const res  = await fetch(route, {
+    method:  'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body:    JSON.stringify(body),
+  })
+  const json = await res.json().catch(() => null)
+  if (!json?.ok || !json.bytes) throw new Error(json?.error ?? notSetUp)
+
+  await sendPrinterBytes({
+    bytes:          json.bytes,
+    connectionType: json.connectionType ?? '',
+    printerName:    json.printerName ?? null,
+    ipAddress:      json.ipAddress ?? null,
+    btAddress:      json.btAddress ?? null,
+    port:           json.port ?? 9100,
+  })
+}
+
 async function sendViaWebBluetooth(rawBytes: Uint8Array): Promise<void> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const bt = typeof navigator !== 'undefined' ? (navigator as any).bluetooth : null

@@ -1,7 +1,7 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { pickPrinter } from '@/lib/printerPurpose'
+import { pickPrinter, activePrinters } from '@/lib/printerPurpose'
 import { type ReceiptSettings, DEFAULT_RS } from './types'
 
 interface Params {
@@ -60,11 +60,7 @@ export function useInvoiceData({
           .select('order_num')
           .eq('id', orderId)
           .maybeSingle(),
-        supabase.from('printers')
-          .select('*')
-          .eq('restaurant_id', restaurantId)
-          .eq('active', true)
-          .order('sort_order'),
+        activePrinters(supabase, restaurantId),
       ])
 
       const printer = pickPrinter(printerRows, 'receipt')

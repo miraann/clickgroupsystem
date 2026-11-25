@@ -1,22 +1,9 @@
-// Shared ESC/POS raster-bitmap primitives — used for the logo/QR bitmaps and
-// for rendering whole lines of text to an image (see kurdishRender.ts) on
-// printers whose font ROM can't render a given script.
+// Shared ESC/POS raster-bitmap primitives — used for the logo bitmap and for
+// rendering whole lines of text to an image (see kurdishRender.ts) on
+// printers whose font ROM can't render a given script. The GS v 0 command
+// wrapper itself (gsv0) is in commands.ts.
 import { GlobalFonts } from '@napi-rs/canvas'
 import { KURDISH_FONT_B64 } from './fonts/embedded'
-
-// ESC/POS GS v 0 raster bitmap command wrapper.
-export function gsv0(pixels: Uint8Array, widthPx: number, heightPx: number): Uint8Array {
-  const bytesPerRow = Math.ceil(widthPx / 8)
-  const header = new Uint8Array([
-    0x1d, 0x76, 0x30, 0x00,
-    bytesPerRow & 0xff, (bytesPerRow >> 8) & 0xff,
-    heightPx   & 0xff, (heightPx   >> 8) & 0xff,
-  ])
-  const out = new Uint8Array(header.length + pixels.length)
-  out.set(header, 0)
-  out.set(pixels, header.length)
-  return out
-}
 
 // Packs a 1-byte-per-pixel greyscale buffer into 1-bit-per-pixel MSB-first
 // rows, as GS v 0 expects. Used for the logo bitmap (sharp raw greyscale output).

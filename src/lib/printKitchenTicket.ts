@@ -1,4 +1,4 @@
-import { sendPrinterBytes } from '@/lib/sendToPrinter'
+import { printViaRoute } from '@/lib/sendToPrinter'
 
 interface KitchenTicketParams {
   restaurantId: string
@@ -18,20 +18,5 @@ export async function printKitchenTicket(params: KitchenTicketParams): Promise<v
   const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
   const dateStr = now.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })
 
-  const res  = await fetch('/api/print/kitchen', {
-    method:  'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body:    JSON.stringify({ ...params, timeStr, dateStr }),
-  })
-  const json = await res.json().catch(() => null)
-  if (!json?.ok || !json.bytes) throw new Error(json?.error ?? 'Kitchen printer is not set up')
-
-  await sendPrinterBytes({
-    bytes:          json.bytes,
-    connectionType: json.connectionType ?? '',
-    printerName:    json.printerName ?? null,
-    ipAddress:      json.ipAddress ?? null,
-    btAddress:      json.btAddress ?? null,
-    port:           json.port ?? 9100,
-  })
+  await printViaRoute('/api/print/kitchen', { ...params, timeStr, dateStr }, 'Kitchen printer is not set up')
 }

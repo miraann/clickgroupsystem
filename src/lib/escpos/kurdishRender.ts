@@ -3,7 +3,8 @@
 // Arabic font ROM (see raster.ts for why). One image per block keeps the
 // render cost to 1-2 canvas draws per receipt instead of one per line.
 import { createCanvas, type SKRSContext2D } from '@napi-rs/canvas'
-import { gsv0, packMonochromeRgba, ensureKurdishFontsRegistered, KU_FONT_FAMILY } from './raster'
+import { gsv0 } from './commands'
+import { packMonochromeRgba, ensureKurdishFontsRegistered, KU_FONT_FAMILY } from './raster'
 
 export type KuLine =
   | { t: 'center'; text: string; size?: 'normal' | 'wide' | 'tall' }

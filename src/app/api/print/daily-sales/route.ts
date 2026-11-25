@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { buildDailySalesReportBytes, DailySalesReportPayload } from '@/lib/escpos'
-import { pickPrinter } from '@/lib/printerPurpose'
+import { pickPrinter, activePrinters } from '@/lib/printerPurpose'
+import { printJobResponse, printErrorResponse } from '@/lib/printJobResponse'
 import { requireRestaurant } from '@/lib/api-auth'
 import { rateLimit } from '@/lib/rate-limit'
 
@@ -27,12 +28,7 @@ export async function POST(req: NextRequest) {
     const { error: authError } = await requireRestaurant(restaurantId)
     if (authError) return authError
 
-    const { data: printerRows } = await supabase
-      .from('printers')
-      .select('*')
-      .eq('restaurant_id', restaurantId)
-      .eq('active', true)
-      .order('sort_order')
+    const { data: printerRows } = await activePrinters(supabase, restaurantId)
 
     // A dedicated "Daily Sales" printer if one is set, else the receipt printer.
     const printer = pickPrinter(printerRows, ['report', 'receipt'])
@@ -67,17 +63,8 @@ export async function POST(req: NextRequest) {
 
     const bytes = await buildDailySalesReportBytes(payload)
 
-    return NextResponse.json({
-      ok:             true,
-      bytes:          Buffer.from(bytes).toString('base64'),
-      connectionType: p.connection_type,
-      printerName:    p.name,
-      ipAddress:      p.ip_address ?? null,
-      port:           p.port       ?? 9100,
-      btAddress:      p.bt_address ?? null,
-    })
+    return printJobResponse(bytes, p)
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error'
-    return NextResponse.json({ ok: false, error: message }, { status: 500 })
+    return printErrorResponse(err)
   }
 }

@@ -58,3 +58,19 @@ export function concat(...arrays: Uint8Array[]): Uint8Array {
   for (const a of arrays) { out.set(a, offset); offset += a.length }
   return out
 }
+
+// ESC/POS GS v 0 raster bitmap command wrapper. Lives here rather than in
+// raster.ts so callers that only need it (QR codes) don't load the canvas
+// addon and the embedded Kurdish font that raster.ts pulls in.
+export function gsv0(pixels: Uint8Array, widthPx: number, heightPx: number): Uint8Array {
+  const bytesPerRow = Math.ceil(widthPx / 8)
+  const header = new Uint8Array([
+    0x1d, 0x76, 0x30, 0x00,
+    bytesPerRow & 0xff, (bytesPerRow >> 8) & 0xff,
+    heightPx   & 0xff, (heightPx   >> 8) & 0xff,
+  ])
+  const out = new Uint8Array(header.length + pixels.length)
+  out.set(header, 0)
+  out.set(pixels, header.length)
+  return out
+}

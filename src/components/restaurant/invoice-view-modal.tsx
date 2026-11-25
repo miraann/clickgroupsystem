@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
 import { enqueuePrint } from '@/lib/printQueue'
 import { printReceiptBytes, reprintBodyFromInvoice } from '@/lib/printReceipt'
-import { pickPrinter } from '@/lib/printerPurpose'
+import { pickPrinter, activePrinters } from '@/lib/printerPurpose'
 import { ERR_IP_NEEDS_APP } from '@/lib/sendToPrinter'
 import { KU } from '@/lib/escpos/kurdish'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
@@ -105,7 +105,7 @@ export default function InvoiceViewModal({ invoice, restaurantId, printCount = 0
       const [{ data: rest }, { data: rsData }, { data: printerRows }] = await Promise.all([
         supabase.from('restaurants').select('name').eq('id', restaurantId).maybeSingle(),
         supabase.from('receipt_settings').select('*').eq('restaurant_id', restaurantId).maybeSingle(),
-        supabase.from('printers').select('*').eq('restaurant_id', restaurantId).eq('active', true).order('sort_order'),
+        activePrinters(supabase, restaurantId),
       ])
       const printer = pickPrinter(printerRows, ['reprint', 'receipt'])
       if (printer?.paper_width) setPaperWidth(printer.paper_width)

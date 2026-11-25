@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { X, Printer, Loader2, BarChart2, CheckCircle2, AlertCircle } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { enqueuePrint } from '@/lib/printQueue'
-import { sendPrinterBytes } from '@/lib/sendToPrinter'
+import { printViaRoute } from '@/lib/sendToPrinter'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
 
 // getDay(): 0 = Sunday … 6 = Saturday
@@ -292,31 +292,16 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
       title:  'Daily sales report',
       detail: dateStr,
       run: async () => {
-        const res = await fetch('/api/print/daily-sales', {
-          method:  'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            restaurantId, dateStr, timeStr,
-            txCount, totalRevenue, avgOrder, totalGuests, totalDiscount, totalTips, totalChange,
-            byPayment, orderTypes,
-            memberCount: memberInvs.length, memberTotal,
-            walkInCount: walkInInvs.length, walkInTotal,
-            topItems, byCashier,
-            totalExpenses, netProfit,
-            avgDailySalesMonth, avgDailyExpenseMonth,
-          }),
-        })
-        const json = await res.json().catch(() => null)
-        if (!json?.ok || !json.bytes) throw new Error(json?.error ?? 'Report printer is not set up')
-
-        await sendPrinterBytes({
-          bytes:          json.bytes,
-          connectionType: json.connectionType ?? '',
-          printerName:    json.printerName ?? null,
-          ipAddress:      json.ipAddress ?? null,
-          btAddress:      json.btAddress ?? null,
-          port:           json.port ?? 9100,
-        })
+        await printViaRoute('/api/print/daily-sales', {
+          restaurantId, dateStr, timeStr,
+          txCount, totalRevenue, avgOrder, totalGuests, totalDiscount, totalTips, totalChange,
+          byPayment, orderTypes,
+          memberCount: memberInvs.length, memberTotal,
+          walkInCount: walkInInvs.length, walkInTotal,
+          topItems, byCashier,
+          totalExpenses, netProfit,
+          avgDailySalesMonth, avgDailyExpenseMonth,
+        }, 'Report printer is not set up')
       },
     })
 

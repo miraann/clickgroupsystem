@@ -3,6 +3,8 @@
 // pre-existing reader still works — and so this code keeps working even if the
 // `purposes` column migration hasn't been applied yet.
 
+import type { SupabaseClient } from '@supabase/supabase-js'
+
 type PrinterPurpose =
   | 'receipt'   // customer receipt at payment
   | 'kitchen'   // kitchen ticket
@@ -45,4 +47,17 @@ export function pickPrinter<T extends { purpose?: string | null; purposes?: stri
     if (hit) return hit
   }
   return null
+}
+
+/**
+ * The restaurant's active printer rows in sort order — what pickPrinter()
+ * chooses from. Works with the browser client and the service-role client.
+ */
+export function activePrinters(supabase: SupabaseClient, restaurantId: string) {
+  return supabase
+    .from('printers')
+    .select('*')
+    .eq('restaurant_id', restaurantId)
+    .eq('active', true)
+    .order('sort_order')
 }

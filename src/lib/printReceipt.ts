@@ -1,4 +1,4 @@
-import { sendPrinterBytes } from '@/lib/sendToPrinter'
+import { printViaRoute } from '@/lib/sendToPrinter'
 
 // Thin wrapper around POST /api/print/receipt + the physical dispatch.
 // The body is passed straight through to the route (each caller already
@@ -79,20 +79,5 @@ export function reprintBodyFromInvoice(inv: StoredInvoiceLike, restaurantId: str
 }
 
 export async function printReceiptBytes(body: ReceiptPrintBody): Promise<void> {
-  const res  = await fetch('/api/print/receipt', {
-    method:  'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body:    JSON.stringify(body),
-  })
-  const json = await res.json().catch(() => null)
-  if (!json?.ok || !json.bytes) throw new Error(json?.error ?? 'Receipt printer is not set up')
-
-  await sendPrinterBytes({
-    bytes:          json.bytes,
-    connectionType: json.connectionType ?? '',
-    printerName:    json.printerName ?? null,
-    ipAddress:      json.ipAddress ?? null,
-    btAddress:      json.btAddress ?? null,
-    port:           json.port ?? 9100,
-  })
+  await printViaRoute('/api/print/receipt', body, 'Receipt printer is not set up')
 }

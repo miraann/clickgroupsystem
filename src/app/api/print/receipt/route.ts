@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { buildReceiptBytes, ReceiptPayload } from '@/lib/escpos'
-import { pickPrinter } from '@/lib/printerPurpose'
-import { gsv0, packMonochrome, printableWidthPx } from '@/lib/escpos/raster'
+import { pickPrinter, activePrinters } from '@/lib/printerPurpose'
+import { gsv0 } from '@/lib/escpos/commands'
+import { packMonochrome, printableWidthPx } from '@/lib/escpos/raster'
+import { buildQrBitmap } from '@/lib/escpos/qr'
+import { printJobResponse, printErrorResponse } from '@/lib/printJobResponse'
 import sharp from 'sharp'
-import QRCode from 'qrcode'
 import { requireRestaurant } from '@/lib/api-auth'
 import { rateLimit } from '@/lib/rate-limit'
 import { fetchableFileUrl } from '@/lib/edition'
@@ -64,35 +66,6 @@ async function makeLogoBitmap(logoUrl: string, paperWidthMm: number): Promise<Ui
   }
 }
 
-async function makeQrBitmap(url: string, paperWidthMm: number): Promise<Uint8Array | null> {
-  try {
-    const qr = QRCode.create(url, { errorCorrectionLevel: 'M' })
-    const modules = qr.modules
-    const size = modules.size
-    const maxPx = Math.floor(paperWidthMm * 8 * 0.40)
-    const scale = Math.max(2, Math.floor(maxPx / size))
-    const W = size * scale, H = size * scale
-    const bytesPerRow = Math.ceil(W / 8)
-    const packed = new Uint8Array(bytesPerRow * H)
-    for (let row = 0; row < size; row++) {
-      for (let col = 0; col < size; col++) {
-        if (modules.get(row, col)) {
-          for (let sy = 0; sy < scale; sy++) {
-            for (let sx = 0; sx < scale; sx++) {
-              const px = col * scale + sx
-              const py = row * scale + sy
-              packed[py * bytesPerRow + Math.floor(px / 8)] |= 0x80 >> (px % 8)
-            }
-          }
-        }
-      }
-    }
-    return gsv0(packed, W, H)
-  } catch {
-    return null
-  }
-}
-
 export async function POST(req: NextRequest) {
   if (!(await rateLimit(req, 'print/receipt', 20))) {
     return NextResponse.json({ ok: false, error: 'Too many requests' }, { status: 429 })
@@ -127,12 +100,7 @@ export async function POST(req: NextRequest) {
     const { error: authError } = await requireRestaurant(restaurantId)
     if (authError) return authError
 
-    const { data: printerRows } = await supabase
-      .from('printers')
-      .select('*')
-      .eq('restaurant_id', restaurantId)
-      .eq('active', true)
-      .order('sort_order')
+    const { data: printerRows } = await activePrinters(supabase, restaurantId)
 
     // A reprint of an old invoice (mode 'receipt') prefers a dedicated
     // "Invoice Reprint" printer; a live payment always goes to the receipt one.
@@ -162,7 +130,7 @@ export async function POST(req: NextRequest) {
 
     const [logoBitmap, qrBitmap] = await Promise.all([
       logoUrl ? makeLogoBitmap(logoUrl, paperWidth) : Promise.resolve(null),
-      qrUrl   ? makeQrBitmap(qrUrl, paperWidth)     : Promise.resolve(null),
+      qrUrl   ? buildQrBitmap(qrUrl, paperWidth, 0.40, 2) : null,
     ])
 
     const payload: ReceiptPayload = {
@@ -208,17 +176,8 @@ export async function POST(req: NextRequest) {
     const bytes = await buildReceiptBytes(payload)
 
     // Return bytes to client — printing happens browser-side via WebUSB
-    return NextResponse.json({
-      ok:             true,
-      bytes:          Buffer.from(bytes).toString('base64'),
-      connectionType: p.connection_type,
-      printerName:    p.name,
-      ipAddress:      p.ip_address ?? null,
-      port:           p.port       ?? 9100,
-      btAddress:      p.bt_address ?? null,
-    })
+    return printJobResponse(bytes, p)
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error'
-    return NextResponse.json({ ok: false, error: message }, { status: 500 })
+    return printErrorResponse(err)
   }
 }
