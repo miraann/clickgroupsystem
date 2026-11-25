@@ -1,0 +1,28 @@
+# Prettier formats the app's code (TS/JS/CSS). Data, docs, SQL and generated
+# or third-party folders are left as they are.
+*.md
+*.json
+*.yml
+*.yaml
+*.sql
+*.html
+
+# generated / vendored
+.next/
+.next-offline/
+out/
+build/
+dist-release/
+offline/vendor/
+offline/.data*/
+electron-app/dist/
+electron-app/build/
+electron-offline/stage/
+electron-offline/dist*/
+supabase/.temp/
+
+# not app code: static assets (incl. the design prototype), native Android
+# project, marketing renders
+public/
+android/
+marketing/
