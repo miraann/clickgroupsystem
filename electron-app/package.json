@@ -1,6 +1,6 @@
 {
   "name": "clickgroup-pos",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "ClickGroup POS — Desktop App",
   "main": "main.js",
   "scripts": {
@@ -15,7 +15,7 @@
       {
         "provider": "github",
         "owner": "miraann",
-        "repo": "clickgroupsystem"
+        "repo": "clickgroup-releases"
       }
     ],
     "win": {
