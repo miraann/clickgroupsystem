@@ -57,22 +57,61 @@ Pick the next version, e.g. `1.2`. Do the version bumps **in the same commit** s
    Settings → Apps page). APK URLs there come from `APK_DOWNLOAD_BASE`, so
    nothing else to change.
 
-### Build the EXE
+### Build and publish the EXE: the Desktop release workflow
+
+The EXE is built on a GitHub Windows machine by
+`.github/workflows/desktop-release.yml`, so nothing has to be built on a PC
+(Smart App Control blocks electron-builder's NSIS step on the dev PC anyway).
+
+**One-time setup:** the repo secret `RELEASES_TOKEN` (Settings → Secrets and
+variables → Actions) — a fine-grained token that can write
+`miraann/clickgroup-releases`: repository access *Only select repositories* →
+`clickgroup-releases`, permission *Contents: Read and write*. When it expires,
+the run stops at the first job with a token error; make a new one and replace
+the secret.
+
+**Each release:**
+
+1. Bump `electron-app/package.json`'s `version` (+ its lockfile:
+   `cd electron-app && npm version 1.2.0 --no-git-tag-version`), commit, push.
+2. **Actions → Desktop release (Windows) → Run workflow**, pick the branch, and
+   leave *publish_old_repo* unticked (it is only for the 1.0.3 bridge — see
+   below). The button only appears once the workflow file is on the default
+   branch (`main`); the run builds the branch you pick.
+3. The run stops before building if `v<version>` already exists on
+   `clickgroup-releases` (published **or draft**) — bump the version, or delete
+   the draft to rebuild the same one. Otherwise it builds the installer and
+   checks that `resources/app-update.yml` points at `clickgroup-releases`, that
+   `latest.yml`'s version, sha512 and size match the installer, that the
+   `.blockmap` is valid and that Electron is 44.x
+   (`electron-app/scripts/stage-release.mjs`). Any failure stops the run before
+   anything is uploaded.
+4. **Test:** on the run's page → *Artifacts* → download
+   `clickgroup-pos-desktop-<version>` (kept 7 days), install the `.exe` on a
+   test PC.
+5. **Publish:** `clickgroup-releases` → *Releases* → the draft "Desktop
+   <version>" → *Edit* → tick **Set as the latest release** → *Publish release*.
+   Desktops get it on their next check.
+
+The drafts carry the three files under the names `latest.yml` expects, so
+nothing needs renaming. The workflow never touches the `android-apps` release.
+
+### Build the EXE on a PC (fallback)
 
 ```bash
 cd electron-app
-npm install            # first time only (pulls electron-updater)
+npm ci
 npm run build:win
 # → electron-app/dist/ClickGroup POS Setup 1.2.0.exe
 #   electron-app/dist/ClickGroup POS Setup 1.2.0.exe.blockmap
 #   electron-app/dist/latest.yml
 ```
 
-**Prefer `npm run release:win`** — it builds **and** uploads to the
+`npm run release:win` builds **and** uploads to the
 `miraann/clickgroup-releases` releases in one step if `GH_TOKEN` is set to a token
 that can write that repo (fine-grained PAT: repository `clickgroup-releases`,
 *Contents: Read and write*), and it uploads the `.exe` under the exact name
-`latest.yml` expects. Doing it by hand
+`latest.yml` expects — but it skips the workflow's checks. Doing it by hand
 (below) needs one rename first, because electron-builder writes `latest.yml`
 pointing at a hyphenated name while the file on disk has spaces:
 
@@ -132,7 +171,7 @@ to the repo history any more.
 > don't put large files back in `public/`. Still sanity-check new APK sizes
 > against the previous ones before uploading.
 
-### Publish the EXE (GitHub release)
+### Publish the EXE by hand (fallback)
 
 Each desktop version is its own release on `miraann/clickgroup-releases`, and it
 must be the **Latest** one:
@@ -166,33 +205,30 @@ Installed desktops have the update repo baked in (`app-update.yml`): 1.0.1 and
 build made with the new `publish` block, so one last release goes on the old
 repo:
 
-1. Build `electron-app` **1.0.3** (this branch: `publish` → `clickgroup-releases`)
-   from a clean `npm ci` — `package.json` wants Electron 44, an old
-   `node_modules` may still hold 33. Not on a PC with Smart App Control on —
-   electron-builder's NSIS step fails there. Check that
-   `dist/win-unpacked/resources/app-update.yml` says `repo: clickgroup-releases`,
-   and test the installer on one PC first (first build with Electron 44).
-2. Rename the `.exe` / `.blockmap` to the hyphenated names in `latest.yml`, then
-   publish the same three files twice, both as **Latest**:
-   ```bash
-   gh release create v1.0.3 -R miraann/clickgroup-releases --latest \
-     latest.yml ClickGroup-POS-Setup-1.0.3.exe ClickGroup-POS-Setup-1.0.3.exe.blockmap \
-     --title "Desktop 1.0.3" --notes "Updates now come from miraann/clickgroup-releases."
-   gh release create v1.0.3 -R miraann/clickgroupsystem --latest \
-     latest.yml ClickGroup-POS-Setup-1.0.3.exe ClickGroup-POS-Setup-1.0.3.exe.blockmap \
-     --title "Desktop 1.0.3" --notes "Last update from this repo: later updates come from miraann/clickgroup-releases."
-   ```
-   New repo first, so a desktop that has just switched finds a valid Latest
-   release there. On the old repo this also replaces v1.3 (APK-only) as Latest,
-   which is what has been breaking desktop update checks since September.
-3. On every desktop: **Settings → Advanced → App version & updates → Download →
+1. Run the **Desktop release** workflow on the branch that has `electron-app`
+   **1.0.3** (`publish` → `clickgroup-releases`) with **publish_old_repo ticked**.
+   It makes two drafts with the same three files: one on `clickgroup-releases`,
+   one on `clickgroupsystem`. (The first build with Electron 44: the workflow
+   checks the version, and that `app-update.yml` points at the new repo.)
+2. Test the artifact's installer on one PC.
+3. Publish the drafts — **`clickgroup-releases` first, then `clickgroupsystem`**,
+   both with **Set as the latest release**. New repo first, so a desktop that has
+   just switched finds a valid Latest release there. On the old repo this also
+   replaces v1.3 (APK-only) as Latest, which is what has been breaking desktop
+   update checks since September. (Without the workflow: rename the files to
+   the names in `latest.yml` and use `gh release create v1.0.3 … --latest` on
+   each repo.)
+4. On every desktop: **Settings → Advanced → App version & updates → Download →
    Install** (`autoDownload` is off, so nothing happens without that click).
-4. Watch the old repo's download count until it matches your number of PCs:
+5. Watch the old repo's download count until it matches your number of PCs:
    `gh release view v1.0.3 -R miraann/clickgroupsystem --json assets --jq '.assets[] | "\(.name) \(.downloadCount)"'`
-5. Then make `miraann/clickgroupsystem` private. A desktop that missed the
+6. Then make `miraann/clickgroupsystem` private. A desktop that missed the
    window can't update itself any more: install 1.0.3 by hand from
    `https://github.com/miraann/clickgroup-releases/releases/latest`, and it is
    on the new repo from then on.
+7. Turn the bridge off: in `.github/workflows/desktop-release.yml` set
+   `publish_old_repo`'s `default:` to `false` (or delete that input and the
+   `publish-old` job). Until then, untick it on every run after 1.0.3.
 
 ---
 
