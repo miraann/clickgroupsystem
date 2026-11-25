@@ -5,18 +5,11 @@
 // set by the caller and remains the proxy gate (src/proxy.ts) / pre-migration fallback.
 
 import 'server-only'
-import { createClient } from '@supabase/supabase-js'
+import { serviceClient } from '@/lib/supabase/service'
 import { createServerClient } from '@supabase/ssr'
 import type { NextRequest, NextResponse } from 'next/server'
 import { SUPABASE_COOKIE_OPTIONS } from '@/lib/edition'
 
-function admin() {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { persistSession: false } },
-  )
-}
 
 /**
  * Writes Supabase `sb-*` session cookies onto `res` for the given restaurant.
@@ -30,7 +23,7 @@ export async function attachRestaurantSupabaseSession(
   res: NextResponse,
   restaurantId: string,
 ): Promise<'ok' | 'not_provisioned' | 'error'> {
-  const sb = admin()
+  const sb = serviceClient()
   const [{ data: rest }, { data: secret }] = await Promise.all([
     sb.from('restaurants').select('email').eq('id', restaurantId).maybeSingle(),
     sb.from('restaurant_secrets').select('auth_secret').eq('restaurant_id', restaurantId).maybeSingle(),

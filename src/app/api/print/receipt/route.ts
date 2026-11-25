@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
+import { serviceClient } from '@/lib/supabase/service'
 import { buildReceiptBytes, ReceiptPayload } from '@/lib/escpos'
 import { pickPrinter, activePrinters } from '@/lib/printerPurpose'
 import { gsv0 } from '@/lib/escpos/commands'
@@ -17,11 +17,7 @@ export const runtime = 'nodejs'
 // `receipt_settings` and `restaurants` from the anon key, which broke
 // auto receipt printing. Server-only route, gated by rateLimit +
 // requireRestaurant (session-bound).
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!,
-  { auth: { persistSession: false } }
-)
+const supabase = serviceClient()
 
 async function makeLogoBitmap(logoUrl: string, paperWidthMm: number): Promise<Uint8Array | null> {
   try {

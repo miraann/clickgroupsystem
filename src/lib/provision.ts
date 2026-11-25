@@ -3,18 +3,10 @@
 // one-time backfill for restaurants created before this existed).
 
 import 'server-only'
-import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import crypto from 'node:crypto'
 import { hashSecret } from '@/lib/crypto'
 import { DEFAULT_ROLES } from '@/lib/defaultRoles'
-
-export function serviceClient(): SupabaseClient {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { persistSession: false } },
-  )
-}
 
 async function findAuthUserByEmail(admin: SupabaseClient, email: string): Promise<string | undefined> {
   const target = email.toLowerCase()

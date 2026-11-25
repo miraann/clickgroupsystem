@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
+import { serviceClient } from '@/lib/supabase/service'
 import { buildKitchenBytes } from '@/lib/escpos'
 import { pickPrinter, activePrinters } from '@/lib/printerPurpose'
 import { printJobResponse, printErrorResponse } from '@/lib/printJobResponse'
@@ -11,11 +11,7 @@ export const runtime = 'nodejs'
 // Service role: tenant RLS (migration 20260829_02) hides `printers` and
 // `restaurants` from the anon key, which broke auto kitchen printing. This
 // route is server-only and gated by rateLimit + requireRestaurant (session-bound).
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!,
-  { auth: { persistSession: false } }
-)
+const supabase = serviceClient()
 
 export async function POST(req: NextRequest) {
   if (!(await rateLimit(req, 'print/kitchen', 30))) {

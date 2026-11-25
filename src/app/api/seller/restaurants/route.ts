@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireSeller, serverError } from '@/lib/api-auth'
-import { serviceClient, updateRestaurantSecrets, createRestaurantRecords } from '@/lib/provision'
+import { serviceClient } from '@/lib/supabase/service'
+import { updateRestaurantSecrets, createRestaurantRecords } from '@/lib/provision'
 
 export const runtime = 'nodejs'
 

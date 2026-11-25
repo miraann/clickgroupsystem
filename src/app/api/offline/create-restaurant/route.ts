@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { serverError } from '@/lib/api-auth'
 import { IS_OFFLINE_EDITION } from '@/lib/edition'
-import { serviceClient, createRestaurantRecords } from '@/lib/provision'
+import { serviceClient } from '@/lib/supabase/service'
+import { createRestaurantRecords } from '@/lib/provision'
 
 export const runtime = 'nodejs'
 

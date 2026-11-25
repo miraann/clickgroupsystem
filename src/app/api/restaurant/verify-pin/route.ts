@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { SECURE_COOKIES } from '@/lib/edition'
-import { createClient } from '@supabase/supabase-js'
+import { serviceClient } from '@/lib/supabase/service'
 import { rateLimit, tooManyFailures, recordFailure } from '@/lib/rate-limit'
 import {
   verifyPendingToken, RESTAURANT_PENDING_COOKIE,
@@ -8,14 +8,6 @@ import {
 } from '@/lib/session'
 import { verifySecret } from '@/lib/crypto'
 import { attachRestaurantSupabaseSession } from '@/lib/supabase/session-bridge'
-
-function serviceClient() {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { persistSession: false } },
-  )
-}
 
 export async function POST(req: NextRequest) {
   if (!(await rateLimit(req, 'restaurant/verify-pin', 5, 60_000))) {

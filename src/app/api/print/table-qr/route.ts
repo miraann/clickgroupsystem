@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
+import { serviceClient } from '@/lib/supabase/service'
 import { escpos, cmd, enc, concat } from '@/lib/escpos/commands'
 import { pickPrinter, activePrinters } from '@/lib/printerPurpose'
 import { buildQrBitmap } from '@/lib/escpos/qr'
@@ -12,11 +12,7 @@ export const runtime = 'nodejs'
 // Prints a table's digital-menu QR to the Receipt / Cashier printer.
 // Service role: tenant RLS (20260829_02) hides `printers` / `restaurants`
 // from the anon key. Server-only, gated by rateLimit + requireRestaurant (session-bound).
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!,
-  { auth: { persistSession: false } }
-)
+const supabase = serviceClient()
 
 export async function POST(req: NextRequest) {
   if (!(await rateLimit(req, 'print/table-qr', 20))) {
