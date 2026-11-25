@@ -140,7 +140,7 @@ export default function DriverPage() {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Status update ────────────────────────────────────────────
-  const updateStatus = useCallback(async (deliveryId: string, orderId: string, newStatus: DeliveryStatus) => {
+  const updateStatus = useCallback(async (deliveryId: string, _orderId: string, newStatus: DeliveryStatus) => {
     const k = `${deliveryId}-${newStatus}`
     setProcessing(p => new Set(p).add(k))
 

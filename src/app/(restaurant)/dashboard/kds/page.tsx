@@ -192,7 +192,9 @@ function OrderCard({
   onReadyAll: (orderId: string, stationId: string | null) => void
   stationColor?: string
 }) {
-  const secs = useElapsed(order.oldest_at)
+  // The value isn't used; the call is kept so the card still re-renders every
+  // 10 s as before (the elapsed badge itself has its own timer).
+  useElapsed(order.oldest_at)
 
   const sentItems    = order.items.filter(i => i.status === 'sent')
   const cookingItems = order.items.filter(i => i.status === 'cooking')
