@@ -84,7 +84,6 @@ export default function LocationPickerMap({ flyToLat, flyToLng, onMove, height =
         markerRef.current = null
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Fly to GPS coords whenever parent updates flyToLat/flyToLng

@@ -467,7 +467,7 @@ export default function GuestPage() {
       if (d.welcome_text) setWelcomeText(d.welcome_text)
     }
     setLoading(false)
-  }, [menuData, menuLoading]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [menuData, menuLoading])
 
   // Track order item status for the current order. Guests are anon and may not
   // read order_items directly (nor get its realtime changes), so poll the

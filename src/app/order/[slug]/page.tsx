@@ -1082,7 +1082,7 @@ export default function DeliveryOrderPage() {
     setDeliveryNote(typeof rs.delivery_note === 'string' ? rs.delivery_note : '')
 
     setLoading(false)
-  }, [menuData, menuLoading]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [menuData, menuLoading])
 
   const addOne = (id: string) =>
     setCart(prev => {

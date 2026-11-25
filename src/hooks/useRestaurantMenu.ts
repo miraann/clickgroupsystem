@@ -131,7 +131,7 @@ export function useRestaurantMenu(restaurantId: string | null) {
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [restaurantId]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [restaurantId])
 
   return result
 }

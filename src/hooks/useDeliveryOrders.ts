@@ -80,7 +80,6 @@ async function fetchDeliveryOrders(restaurantId: string): Promise<CachedDelivery
         driver_name: di.driver_name ?? null,
         selfie_url: di.selfie_url ?? null,
         paid: row.status === 'paid',
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         items: (row.order_items ?? [])
           .filter((i: any) => (di.status === 'cancelled' ? true : i.status !== 'void'))
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -117,7 +116,7 @@ export function useDeliveryOrders(restaurantId: string | null) {
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [restaurantId]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [restaurantId])
 
   return result
 }

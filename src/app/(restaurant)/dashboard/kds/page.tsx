@@ -490,7 +490,7 @@ function KdsPage() {
     } catch {
       /* ignore */
     }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [])
 
   // Re-check audio state on any user interaction so polling sounds fire correctly
   useEffect(() => {
@@ -580,7 +580,7 @@ function KdsPage() {
         alertLoopRef.current = null
       }
     }
-  }, [visibleVoidAlerts.length, playVoidAlert]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [visibleVoidAlerts.length, playVoidAlert])
 
   const activeStation = stations.find(s => s.id === activeStationId) ?? null
 

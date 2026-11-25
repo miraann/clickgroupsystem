@@ -300,7 +300,7 @@ export default function PublicMenuPage() {
       if (d.menu_enabled !== undefined) setMenuEnabled(d.menu_enabled)
     }
     setLoading(false)
-  }, [menuData, menuLoading]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [menuData, menuLoading])
 
   if (loading)
     return (

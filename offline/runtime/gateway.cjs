@@ -67,7 +67,7 @@ function createGateway({ cfg, pool, log = console.log, autoLicense = null }) {
     // any other token goes through untouched for PostgREST to verify.
     const token = bearer(req)
     const auth = !token || token === PUBLIC_ANON_KEY ? `Bearer ${cfg.anonKey}` : req.headers.authorization
-    const { apikey, ...rest } = req.headers // eslint-disable-line no-unused-vars
+    const { apikey, ...rest } = req.headers
     proxy(
       req,
       res,

@@ -2018,7 +2018,7 @@ export default function TablesPage() {
   // Set group filter to first group on initial SWR data arrival
   useEffect(() => {
     if (groups.length > 0) setGroupFilter(f => (f === 'all' ? groups[0].id : f))
-  }, [groups]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [groups])
 
   // Sync sound/alert settings from restaurant config
   useEffect(() => {
@@ -2027,7 +2027,7 @@ export default function TablesPage() {
     soundsEnabledRef.current = rs.sounds_enabled !== false
     alertRepeatMsRef.current = Number(rs.alert_repeat_seconds ?? 30) * 1000
     alertSoundRef.current = (rs.alert_sound as string) || 'classic'
-  }, [restaurant?.settings]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [restaurant?.settings])
 
   // Unlock AudioContext on first user interaction (browser autoplay policy)
   useEffect(() => {
@@ -2297,7 +2297,7 @@ export default function TablesPage() {
         waiterAlertIntervalRef.current = null
       }
     }
-  }, [waiterCalls.length, playWaiterAlert]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [waiterCalls.length, playWaiterAlert])
 
   const fetchRef = useRef(fetchOrders)
   useEffect(() => {

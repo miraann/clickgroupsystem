@@ -71,7 +71,7 @@ function relay(stream, out) {
     const lines = buf.split('\n')
     buf = lines.pop()
     for (const line of lines) {
-      const plain = line.replace(/\x1b\[[0-9;]*m/g, '') // eslint-disable-line no-control-regex
+      const plain = line.replace(/\x1b\[[0-9;]*m/g, '')
       if (/^\s*-\s*Local:/.test(plain)) {
         out.write(`- Local:         ${here4100}\n`)
         continue

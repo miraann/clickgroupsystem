@@ -82,7 +82,6 @@ export default function PendingOrdersPage() {
     | { kind: 'item'; type: 'approve' | 'decline'; item: PendingItem; groupOrderId: string }
     | null
   >(null)
-  // eslint-disable-next-line @typescript-eslint/no-empty-function
   const loadRef = useRef<() => void>(() => {})
 
   const load = useCallback(async () => {

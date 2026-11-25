@@ -459,7 +459,7 @@ export default function DevicePage() {
       await Promise.all([loadKds(rest.id), loadPrinters(rest.id)])
     }
     init()
-  }, [loadKds, loadPrinters]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loadKds, loadPrinters])
 
   // ── USB live connect/disconnect events ────────────────────
   useEffect(() => {

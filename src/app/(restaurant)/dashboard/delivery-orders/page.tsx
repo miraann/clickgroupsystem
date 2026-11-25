@@ -277,7 +277,6 @@ export default function DeliveryOrdersPage() {
   const [whatsappDropdown, setWhatsappDropdown] = useState<string | null>(null)
   const [waTemplates, setWaTemplates] = useState<WaTemplate[]>([])
   const [autoWhatsAppUrl, setAutoWhatsAppUrl] = useState<string | null>(null)
-  // eslint-disable-next-line @typescript-eslint/no-empty-function
   const loadRef = useRef<() => void>(() => {})
 
   // Populate orders from SWR cache/data
