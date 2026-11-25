@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { rateLimit } from '@/lib/rate-limit'
 import { requireRestaurant, serverError } from '@/lib/api-auth'
+import { discountOn, surchargeOn, billTotal, orderSubtotal } from '@/lib/money'
 
 export const runtime = 'nodejs'
 
@@ -103,7 +104,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: 'No items on this order' }, { status: 400 })
     }
 
-    const subtotal = orderItems.reduce((sum, i) => sum + (i.item_price ?? 0) * (i.qty ?? 1), 0)
+    const subtotal = orderSubtotal(orderItems)
 
     // Discount must belong to this restaurant and still be active
     let discountAmount = 0
@@ -115,9 +116,7 @@ export async function POST(req: NextRequest) {
       if (subtotal < (discount.min_order ?? 0)) {
         return NextResponse.json({ ok: false, error: 'Order total below discount minimum' }, { status: 400 })
       }
-      discountAmount = discount.type === 'percentage'
-        ? Math.round(subtotal * (discount.value ?? 0)) / 100
-        : Math.min(discount.value ?? 0, subtotal)
+      discountAmount = discountOn(subtotal, discount.type, discount.value ?? 0)
     }
 
     // Surcharge must belong to this restaurant and still be active
@@ -127,9 +126,7 @@ export async function POST(req: NextRequest) {
       if (!surcharge) {
         return NextResponse.json({ ok: false, error: 'Surcharge not found or inactive' }, { status: 400 })
       }
-      surchargeAmount = surcharge.type === 'percentage'
-        ? Math.round(subtotal * (surcharge.value ?? 0)) / 100
-        : (surcharge.value ?? 0)
+      surchargeAmount = surchargeOn(subtotal, surcharge.type, surcharge.value ?? 0)
     }
 
     // Tip is a free-form cashier/customer choice — there's no catalog row to
@@ -137,7 +134,7 @@ export async function POST(req: NextRequest) {
     const tipAmount = Math.max(0, Number.isFinite(body.tipAmount) ? (body.tipAmount as number) : 0)
 
     // Verified total
-    const finalTotal = Math.max(0, subtotal - discountAmount + surchargeAmount + tipAmount)
+    const finalTotal = billTotal(subtotal, discountAmount, surchargeAmount, tipAmount)
 
     // Payment method must belong to this restaurant
     const payMethod = payMethodRes.data as { name: string } | null

@@ -18,6 +18,7 @@ import { mutate as swrMutate } from 'swr'
 import { SWR_KEY } from '@/hooks/useDashboardTables'
 import type { DashboardFullData } from '@/hooks/useDashboardTables'
 import { useCheckoutData } from '@/hooks/useCheckoutData'
+import { discountOn, surchargeOn, billTotal, orderSubtotal, percentOf } from '@/lib/money'
 import { getDefaultWaTemplates, fillWaTemplate, formatWaItemLines } from '@/lib/whatsapp/templates'
 
 interface Props {
@@ -175,17 +176,9 @@ export default function PaymentScreen({ orderId, restaurantId, orderNum: orderNu
     if (def) setMethod(def.id)
   }, [payMethods, method])
 
-  const discountAmount  = appliedDiscount
-    ? appliedDiscount.type === 'percentage'
-      ? Math.round(total * appliedDiscount.value) / 100
-      : Math.min(appliedDiscount.value, total)
-    : 0
-  const surchargeAmount = appliedSurcharge
-    ? appliedSurcharge.type === 'percentage'
-      ? Math.round(total * appliedSurcharge.value) / 100
-      : appliedSurcharge.value
-    : 0
-  const finalTotal  = Math.max(0, total - discountAmount + surchargeAmount + tipAmount)
+  const discountAmount  = appliedDiscount  ? discountOn(total, appliedDiscount.type, appliedDiscount.value)   : 0
+  const surchargeAmount = appliedSurcharge ? surchargeOn(total, appliedSurcharge.type, appliedSurcharge.value) : 0
+  const finalTotal  = billTotal(total, discountAmount, surchargeAmount, tipAmount)
 
   // Live-update the CFD screen's total as the cashier applies/changes a
   // discount, surcharge, or tip — it otherwise only ever sees the raw item total.
@@ -226,7 +219,7 @@ export default function PaymentScreen({ orderId, restaurantId, orderNum: orderNu
       .eq('order_id', orderId)
       .neq('status', 'void')
     const verifiedTotal = liveItems
-      ? Math.max(0, liveItems.reduce((s, i) => s + (i.item_price ?? 0) * (i.qty ?? 1), 0) - discountAmount + surchargeAmount + tipAmount)
+      ? billTotal(orderSubtotal(liveItems), discountAmount, surchargeAmount, tipAmount)
       : finalTotal
 
     const { error: orderErr } = await supabase
@@ -692,7 +685,7 @@ export default function PaymentScreen({ orderId, restaurantId, orderNum: orderNu
             <div className="shrink-0 border-b border-white/8 bg-[#080b14] p-4 space-y-3">
               <div className="flex flex-wrap gap-2">
                 {[10, 15, 20].map(pct => {
-                  const amt = Math.round(total * pct) / 100
+                  const amt = percentOf(total, pct)
                   const selected = tipAmount === amt && amt > 0
                   return (
                     <button

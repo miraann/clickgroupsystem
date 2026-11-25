@@ -8,6 +8,7 @@ import { Star, Check, ChefHat, UtensilsCrossed } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useWakeLock } from '@/hooks/useWakeLock'
 import { IS_OFFLINE_EDITION } from '@/lib/edition'
+import { billTotal } from '@/lib/money'
 
 // ── Types ──────────────────────────────────────────────────────
 type Phase = 'loading' | 'idle' | 'ordering' | 'thankyou'
@@ -219,7 +220,7 @@ export default function CFDPage() {
 
   // ── Helpers ───────────────────────────────────────────────
   const itemsTotal = items.reduce((s, i) => s + i.item_price * i.qty, 0)
-  const total = Math.max(0, itemsTotal - discountAmt + surchargeAmt + tipAmt)
+  const total = billTotal(itemsTotal, discountAmt, surchargeAmt, tipAmt)
   const fmt = (n: number) =>
     `${currency.symbol} ${n.toLocaleString(undefined, { minimumFractionDigits: currency.decimal_places, maximumFractionDigits: currency.decimal_places })}`
   const menuUrl = typeof window !== 'undefined' ? `${window.location.origin}/r/${slug}` : ''
