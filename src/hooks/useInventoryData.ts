@@ -1,7 +1,7 @@
 import useSWR from 'swr'
 import { createClient } from '@/lib/supabase/client'
 
-export interface CachedInvFlags {
+interface CachedInvFlags {
   enabled:      boolean
   showOnDash:   boolean
   autoDeduct:   boolean
@@ -35,7 +35,7 @@ export interface CachedInvItem {
   sort_order:    number
 }
 
-export interface InventoryData {
+interface InventoryData {
   flags:      CachedInvFlags
   categories: CachedInvCategory[]
   units:      CachedInvUnit[]

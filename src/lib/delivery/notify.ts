@@ -1,6 +1,4 @@
-import { createClient } from '@/lib/supabase/client'
-
-export type DeliveryStatus = 'pending' | 'confirmed' | 'preparing' | 'out_for_delivery' | 'delivered' | 'cancelled'
+type DeliveryStatus = 'pending' | 'confirmed' | 'preparing' | 'out_for_delivery' | 'delivered' | 'cancelled'
 
 interface DriverPushTarget {
   staffId: string
@@ -64,28 +62,4 @@ export function buildWhatsAppDeepLink(customerPhone: string, message: string): s
   if (phone.startsWith('07') && phone.length === 11) phone = '964' + phone.slice(1)
   else if (phone.startsWith('7') && phone.length === 10) phone = '964' + phone
   return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`
-}
-
-/**
- * Subscribe to delivery_notifications for a single delivery_order_id
- * (customer-facing tracking screen). Returns an unsubscribe function.
- */
-export function subscribeCustomerDeliveryNotifications(
-  deliveryOrderId: string,
-  onNotification: (message: string, type: string) => void,
-) {
-  const supabase = createClient()
-  const channel = supabase
-    .channel(`delivery-notif-${deliveryOrderId}`)
-    .on(
-      'postgres_changes',
-      { event: 'INSERT', schema: 'public', table: 'delivery_notifications', filter: `delivery_order_id=eq.${deliveryOrderId}` },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (payload: any) => {
-        const row = payload.new
-        if (row?.recipient_type === 'customer') onNotification(row.message, row.type)
-      },
-    )
-    .subscribe()
-  return () => { supabase.removeChannel(channel) }
 }

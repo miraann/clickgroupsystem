@@ -1,6 +1,6 @@
 import { offlineDisablesModule } from '@/lib/edition'
 
-export interface ModuleDef {
+interface ModuleDef {
   key: string
   label: string
   description: string
@@ -28,7 +28,7 @@ export const MODULES: ModuleDef[] = [
 export const MODULE_CATEGORIES = ['Operations', 'Finance', 'People', 'Marketing'] as const
 
 // Map settings path prefixes to module keys
-export const SETTINGS_PATH_MODULE_MAP: [string, string][] = [
+const SETTINGS_PATH_MODULE_MAP: [string, string][] = [
   ['/dashboard/settings/menu',        'menu'],
   ['/dashboard/settings/dine-in',     'dine_in'],
   ['/dashboard/settings/delivery',    'delivery'],

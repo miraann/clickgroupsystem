@@ -3,7 +3,7 @@
 // pre-existing reader still works — and so this code keeps working even if the
 // `purposes` column migration hasn't been applied yet.
 
-export type PrinterPurpose =
+type PrinterPurpose =
   | 'receipt'   // customer receipt at payment
   | 'kitchen'   // kitchen ticket
   | 'label'     // label printer
@@ -18,7 +18,7 @@ export function printerPurposes(p: { purpose?: string | null; purposes?: string[
 }
 
 /** Does this printer row serve `purpose`? */
-export function printerHasPurpose(
+function printerHasPurpose(
   p: { purpose?: string | null; purposes?: string[] | null },
   purpose: PrinterPurpose,
 ): boolean {

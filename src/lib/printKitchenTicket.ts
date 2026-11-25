@@ -1,6 +1,6 @@
 import { sendPrinterBytes } from '@/lib/sendToPrinter'
 
-export interface KitchenTicketParams {
+interface KitchenTicketParams {
   restaurantId: string
   tableNum:     string
   orderNum?:    string | null

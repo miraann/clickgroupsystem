@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/client'
 
 type DeliveryStatus = 'pending' | 'confirmed' | 'preparing' | 'out_for_delivery' | 'delivered' | 'cancelled'
 
-export interface CachedDeliveryItem {
+interface CachedDeliveryItem {
   id: string
   item_name: string
   item_price: number
@@ -14,7 +14,7 @@ export interface CachedDeliveryItem {
   image_url: string | null
 }
 
-export interface CachedDeliveryOrder {
+interface CachedDeliveryOrder {
   delivery_id: string
   order_id: string
   customer_name: string

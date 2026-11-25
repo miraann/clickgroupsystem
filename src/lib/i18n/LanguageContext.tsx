@@ -1,7 +1,7 @@
 'use client'
 import { createContext, useContext, useState, useEffect, useCallback } from 'react'
 import {
-  Lang, RTL_LANGS, Translations, TranslationKey,
+  Lang, RTL_LANGS, Translations,
   getTranslations, LANG_META,
 } from './translations'
 
@@ -54,10 +54,4 @@ export function useLanguage() {
   const ctx = useContext(LanguageContext)
   if (!ctx) throw new Error('useLanguage must be used inside <LanguageProvider>')
   return ctx
-}
-
-/** Convenience hook — returns just the translation function */
-export function useT() {
-  const { t } = useLanguage()
-  return (key: TranslationKey) => t[key]
 }

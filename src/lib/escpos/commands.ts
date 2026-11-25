@@ -1,7 +1,7 @@
 // ESC/POS thermal printer byte primitives — shared by kitchen and receipt builders
 
-export const ESC = 0x1b
-export const GS  = 0x1d
+const ESC = 0x1b
+const GS  = 0x1d
 
 export const cmd = (...bytes: number[]) => new Uint8Array(bytes)
 export const enc = (s: string)          => new TextEncoder().encode(s)

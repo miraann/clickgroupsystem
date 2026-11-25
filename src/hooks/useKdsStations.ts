@@ -1,7 +1,7 @@
 import useSWR from 'swr'
 import { createClient } from '@/lib/supabase/client'
 
-export interface CachedStation {
+interface CachedStation {
   id: string
   name: string
   color: string

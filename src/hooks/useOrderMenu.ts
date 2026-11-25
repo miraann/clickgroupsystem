@@ -3,7 +3,7 @@ import useSWR from 'swr'
 import { createClient } from '@/lib/supabase/client'
 import type { DbCategory, DbMenuItem, KitchenNote } from '@/app/(restaurant)/dashboard/order/[table]/types'
 
-export interface OrderMenuData {
+interface OrderMenuData {
   categories:    DbCategory[]
   menuItems:     DbMenuItem[]
   kitchenNotes:  KitchenNote[]
@@ -11,7 +11,7 @@ export interface OrderMenuData {
   catStationMap: [string, string][]
 }
 
-export const ORDER_MENU_KEY = (id: string) => `order-menu-v1-${id}`
+const ORDER_MENU_KEY = (id: string) => `order-menu-v1-${id}`
 
 const EMPTY: OrderMenuData = { categories: [], menuItems: [], kitchenNotes: [], catStationMap: [] }
 

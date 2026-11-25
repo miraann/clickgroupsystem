@@ -1,7 +1,7 @@
-import useSWR, { mutate } from 'swr'
+import useSWR from 'swr'
 import { createClient } from '@/lib/supabase/client'
 
-export type TableStatus = 'available' | 'occupied' | 'reserved' | 'dirty' | 'bill_requested'
+type TableStatus = 'available' | 'occupied' | 'reserved' | 'dirty' | 'bill_requested'
 
 export interface TableWithStatus {
   id: string
@@ -166,5 +166,3 @@ export function useDashboardTables(restaurantId: string | null) {
     }
   )
 }
-
-export { mutate as mutateDashboard }

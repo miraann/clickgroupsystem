@@ -1,7 +1,7 @@
 import useSWR from 'swr'
 import { createClient } from '@/lib/supabase/client'
 
-export interface CachedMenuItem {
+interface CachedMenuItem {
   id:            string
   category_id:   string | null
   name:          string
@@ -15,7 +15,7 @@ export interface CachedMenuItem {
   sort_order:    number
 }
 
-export interface MenuItemsData {
+interface MenuItemsData {
   items:  CachedMenuItem[]
   modMap: Map<string, string[]>
 }

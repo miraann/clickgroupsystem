@@ -1,7 +1,7 @@
 // Native Capacitor TcpPlugin bridge — Android only.
 // On web/Electron the plugin is undefined and callers fall through to other paths.
 
-export interface AndroidTcpPlugin {
+interface AndroidTcpPlugin {
   printBytes:          (o: { host: string; port: number; data: string }) => Promise<{ ok: boolean }>
   printBluetooth:      (o: { address: string; data: string }) => Promise<{ ok: boolean }>
   getBluetoothDevices: () => Promise<{ devices: { name: string; address: string }[]; permissionDenied?: boolean }>
@@ -12,9 +12,4 @@ export interface AndroidTcpPlugin {
 export function getAndroidTcp(): AndroidTcpPlugin | null {
   if (typeof window === 'undefined') return null
   return (window as any).Capacitor?.Plugins?.TcpPlugin ?? null
-}
-
-export function isAndroidNative(): boolean {
-  if (typeof window === 'undefined') return false
-  return (window as any).Capacitor?.isNativePlatform() === true
 }

@@ -2,7 +2,7 @@ import useSWR from 'swr'
 import { createClient } from '@/lib/supabase/client'
 
 // ── Types ─────────────────────────────────────────────────────────
-export interface OnlineMenuSettings {
+interface OnlineMenuSettings {
   template:          string
   primary_color:     string
   surface_style:     string
@@ -20,7 +20,7 @@ export interface OnlineMenuSettings {
   order_close_time:    string
 }
 
-export interface OnlineMenuPreview {
+interface OnlineMenuPreview {
   name:        string
   logo_url:    string | null
   categories:  { id: string; name: string; color: string; icon: string | null }[]
@@ -29,7 +29,7 @@ export interface OnlineMenuPreview {
   socialLinks: { key: string; label: string; bg: string }[]
 }
 
-export interface OnlineMenuData {
+interface OnlineMenuData {
   settings: OnlineMenuSettings | null
   preview:  OnlineMenuPreview
 }

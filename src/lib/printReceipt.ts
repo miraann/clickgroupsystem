@@ -5,7 +5,7 @@ import { sendPrinterBytes } from '@/lib/sendToPrinter'
 // builds this exact shape), so date/time formatting stays with the caller
 // — a re-print of an old invoice keeps the original timestamp.
 
-export interface ReceiptPrintBody {
+interface ReceiptPrintBody {
   restaurantId:  string
   tableNum:      string
   guests:        number
@@ -30,7 +30,7 @@ export interface ReceiptPrintBody {
 }
 
 // A stored `invoices` row, as loaded on the sales / invoices screens.
-export interface StoredInvoiceLike {
+interface StoredInvoiceLike {
   invoice_num:     string | number
   order_num?:      string | number | null
   table_num?:      string | null

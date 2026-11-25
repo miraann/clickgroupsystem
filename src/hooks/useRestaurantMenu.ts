@@ -3,7 +3,7 @@ import useSWR, { mutate as swrMutate } from 'swr'
 import { createClient } from '@/lib/supabase/client'
 
 // ── Types ────────────────────────────────────────────────────────
-export interface MenuRestaurant {
+interface MenuRestaurant {
   id: string
   name: string
   logo_url: string | null
@@ -11,7 +11,7 @@ export interface MenuRestaurant {
   settings: any
 }
 
-export interface MenuCategory {
+interface MenuCategory {
   id: string
   name: string
   color: string | null
@@ -19,7 +19,7 @@ export interface MenuCategory {
   sort_order: number
 }
 
-export interface MenuOffer {
+interface MenuOffer {
   id: string
   title: string
   description: string | null
@@ -27,7 +27,7 @@ export interface MenuOffer {
   image_url: string | null
 }
 
-export interface MenuItem {
+interface MenuItem {
   id: string
   name: string
   description: string | null
@@ -39,12 +39,12 @@ export interface MenuItem {
   available_guest: boolean
 }
 
-export interface KitchenNote {
+interface KitchenNote {
   id: string
   text: string
 }
 
-export interface RestaurantMenuData {
+interface RestaurantMenuData {
   restaurant: MenuRestaurant | null
   categories: MenuCategory[]
   offers: MenuOffer[]

@@ -21,15 +21,3 @@ export function SkeletonList({
     </div>
   )
 }
-
-export function SkeletonCard({
-  className,
-  height = 'h-32',
-}: {
-  className?: string
-  height?: string
-}) {
-  return (
-    <div className={cn('skeleton-shimmer rounded-2xl', height, className)} />
-  )
-}

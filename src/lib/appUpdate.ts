@@ -18,7 +18,7 @@
 
 export type AppRuntime = 'electron' | 'android' | 'web'
 
-export interface UpdateInfo {
+interface UpdateInfo {
   runtime:   AppRuntime
   current:   string
   latest:    string | null
@@ -33,7 +33,7 @@ export interface UpdateInfo {
   pluginMissing?: boolean
 }
 
-export interface UpdateEvent {
+interface UpdateEvent {
   type:     'progress' | 'update-available' | 'update-downloaded' | 'error'
   percent?: number
   version?: string
@@ -59,7 +59,7 @@ export const APK_RELEASE_TAG = 'v1.5.2'
  * download page. The `seller` flavor is deliberately excluded — it's the
  * platform admin app, not something a restaurant tenant installs.
  */
-export interface AndroidApp {
+interface AndroidApp {
   id:      'cashier' | 'driver' | 'delivery' | 'cfd' | 'kds'
   /** applicationId — also the key in android-latest.json's `flavors` map */
   pkg:     string

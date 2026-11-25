@@ -51,11 +51,6 @@ export async function getBackgroundStatus(): Promise<BackgroundStatus | null> {
   try { return await plugin.getStatus() } catch { return null }
 }
 
-/** Anything here can hold a push until the app is opened. */
-export function hasBackgroundIssue(s: BackgroundStatus): boolean {
-  return s.batteryOptimized || s.backgroundRestricted || !s.notificationsEnabled || !s.channelEnabled
-}
-
 export async function requestIgnoreBatteryOptimizations(): Promise<void> {
   await loadPlugin()
   try { await plugin?.requestIgnoreBatteryOptimizations() } catch {}

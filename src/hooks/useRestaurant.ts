@@ -2,7 +2,7 @@
 import useSWR, { mutate } from 'swr'
 import { createClient } from '@/lib/supabase/client'
 
-export interface RestaurantRow {
+interface RestaurantRow {
   id:        string
   name:      string
   logo_url:  string | null
@@ -12,7 +12,7 @@ export interface RestaurantRow {
   address:   string | null
 }
 
-export const RESTAURANT_KEY = (id: string) => `restaurant-v1-${id}`
+const RESTAURANT_KEY = (id: string) => `restaurant-v1-${id}`
 
 function currentRestaurantId(): string | null {
   return typeof window !== 'undefined' ? localStorage.getItem('restaurant_id') : null
@@ -57,11 +57,6 @@ export function useRestaurant(restaurantId?: string | null) {
     },
   )
   return { restaurant: data ?? null, loading: isLoading, revalidate }
-}
-
-/** Convenience selector — just the parsed `settings` blob. */
-export function useRestaurantSettingsValue(restaurantId?: string | null): Record<string, unknown> {
-  return useRestaurant(restaurantId).restaurant?.settings ?? {}
 }
 
 /**

@@ -112,7 +112,7 @@ async function processNext(): Promise<void> {
   queueMicrotask(processNext)
 }
 
-export interface EnqueuedPrint {
+interface EnqueuedPrint {
   id: string
   /** resolves true/false when this job finishes (never rejects) */
   done: Promise<boolean>
@@ -189,7 +189,7 @@ export function usePrintJobs(): PrintJob[] {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
 }
 
-export interface PrintQueueSummary {
+interface PrintQueueSummary {
   total:   number
   active:  number   // queued + printing
   failed:  number

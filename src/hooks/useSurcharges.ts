@@ -11,7 +11,7 @@ export interface CachedSurcharge {
   sort_order: number
 }
 
-export interface SurchargesData {
+interface SurchargesData {
   surcharges: CachedSurcharge[]
   currency: { symbol: string; decimal_places: number }
 }

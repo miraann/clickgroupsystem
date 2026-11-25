@@ -19,7 +19,7 @@ export interface CachedCurrency {
   sort_order: number
 }
 
-export interface PaymentData {
+interface PaymentData {
   methods:    CachedPayMethod[]
   currencies: CachedCurrency[]
 }

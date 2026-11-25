@@ -124,7 +124,7 @@ export async function createRestaurantRecords(
 }
 
 /** Seed the starter Cashier / Driver / CFD / KDS roles for a new restaurant. */
-export async function seedDefaultRoles(admin: SupabaseClient, restaurantId: string): Promise<void> {
+async function seedDefaultRoles(admin: SupabaseClient, restaurantId: string): Promise<void> {
   const { error } = await admin.from('restaurant_roles').insert(
     DEFAULT_ROLES.map(r => ({ restaurant_id: restaurantId, name: r.name, permissions: r.permissions })),
   )

@@ -11,7 +11,7 @@ import { IS_OFFLINE_EDITION } from '@/lib/edition'
  *  outside the desktop app / APK (UIs match on it to explain the fix). */
 export const ERR_IP_NEEDS_APP = 'IP printers need the ClickGroup desktop app'
 
-export interface PrinterDispatch {
+interface PrinterDispatch {
   /** base64-encoded ESC/POS bytes, exactly as returned by the print API */
   bytes:          string
   connectionType: string

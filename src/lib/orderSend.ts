@@ -15,7 +15,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
  * Any other RPC error is thrown.
  */
 
-export interface SendItemInput {
+interface SendItemInput {
   menu_item_id: string | null
   item_name:    string
   item_price:   number

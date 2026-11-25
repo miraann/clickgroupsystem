@@ -2,12 +2,12 @@ import 'server-only'
 import { serviceClient } from '@/lib/supabase/service'
 import { hashSecret, verifySecret, isLegacyPlaintext } from '@/lib/crypto'
 
-export interface PasswordCheckOk {
+interface PasswordCheckOk {
   ok: true
   restaurant: { id: string; name: string; menu_slug: string | null }
   hasOwnerPin: boolean
 }
-export interface PasswordCheckFail {
+interface PasswordCheckFail {
   ok: false
   status: number
   error: string

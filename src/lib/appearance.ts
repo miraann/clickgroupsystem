@@ -12,7 +12,7 @@ export const GRADIENT_PRESETS = [
 
 // The "White" preset: soft grey-white page, pure white header/footer bars
 export const LIGHT_BG     = '#eef2f7'
-export const LIGHT_ANCHOR = '#ffffff'
+const LIGHT_ANCHOR = '#ffffff'
 
 // Stock text colours for each side; crossing between a dark and a light
 // background swaps between them so text stays readable
@@ -54,7 +54,7 @@ export function computeAnchor(style: string, cc: string, ct: string): string {
 }
 
 /** Perceived brightness above ~2/3 — dark text and the light UI read better on it. */
-export function isLightHex(hex: string): boolean {
+function isLightHex(hex: string): boolean {
   if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return false
   const { r, g, b } = rgb(hex)
   return (r * 299 + g * 587 + b * 114) / 1000 > 170
@@ -66,7 +66,7 @@ export function isLightBg(style: string, cc: string, ct: string): boolean {
   return style === 'custom' && ct === 'solid' && isLightHex(cc)
 }
 
-export interface AppearanceVars {
+interface AppearanceVars {
   bg:        string
   anchor:    string
   primary:   string

@@ -97,7 +97,7 @@ export async function printWindowsPrinter(bytes: Buffer, printerName: string): P
   }
 }
 
-export interface WindowsPrinter {
+interface WindowsPrinter {
   name:   string
   /** USB001, COM3, IP_192.168.1.50, … */
   port:   string

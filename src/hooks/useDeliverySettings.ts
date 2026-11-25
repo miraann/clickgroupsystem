@@ -2,7 +2,7 @@ import useSWR from 'swr'
 import { createClient } from '@/lib/supabase/client'
 import type { KeyedMutator } from 'swr'
 
-export interface CachedDeliveryGeneral {
+interface CachedDeliveryGeneral {
   delivery_enabled:        boolean
   show_delivery_button:    boolean
   default_delivery_fee:    number
@@ -12,7 +12,7 @@ export interface CachedDeliveryGeneral {
   delivery_note:           string
 }
 
-export interface CachedDeliveryZone {
+interface CachedDeliveryZone {
   id:             string
   restaurant_id:  string
   name:           string
@@ -28,9 +28,9 @@ export interface CachedDeliveryZone {
   polygon?:       { lat: number; lng: number }[] | null
 }
 
-export type ZoneDraft = Omit<CachedDeliveryZone, 'id' | 'restaurant_id'>
+type ZoneDraft = Omit<CachedDeliveryZone, 'id' | 'restaurant_id'>
 
-export interface DeliverySettingsData {
+interface DeliverySettingsData {
   general: CachedDeliveryGeneral
   zones:   CachedDeliveryZone[]
 }

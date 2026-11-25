@@ -8,7 +8,7 @@ const listVariants = {
   visible: { transition: { staggerChildren: 0.08 } },
 }
 
-export const itemVariants = {
+const itemVariants = {
   hidden:  { opacity: 0, y: -10 },
   visible: { opacity: 1, y: 0, transition: { duration: 0.28, ease: 'circOut' as const } },
 }

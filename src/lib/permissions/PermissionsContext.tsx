@@ -56,9 +56,10 @@ export function PermissionsProvider({ children }: { children: React.ReactNode })
       // ── Owner session (custom restaurant login — no Supabase Auth) ──
       // The restaurant-login page authenticates against restaurants.settings.password,
       // not Supabase Auth, so there is no Supabase session. Trust the localStorage
-      // flag for UI access — actual data writes are protected at the API layer by
-      // requireRestaurantAccess. A DB existence check here fails when RLS blocks
-      // anonymous reads, incorrectly clearing the session.
+      // flag for UI access — actual data writes are protected by the signed session
+      // cookie and requirePermission (src/lib/permissions/server.ts) plus RLS. A DB
+      // existence check here fails when RLS blocks anonymous reads, incorrectly
+      // clearing the session.
       if (localStorage.getItem('owner_session') === 'true') {
         setIsOwner(true)
         setIsPinStaff(false)
@@ -190,9 +191,4 @@ export function PermissionsProvider({ children }: { children: React.ReactNode })
 
 export function usePermissions() {
   return useContext(PermissionsContext)
-}
-
-export function useCan(key: string) {
-  const { can } = useContext(PermissionsContext)
-  return can(key)
 }

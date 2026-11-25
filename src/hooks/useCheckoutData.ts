@@ -3,14 +3,14 @@ import useSWR from 'swr'
 import { createClient } from '@/lib/supabase/client'
 import type { DbDiscount, DbSurcharge, DbPayMethod } from '@/components/restaurant/payment/types'
 
-export interface CheckoutData {
+interface CheckoutData {
   payMethods:      DbPayMethod[]
   discounts:       DbDiscount[]
   surcharges:      DbSurcharge[]
   invoicePreview:  string   // formatted preview e.g. "INV-1042", or ''
 }
 
-export const CHECKOUT_KEY = (id: string) => `checkout-v1-${id}`
+const CHECKOUT_KEY = (id: string) => `checkout-v1-${id}`
 
 const EMPTY: CheckoutData = { payMethods: [], discounts: [], surcharges: [], invoicePreview: '' }
 
