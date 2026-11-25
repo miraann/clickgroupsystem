@@ -1,0 +1,26 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "ignoreBinaries": ["SET"],
+  "ignoreIssues": {
+    "offline/runtime/*.cjs": ["exports"]
+  },
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.mjs"],
+      "project": ["src/**/*.{ts,tsx}", "scripts/**/*.mjs", "*.{ts,mjs}"],
+      "ignoreDependencies": ["tailwindcss", "postcss", "server-only"]
+    },
+    "offline": {
+      "entry": ["runtime/serve.cjs", "runtime/index.cjs", "runtime/net.cjs", "scripts/*.mjs"],
+      "project": ["runtime/**/*.cjs", "scripts/**/*.mjs"]
+    },
+    "electron-app": {
+      "entry": ["preload.js"],
+      "project": ["*.js"]
+    },
+    "electron-offline": {
+      "entry": ["splash-preload.js", "scripts/*.mjs"],
+      "project": ["*.js", "scripts/**/*.mjs"]
+    }
+  }
+}
