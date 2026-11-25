@@ -498,8 +498,6 @@ Full runbook: [docs/SECURITY_MIGRATION.md](docs/SECURITY_MIGRATION.md).
 
 ## Known gaps
 
-- `dashboard/staff` is a placeholder page with sample data; real staff and role
-  management is in **Settings → Users**.
 - Some settings pages still write directly to the database, protected by
   restaurant-level security but not by per-role checks on the server (see the security runbook).
 - The Windows installers are not code-signed yet, so Windows SmartScreen shows a warning.
