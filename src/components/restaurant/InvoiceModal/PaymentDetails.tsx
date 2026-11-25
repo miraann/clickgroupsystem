@@ -1,31 +1,5 @@
 'use client'
-
-const LABELS = {
-  en: {
-    paymentMethod: 'Payment Method',
-    subtotal: 'Subtotal',
-    discount: 'Discount',
-    surcharge: 'Surcharge',
-    tip: 'Tip',
-    total: 'Total',
-    totalAmount: 'Total Amount',
-    amountTendered: 'Amount Tendered',
-    change: 'Change',
-    paid: '✓ PAID',
-  },
-  ku: {
-    paymentMethod: 'شێوازی پارەدان',
-    subtotal: 'کۆی کاڵاکان',
-    discount: 'داشکاندن',
-    surcharge: 'زیادە',
-    tip: 'بەخشیش',
-    total: 'کۆی گشتی',
-    totalAmount: 'کۆی گشتی',
-    amountTendered: 'پارەی دراو',
-    change: 'پارەی گەڕاوە',
-    paid: '✓ پارەدراو',
-  },
-}
+import { RECEIPT_LABELS } from '@/lib/receiptLabels'
 
 interface Props {
   mode: 'receipt' | 'payment'
@@ -58,7 +32,7 @@ export function PaymentDetails({
   timeStr,
   formatPrice,
 }: Props) {
-  const L = LABELS[language]
+  const L = RECEIPT_LABELS[language]
 
   return (
     <>
@@ -135,7 +109,7 @@ export function PaymentDetails({
         </p>
         {mode === 'payment' && (
           <div className="mt-2 pt-2 border-t border-slate-700">
-            <p className="text-[13px] font-extrabold text-emerald-400">{L.paid}</p>
+            <p className="text-[13px] font-extrabold text-emerald-400">{L.paidStamp}</p>
             <p className="text-[10px] font-semibold text-slate-400 mt-0.5" dir="ltr">
               {dateStr} · {timeStr}
             </p>

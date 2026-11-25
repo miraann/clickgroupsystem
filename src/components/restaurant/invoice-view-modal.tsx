@@ -2,12 +2,12 @@
 import { X, Printer, Loader2, ImageIcon, CheckCircle2, AlertCircle } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
-import { KU } from '@/lib/escpos/kurdish'
 import { fmtDateNumeric, fmtTime } from '@/lib/format'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
 import { pickPrinter, activePrinters } from '@/lib/printerPurpose'
 import { enqueuePrint } from '@/lib/printQueue'
 import { printReceiptBytes, reprintBodyFromInvoice } from '@/lib/printReceipt'
+import { RECEIPT_LABELS } from '@/lib/receiptLabels'
 import { ERR_IP_NEEDS_APP } from '@/lib/sendToPrinter'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
@@ -29,56 +29,6 @@ interface StoredInvoice {
   created_at: string
   customer_name?: string | null
   customer_phone?: string | null
-}
-
-// The preview follows the printed receipt's language (receipt_settings.language,
-// same rule as /api/print/receipt: anything but 'en' prints Kurdish) and is
-// laid out in that direction, not the page's — Kurdish reuses the thermal labels.
-const RECEIPT_LABELS = {
-  en: {
-    invoiceNo: 'Invoice No.',
-    employee: 'Employee',
-    cashier: 'Cashier',
-    table: 'Table',
-    guests: 'guests',
-    customer: 'Customer',
-    phone: 'Phone',
-    paymentMethod: 'Payment Method',
-    item: 'Item',
-    qty: 'Qty',
-    price: 'Price',
-    subtotal: 'Subtotal',
-    deliveryFee: 'Delivery Fee',
-    discount: 'Discount',
-    total: 'Total',
-    paid: 'Paid',
-    change: 'Change',
-    totalAmount: 'Total Amount',
-    delivery: 'Delivery',
-    takeout: 'Takeout',
-  },
-  ku: {
-    invoiceNo: KU.invoiceNo,
-    employee: KU.employee,
-    cashier: KU.cashier,
-    table: 'مێز',
-    guests: 'کەس',
-    customer: 'کڕیار',
-    phone: 'تەلەفۆن',
-    paymentMethod: KU.paymentMethod,
-    item: KU.item,
-    qty: KU.qty,
-    price: KU.price,
-    subtotal: KU.subtotal,
-    deliveryFee: 'کرێی گەیاندن',
-    discount: KU.discount,
-    total: KU.total,
-    paid: KU.amountTendered,
-    change: KU.change,
-    totalAmount: KU.totalAmount,
-    delivery: 'گەیاندن',
-    takeout: 'بردن',
-  },
 }
 
 interface ReceiptSettings {
@@ -412,6 +362,9 @@ ${qrHtml}
   const date = new Date(invoice.created_at)
   const dateStr = fmtDateNumeric(date)
   const timeStr = fmtTime(date)
+  // The preview follows the printed receipt's language (receipt_settings.language,
+  // same rule as /api/print/receipt: anything but 'en' prints Kurdish) and is
+  // laid out in that direction, not the page's.
   const L = RECEIPT_LABELS[rs.language]
 
   if (loading)
@@ -678,7 +631,7 @@ ${qrHtml}
                   {Number(invoice.amount_paid) > 0 && Number(invoice.amount_paid) > Number(invoice.total) && (
                     <>
                       <div className="flex justify-between font-bold text-black">
-                        <span>{L.paid}</span>
+                        <span>{L.amountPaid}</span>
                         <bdi className="font-mono tabular-nums">{formatPrice(Number(invoice.amount_paid))}</bdi>
                       </div>
                       <div className="flex justify-between font-bold text-black">

@@ -1,44 +1,8 @@
 'use client'
 import { ImageIcon } from 'lucide-react'
+import { RECEIPT_LABELS } from '@/lib/receiptLabels'
 import { PaymentDetails } from './PaymentDetails'
 import type { Item, ReceiptSettings } from './types'
-
-const LABELS = {
-  en: {
-    invoiceNo: 'Invoice No.',
-    employee: 'Employee',
-    cashier: 'Cashier',
-    table: 'Table',
-    guests: 'guests',
-    customer: 'Customer',
-    item: 'Item',
-    qty: 'Qty',
-    price: 'Price',
-    note: 'Note',
-    yourFeedback: 'Your Feedback',
-    name: 'Name',
-    phoneEmail: 'Phone / Email',
-    feedback: 'Feedback',
-    poweredBy: 'Powered by ClickGroup · 07701466787',
-  },
-  ku: {
-    invoiceNo: 'ژ.پسووڵە',
-    employee: 'کارمەند',
-    cashier: 'کاشیر',
-    table: 'مێز',
-    guests: 'کۆمەڵ',
-    customer: 'کریار',
-    item: 'کاڵا',
-    qty: 'ژ.',
-    price: 'نرخ',
-    note: 'تێبینی',
-    yourFeedback: 'ڕای تۆ',
-    name: 'ناو',
-    phoneEmail: 'تەلەفۆن / ئیمەیل',
-    feedback: 'ڕای تۆ',
-    poweredBy: 'Powered by ClickGroup · 07701466787',
-  },
-}
 
 interface Props {
   mode: 'receipt' | 'payment'
@@ -93,7 +57,7 @@ export function InvoicePrintTemplate({
 }: Props) {
   const lang = rs.language ?? 'ku'
   const isKu = lang === 'ku'
-  const L = LABELS[lang]
+  const L = RECEIPT_LABELS[lang]
 
   return (
     <div
