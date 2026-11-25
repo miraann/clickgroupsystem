@@ -387,7 +387,7 @@ offline/                      offline backend runtime, schema, scripts, tests
 scripts/                      db runner, security probe, auth provisioning, theme generator
 docs/                         Android, app updates, security runbooks
 marketing/                    promo video and website images
-public/                       static files and the Android update manifest (APKs: android-apps GitHub release)
+public/                       static files and the Android update manifest (APKs: miraann/clickgroup-releases)
 ```
 
 ---
