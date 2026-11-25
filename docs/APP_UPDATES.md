@@ -35,8 +35,10 @@ Hosting:
 - **Update manifest** → `public/android-latest.json`, served by Vercel at
   `/android-latest.json`; a `git push` that Vercel deploys publishes it. The
   Settings → Apps page (`/dashboard/settings/apps`) lists the apps for manual install.
-- `android-apps` is created with `--latest=false`, so it never becomes the
-  repo's "Latest" release (that is what `electron-updater` reads for the EXE).
+- `android-apps` was created with `--latest=false`, so it never takes "Latest"
+  away from a desktop release (that is what `electron-updater` reads for the
+  EXE). While it is the repo's only release, GitHub still reports it as Latest;
+  the first desktop release, created with `--latest`, takes over.
 
 ---
 
