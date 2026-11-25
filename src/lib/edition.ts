@@ -5,9 +5,7 @@ export const IS_OFFLINE_EDITION = process.env.NEXT_PUBLIC_EDITION === 'offline'
 // Supabase derives its session cookie name from the API host. Offline that
 // host is 127.0.0.1 on the server but 192.168.x.x on a waiter tablet, so the
 // names would differ and a tablet would never see its own session.
-export const SUPABASE_COOKIE_OPTIONS = IS_OFFLINE_EDITION
-  ? { name: 'sb-offline-auth-token' }
-  : undefined
+export const SUPABASE_COOKIE_OPTIONS = IS_OFFLINE_EDITION ? { name: 'sb-offline-auth-token' } : undefined
 
 /**
  * Offline, the browser talks to the backend on whatever address it opened the
@@ -60,8 +58,15 @@ const OFFLINE_OFF_MODULES = new Set(['delivery', 'whatsapp'])
 
 /** Role permissions (and everything under them) that are off in the offline edition. */
 const OFFLINE_OFF_PERMISSIONS = [
-  'dashboard.btn_qr_orders', 'dashboard.btn_delivery', 'delivery', 'driver_screen',
-  'manage_delivery', 'payment_screen.wa', 'menu.online_menu', 'settings.delivery', 'settings.whatsapp',
+  'dashboard.btn_qr_orders',
+  'dashboard.btn_delivery',
+  'delivery',
+  'driver_screen',
+  'manage_delivery',
+  'payment_screen.wa',
+  'menu.online_menu',
+  'settings.delivery',
+  'settings.whatsapp',
 ]
 
 export function offlineDisablesModule(key: string): boolean {

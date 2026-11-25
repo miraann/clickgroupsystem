@@ -19,7 +19,7 @@ const pruneTimer = setInterval(() => {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 if ((pruneTimer as any).unref) (pruneTimer as any).unref()
 
-const REDIS_URL   = process.env.UPSTASH_REDIS_REST_URL   ?? process.env.KV_REST_API_URL
+const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL
 const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN
 
 function memoryHit(mapKey: string, limit: number, windowMs: number): boolean {
@@ -40,12 +40,15 @@ async function redisIncr(key: string, windowMs: number): Promise<number | null> 
     const res = await fetch(`${REDIS_URL}/pipeline`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${REDIS_TOKEN}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify([['INCR', key], ['PEXPIRE', key, String(windowMs), 'NX']]),
+      body: JSON.stringify([
+        ['INCR', key],
+        ['PEXPIRE', key, String(windowMs), 'NX'],
+      ]),
       signal: AbortSignal.timeout(1500),
       cache: 'no-store',
     })
     if (!res.ok) return null
-    const out = await res.json() as { result?: unknown; error?: string }[]
+    const out = (await res.json()) as { result?: unknown; error?: string }[]
     const n = out?.[0]?.result
     return typeof n === 'number' ? n : null
   } catch {
@@ -61,12 +64,9 @@ export async function rateLimit(
   req: { headers: { get(name: string): string | null } },
   key: string,
   limit: number,
-  windowMs = 60_000
+  windowMs = 60_000,
 ): Promise<boolean> {
-  const ip =
-    req.headers.get('x-forwarded-for')?.split(',')[0].trim() ??
-    req.headers.get('x-real-ip') ??
-    '127.0.0.1'
+  const ip = req.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? req.headers.get('x-real-ip') ?? '127.0.0.1'
 
   const mapKey = `${ip}:${key}`
 
@@ -96,7 +96,7 @@ async function redisGet(key: string): Promise<number | null> {
       cache: 'no-store',
     })
     if (!res.ok) return null
-    const out = await res.json() as { result?: string | null }
+    const out = (await res.json()) as { result?: string | null }
     return out.result == null ? 0 : Number(out.result)
   } catch {
     return null

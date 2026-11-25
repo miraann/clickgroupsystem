@@ -1,13 +1,13 @@
 const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, shell } = require('electron')
 const { autoUpdater } = require('electron-updater')
-const net  = require('net')
-const os   = require('os')
+const net = require('net')
+const os = require('os')
 const path = require('path')
-const fs   = require('fs')
+const fs = require('fs')
 const { exec } = require('child_process')
 
-const APP_BASE     = 'https://clickgroupsystem.vercel.app'
-const APP_URL      = `${APP_BASE}/dashboard`
+const APP_BASE = 'https://clickgroupsystem.vercel.app'
+const APP_URL = `${APP_BASE}/dashboard`
 const ALLOWED_ORIGIN = new URL(APP_BASE).origin
 
 // Give the on-disk HTTP cache real headroom so the Next.js JS/CSS chunks (there
@@ -27,11 +27,11 @@ function fromTrustedFrame(event) {
   }
 }
 const PRINTER_PORTS = [9100, 631, 515]
-const SCAN_TIMEOUT  = 300  // ms per port probe
-const BATCH_SIZE    = 40   // concurrent host probes
+const SCAN_TIMEOUT = 300 // ms per port probe
+const BATCH_SIZE = 40 // concurrent host probes
 
 let mainWindow = null
-let tray       = null
+let tray = null
 
 // ── Auto-update (electron-updater over GitHub Releases) ───────────────────────
 // The desktop app is a thin shell around the live web app, so an update here only
@@ -43,7 +43,11 @@ autoUpdater.autoDownload = false
 autoUpdater.autoInstallOnAppQuit = true
 
 function sendUpdate(payload) {
-  try { mainWindow?.webContents.send('updates:event', payload) } catch { /* window gone */ }
+  try {
+    mainWindow?.webContents.send('updates:event', payload)
+  } catch {
+    /* window gone */
+  }
 }
 
 // Minimal x.y.z compare — enough to tell "is the release newer than us".
@@ -56,10 +60,10 @@ function semverGt(a, b) {
   return false
 }
 
-autoUpdater.on('update-available',  (info) => sendUpdate({ type: 'update-available', version: info?.version }))
-autoUpdater.on('update-downloaded', (info) => sendUpdate({ type: 'update-downloaded', version: info?.version }))
-autoUpdater.on('download-progress', (p)    => sendUpdate({ type: 'progress', percent: p?.percent ?? 0 }))
-autoUpdater.on('error',             (err)  => sendUpdate({ type: 'error', message: String(err?.message || err) }))
+autoUpdater.on('update-available', info => sendUpdate({ type: 'update-available', version: info?.version }))
+autoUpdater.on('update-downloaded', info => sendUpdate({ type: 'update-downloaded', version: info?.version }))
+autoUpdater.on('download-progress', p => sendUpdate({ type: 'progress', percent: p?.percent ?? 0 }))
+autoUpdater.on('error', err => sendUpdate({ type: 'error', message: String(err?.message || err) }))
 
 // ── Persisted login state ─────────────────────────────────────────────────────
 // Remembers which restaurant this device is bound to so the app opens straight
@@ -72,7 +76,7 @@ function readSavedSlug() {
   try {
     const raw = fs.readFileSync(STATE_FILE, 'utf8')
     const slug = JSON.parse(raw).slug
-    return (typeof slug === 'string' && slug.trim()) ? slug.trim() : null
+    return typeof slug === 'string' && slug.trim() ? slug.trim() : null
   } catch {
     return null
   }
@@ -85,7 +89,7 @@ let lastPersistedSlug = readSavedSlug()
 
 function persistSlug(slug) {
   const next = slug && slug.trim() ? slug.trim() : null
-  if (next === lastPersistedSlug) return   // unchanged — no disk I/O at all
+  if (next === lastPersistedSlug) return // unchanged — no disk I/O at all
   lastPersistedSlug = next
   if (next) {
     fs.promises.writeFile(STATE_FILE, JSON.stringify({ slug: next }), 'utf8').catch(() => {})
@@ -123,25 +127,25 @@ function syncSlugFromPage({ force = false } = {}) {
   slugSyncTimer = setTimeout(async () => {
     if (!mainWindow) return
     try {
-      const raw = await mainWindow.webContents.executeJavaScript(
-        'localStorage.getItem("restaurant_slug")', true,
-      )
+      const raw = await mainWindow.webContents.executeJavaScript('localStorage.getItem("restaurant_slug")', true)
       const slug = raw && String(raw).trim() ? String(raw).trim() : null
       if (slug) {
         persistSlug(slug)
       } else if (mainWindow.webContents.getURL().includes('/restaurant-login')) {
         persistSlug(null)
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }, 700)
 }
 
 // ── Window ────────────────────────────────────────────────────────────────────
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width:  1280,
+    width: 1280,
     height: 800,
-    minWidth:  900,
+    minWidth: 900,
     minHeight: 600,
     title: 'ClickGroup POS',
     // Match the app's base background so navigations don't flash white.
@@ -150,9 +154,9 @@ function createWindow() {
     show: false,
     icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: {
-      preload:         path.join(__dirname, 'preload.js'),
+      preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
-      nodeIntegration:  false,
+      nodeIntegration: false,
       // POS often lives minimized in the tray. Don't throttle timers / rАF /
       // Supabase realtime while hidden so reopening is instant, not a catch-up.
       backgroundThrottling: false,
@@ -170,18 +174,23 @@ function createWindow() {
 
   // Reveal on first paint. Safety net: show anyway if that event is missed so
   // the app can never get stuck as a tray-only ghost.
-  const showTimer = setTimeout(() => { if (mainWindow) mainWindow.show() }, 10000)
-  mainWindow.once('ready-to-show', () => { clearTimeout(showTimer); mainWindow.show() })
+  const showTimer = setTimeout(() => {
+    if (mainWindow) mainWindow.show()
+  }, 10000)
+  mainWindow.once('ready-to-show', () => {
+    clearTimeout(showTimer)
+    mainWindow.show()
+  })
 
   // Keep the saved slug in lock-step with the web app's localStorage across
   // full page loads and in-app SPA navigations alike (the app uses client-side
   // routing after login, so did-finish-load fires only once).
-  mainWindow.webContents.on('did-finish-load',      () => syncSlugFromPage({ force: true }))
-  mainWindow.webContents.on('did-navigate',         () => syncSlugFromPage({ force: true }))
+  mainWindow.webContents.on('did-finish-load', () => syncSlugFromPage({ force: true }))
+  mainWindow.webContents.on('did-navigate', () => syncSlugFromPage({ force: true }))
   mainWindow.webContents.on('did-navigate-in-page', () => syncSlugFromPage())
 
   // Minimize to tray instead of closing
-  mainWindow.on('close', (e) => {
+  mainWindow.on('close', e => {
     if (!app.isQuitting) {
       e.preventDefault()
       mainWindow.hide()
@@ -194,7 +203,9 @@ function createWindow() {
     if (url.startsWith('blob:') || url.startsWith('about:')) return { action: 'allow' }
     try {
       if (new URL(url).origin === ALLOWED_ORIGIN) return { action: 'allow' }
-    } catch { /* fall through */ }
+    } catch {
+      /* fall through */
+    }
     shell.openExternal(url)
     return { action: 'deny' }
   })
@@ -202,12 +213,17 @@ function createWindow() {
   // Never let the main window navigate away from our origin.
   const blockOffOrigin = (e, url) => {
     try {
-      if (new URL(url).origin !== ALLOWED_ORIGIN) { e.preventDefault(); shell.openExternal(url) }
-    } catch { e.preventDefault() }
+      if (new URL(url).origin !== ALLOWED_ORIGIN) {
+        e.preventDefault()
+        shell.openExternal(url)
+      }
+    } catch {
+      e.preventDefault()
+    }
   }
   mainWindow.webContents.on('will-navigate', blockOffOrigin)
   mainWindow.webContents.on('will-redirect', blockOffOrigin)
-  mainWindow.webContents.on('will-attach-webview', (e) => e.preventDefault())
+  mainWindow.webContents.on('will-attach-webview', e => e.preventDefault())
 }
 
 // ── System tray ───────────────────────────────────────────────────────────────
@@ -217,20 +233,35 @@ function createTray() {
   tray.setToolTip('ClickGroup POS')
 
   const menu = Menu.buildFromTemplate([
-    { label: 'Open ClickGroup POS', click: () => { mainWindow.show(); mainWindow.focus() } },
+    {
+      label: 'Open ClickGroup POS',
+      click: () => {
+        mainWindow.show()
+        mainWindow.focus()
+      },
+    },
     { type: 'separator' },
-    { label: 'Quit', click: () => { app.isQuitting = true; app.quit() } },
+    {
+      label: 'Quit',
+      click: () => {
+        app.isQuitting = true
+        app.quit()
+      },
+    },
   ])
 
   tray.setContextMenu(menu)
-  tray.on('double-click', () => { mainWindow.show(); mainWindow.focus() })
+  tray.on('double-click', () => {
+    mainWindow.show()
+    mainWindow.focus()
+  })
 }
 
 // ── Network scan ─────────────────────────────────────────────────────────────
 function getLocalSubnets() {
   const subnets = new Set()
   for (const iface of Object.values(os.networkInterfaces())) {
-    for (const addr of (iface || [])) {
+    for (const addr of iface || []) {
       if (addr.family === 'IPv4' && !addr.internal) {
         const [a, b, c] = addr.address.split('.')
         subnets.add(`${a}.${b}.${c}`)
@@ -244,7 +275,7 @@ function probePort(ip, port) {
   return new Promise(resolve => {
     const sock = new net.Socket()
     let done = false
-    const finish = (ok) => {
+    const finish = ok => {
       if (done) return
       done = true
       sock.destroy()
@@ -252,7 +283,7 @@ function probePort(ip, port) {
     }
     sock.setTimeout(SCAN_TIMEOUT)
     sock.on('connect', () => finish(true))
-    sock.on('error',   () => finish(false))
+    sock.on('error', () => finish(false))
     sock.on('timeout', () => finish(false))
     sock.connect(port, ip)
   })
@@ -271,10 +302,10 @@ async function scanNetwork() {
       const batch = hosts.slice(i, i + BATCH_SIZE)
       const results = await Promise.all(
         batch.map(async ip => {
-          const checks   = await Promise.all(PRINTER_PORTS.map(p => probePort(ip, p)))
+          const checks = await Promise.all(PRINTER_PORTS.map(p => probePort(ip, p)))
           const openPort = PRINTER_PORTS.find((_, j) => checks[j])
           return openPort ? { ip, port: openPort } : null
-        })
+        }),
       )
       for (const r of results) {
         if (r) found.push(r)
@@ -283,42 +314,48 @@ async function scanNetwork() {
   }
 
   return found.map(({ ip, port }) => ({
-    id:              `net-${ip.replace(/\./g, '-')}-${port}`,
-    name:            `Network Printer (${ip})`,
+    id: `net-${ip.replace(/\./g, '-')}-${port}`,
+    name: `Network Printer (${ip})`,
     ip,
     port,
     connection_type: 'network',
-    status:          'online',
+    status: 'online',
   }))
 }
 
 // ── USB / system printer scan (Windows WMI) ───────────────────────────────────
 function scanSystemPrinters() {
   return new Promise(resolve => {
-    const ps = `powershell -NoProfile -NonInteractive -Command "` +
+    const ps =
+      `powershell -NoProfile -NonInteractive -Command "` +
       `Get-WmiObject Win32_Printer | ` +
       `Select-Object Name,PortName,PrinterStatus,Shared | ` +
       `ConvertTo-Json -Compress"`
     exec(ps, { timeout: 10000, windowsHide: true }, (err, stdout) => {
-      if (err || !stdout.trim()) { resolve([]); return }
+      if (err || !stdout.trim()) {
+        resolve([])
+        return
+      }
       try {
         let list = JSON.parse(stdout.trim())
         if (!Array.isArray(list)) list = [list]
         const devices = list.map(p => {
-          const port    = (p.PortName || '').toUpperCase()
-          const isUsb   = port.startsWith('USB')
-          const isNet   = port.startsWith('IP_') || port.includes('.')
-          const ready   = p.PrinterStatus === 3  // 3 = Idle/Ready
+          const port = (p.PortName || '').toUpperCase()
+          const isUsb = port.startsWith('USB')
+          const isNet = port.startsWith('IP_') || port.includes('.')
+          const ready = p.PrinterStatus === 3 // 3 = Idle/Ready
           return {
-            id:              `sys-${(p.Name || '').replace(/[^a-z0-9]/gi, '-')}`,
-            name:            p.Name || 'Unknown Printer',
+            id: `sys-${(p.Name || '').replace(/[^a-z0-9]/gi, '-')}`,
+            name: p.Name || 'Unknown Printer',
             connection_type: isUsb ? 'usb' : isNet ? 'network' : 'usb',
-            port_name:       p.PortName || '',
-            status:          ready ? 'online' : 'offline',
+            port_name: p.PortName || '',
+            status: ready ? 'online' : 'offline',
           }
         })
         resolve(devices)
-      } catch { resolve([]) }
+      } catch {
+        resolve([])
+      }
     })
   })
 }
@@ -328,18 +365,21 @@ function scanSystemPrinters() {
 // Spooler API (WritePrinter RAW). Writes temp files to avoid cmd-line limits.
 function printWindowsPrinter(base64Bytes, printerName) {
   return new Promise((resolve, reject) => {
-    const bytes   = Buffer.from(base64Bytes, 'base64')
-    const ts      = Date.now()
+    const bytes = Buffer.from(base64Bytes, 'base64')
+    const ts = Date.now()
     const binFile = path.join(os.tmpdir(), `pos-${ts}.bin`)
     const ps1File = path.join(os.tmpdir(), `pos-${ts}.ps1`)
 
     // Write raw bytes to a temp binary file
     fs.writeFile(binFile, bytes, err => {
-      if (err) { reject(err); return }
+      if (err) {
+        reject(err)
+        return
+      }
 
       // PowerShell script using Windows Spooler API for true RAW printing
       const safeName = printerName.replace(/'/g, "''")
-      const safeBin  = binFile.replace(/\\/g, '\\\\').replace(/'/g, "''")
+      const safeBin = binFile.replace(/\\/g, '\\\\').replace(/'/g, "''")
 
       const ps1 = `
 Add-Type -TypeDefinition @"
@@ -384,14 +424,18 @@ if (\$ok) { Write-Output "OK" } else { Write-Error "WritePrinter returned false"
 `
 
       fs.writeFile(ps1File, ps1, 'utf8', err2 => {
-        if (err2) { fs.unlink(binFile, () => {}); reject(err2); return }
+        if (err2) {
+          fs.unlink(binFile, () => {})
+          reject(err2)
+          return
+        }
 
         exec(
           `powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${ps1File}"`,
           { timeout: 15000, windowsHide: true },
           (err3, stdout, stderr) => {
             fs.unlink(ps1File, () => {})
-            fs.unlink(binFile, () => {})  // cleanup in case PS didn't
+            fs.unlink(binFile, () => {}) // cleanup in case PS didn't
             if (err3) {
               reject(new Error(stderr?.trim() || err3.message))
             } else if (stdout?.includes('OK')) {
@@ -399,7 +443,7 @@ if (\$ok) { Write-Output "OK" } else { Write-Error "WritePrinter returned false"
             } else {
               reject(new Error(stderr?.trim() || stdout?.trim() || 'Print failed — check printer name'))
             }
-          }
+          },
         )
       })
     })
@@ -415,7 +459,7 @@ if (\$ok) { Write-Output "OK" } else { Write-Error "WritePrinter returned false"
 function printBytesOnce(base64Bytes, ip, port) {
   return new Promise((resolve, reject) => {
     const bytes = Buffer.from(base64Bytes, 'base64')
-    const sock  = new net.Socket()
+    const sock = new net.Socket()
 
     sock.setTimeout(5000)
     sock.connect(port, ip, () => {
@@ -424,8 +468,14 @@ function printBytesOnce(base64Bytes, ip, port) {
         resolve({ ok: true })
       })
     })
-    sock.on('error',   (e) => { sock.destroy(); reject(new Error(`TCP error: ${e.message}`)) })
-    sock.on('timeout', ()  => { sock.destroy(); reject(new Error('Connection timed out')) })
+    sock.on('error', e => {
+      sock.destroy()
+      reject(new Error(`TCP error: ${e.message}`))
+    })
+    sock.on('timeout', () => {
+      sock.destroy()
+      reject(new Error('Connection timed out'))
+    })
   })
 }
 
@@ -461,7 +511,10 @@ app.on('second-instance', () => {
 // ── App lifecycle ─────────────────────────────────────────────────────────────
 app.whenReady().then(() => {
   // Second copy of the app — the running instance just got the focus ping above.
-  if (!gotTheLock) { app.quit(); return }
+  if (!gotTheLock) {
+    app.quit()
+    return
+  }
 
   // Wrap every IPC handler with an origin check on the calling frame.
   const handle = (channel, fn) => {
@@ -515,8 +568,8 @@ app.whenReady().then(() => {
       }
       sock.setTimeout(5000)
       sock.on('connect', () => finish(true))
-      sock.on('error',   (e) => finish(false, e.message))
-      sock.on('timeout', ()  => finish(false, `Connection timed out (${ip}:${port})`))
+      sock.on('error', e => finish(false, e.message))
+      sock.on('timeout', () => finish(false, `Connection timed out (${ip}:${port})`))
       sock.connect(port, ip)
     })
   })
@@ -526,9 +579,9 @@ app.whenReady().then(() => {
 
   handle('updates:check', async () => {
     try {
-      const r       = await autoUpdater.checkForUpdates()
+      const r = await autoUpdater.checkForUpdates()
       const version = r?.updateInfo?.version ?? null
-      const notes   = typeof r?.updateInfo?.releaseNotes === 'string' ? r.updateInfo.releaseNotes : null
+      const notes = typeof r?.updateInfo?.releaseNotes === 'string' ? r.updateInfo.releaseNotes : null
       return { available: version ? semverGt(version, app.getVersion()) : false, version, notes }
     } catch (e) {
       return { available: false, version: null, notes: null, error: String(e?.message || e) }
@@ -536,8 +589,12 @@ app.whenReady().then(() => {
   })
 
   handle('updates:download', async () => {
-    try { await autoUpdater.downloadUpdate(); return { ok: true } }
-    catch (e) { return { ok: false, error: String(e?.message || e) } }
+    try {
+      await autoUpdater.downloadUpdate()
+      return { ok: true }
+    } catch (e) {
+      return { ok: false, error: String(e?.message || e) }
+    }
   })
 
   handle('updates:install', async () => {
@@ -552,13 +609,18 @@ app.whenReady().then(() => {
 
   // One quiet check shortly after launch; the result surfaces in the Advanced
   // card (nothing is downloaded — autoDownload is off).
-  setTimeout(() => { autoUpdater.checkForUpdates().catch(() => {}) }, 8000)
+  setTimeout(() => {
+    autoUpdater.checkForUpdates().catch(() => {})
+  }, 8000)
 })
 
-app.on('window-all-closed', (e) => {
+app.on('window-all-closed', e => {
   e.preventDefault() // Keep app running in tray
 })
 
 app.on('activate', () => {
-  if (mainWindow) { mainWindow.show(); mainWindow.focus() }
+  if (mainWindow) {
+    mainWindow.show()
+    mainWindow.focus()
+  }
 })

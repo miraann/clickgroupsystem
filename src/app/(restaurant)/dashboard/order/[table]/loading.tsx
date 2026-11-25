@@ -1,1 +1,3 @@
-export default function OrderLoading() { return null }
+export default function OrderLoading() {
+  return null
+}

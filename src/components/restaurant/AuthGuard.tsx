@@ -1,10 +1,16 @@
 'use client'
-import { useEffect, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import { useEffect, useState, useCallback } from 'react'
 
 const STAFF_KEYS = [
-  'pos_staff_id', 'pos_staff_name', 'pos_staff_role', 'pos_staff_color',
-  'pos_role_permissions', 'pos_role_name', 'owner_session', '_app_bg_cache',
+  'pos_staff_id',
+  'pos_staff_name',
+  'pos_staff_role',
+  'pos_staff_color',
+  'pos_role_permissions',
+  'pos_role_name',
+  'owner_session',
+  '_app_bg_cache',
   'pos_session_ts',
 ]
 
@@ -27,7 +33,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const restaurantId = localStorage.getItem('restaurant_id')
-    const slug         = localStorage.getItem('restaurant_slug')
+    const slug = localStorage.getItem('restaurant_slug')
 
     // No restaurant bound to this device yet → first-time email login
     if (!restaurantId || !slug) {
@@ -37,8 +43,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
 
     // Restaurant is bound. Check if this app session is already authenticated.
     // Use localStorage timestamp so the session survives app restarts (unlike sessionStorage).
-    const sessionActive =
-      sessionStorage.getItem('pos_session_active') === '1' || isSessionFresh()
+    const sessionActive = sessionStorage.getItem('pos_session_active') === '1' || isSessionFresh()
 
     if (sessionActive && (localStorage.getItem('pos_staff_id') || localStorage.getItem('owner_session') === 'true')) {
       // src/proxy.ts is the hard server-side gate on every /dashboard/* route,
@@ -48,7 +53,13 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setReady(true)
       fetch('/api/restaurant/verify')
-        .then(async r => { try { return await r.json() } catch { return null } })
+        .then(async r => {
+          try {
+            return await r.json()
+          } catch {
+            return null
+          }
+        })
         .then(data => {
           if (data && data.ok === false) {
             clearStaffSession()
@@ -56,7 +67,9 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
             router.replace(`/pos/${slug}/login`)
           }
         })
-        .catch(() => { /* offline / transient — proxy.ts still gates the route */ })
+        .catch(() => {
+          /* offline / transient — proxy.ts still gates the route */
+        })
       return
     }
 

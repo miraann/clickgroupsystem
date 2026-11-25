@@ -1,21 +1,19 @@
 'use client'
-import { useEffect, useState } from 'react'
-import Image from 'next/image'
 import { motion, type Variants } from 'framer-motion'
 import { Smartphone, Download, AlertCircle } from 'lucide-react'
+import Image from 'next/image'
+import { useEffect, useState } from 'react'
+import { ANDROID_APPS, APK_RELEASE_TAG, fetchAndroidManifest, type AndroidManifest } from '@/lib/appUpdate'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
-import {
-  ANDROID_APPS, APK_RELEASE_TAG, fetchAndroidManifest, type AndroidManifest,
-} from '@/lib/appUpdate'
 
 // ── Animation ────────────────────────────────────────────────────
 const CONTAINER: Variants = {
   hidden: {},
-  show:   { transition: { staggerChildren: 0.06 } },
+  show: { transition: { staggerChildren: 0.06 } },
 }
 const ITEM: Variants = {
   hidden: { opacity: 0, y: 16 },
-  show:   { opacity: 1, y: 0, transition: { duration: 0.4, ease: 'circOut' as const } },
+  show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: 'circOut' as const } },
 }
 
 export default function AppsPage() {
@@ -23,11 +21,12 @@ export default function AppsPage() {
   const [manifest, setManifest] = useState<AndroidManifest | null>(null)
 
   // Best-effort: pull the published android-latest.json for live version labels.
-  useEffect(() => { fetchAndroidManifest().then(setManifest) }, [])
+  useEffect(() => {
+    fetchAndroidManifest().then(setManifest)
+  }, [])
 
   return (
     <motion.div variants={CONTAINER} initial="hidden" animate="show" className="max-w-2xl space-y-6 pb-10">
-
       {/* Header */}
       <motion.div variants={ITEM} className="flex items-start gap-4">
         <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center shrink-0">
@@ -50,7 +49,10 @@ export default function AppsPage() {
       </motion.div>
 
       {/* App list */}
-      <motion.div variants={ITEM} className="rounded-2xl border border-white/10 bg-white/3 backdrop-blur-xl overflow-hidden divide-y divide-white/8">
+      <motion.div
+        variants={ITEM}
+        className="rounded-2xl border border-white/10 bg-white/3 backdrop-blur-xl overflow-hidden divide-y divide-white/8"
+      >
         {ANDROID_APPS.map(app => {
           const entry = manifest?.flavors?.[app.pkg]
           return (
@@ -72,9 +74,7 @@ export default function AppsPage() {
                     </span>
                   )}
                 </div>
-                {app.descKey && (
-                  <p className="text-xs text-white/45 mt-0.5 leading-snug">{t[app.descKey]}</p>
-                )}
+                {app.descKey && <p className="text-xs text-white/45 mt-0.5 leading-snug">{t[app.descKey]}</p>}
                 <p className="text-[11px] font-mono text-white/25 mt-1 truncate">{app.pkg}</p>
               </div>
 
@@ -96,7 +96,6 @@ export default function AppsPage() {
         <span>{t.apk_latest_release}</span>
         <span className="font-mono text-white/45">{APK_RELEASE_TAG}</span>
       </motion.div>
-
     </motion.div>
   )
 }

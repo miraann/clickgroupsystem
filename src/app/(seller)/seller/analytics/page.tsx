@@ -1,9 +1,9 @@
 'use client'
+import { BarChart3, TrendingUp, Users, Store } from 'lucide-react'
 import { useState, useEffect, useCallback } from 'react'
 import { GlassCard, GlassCardBody, GlassCardHeader } from '@/components/ui/glass-card'
-import { StatCard } from '@/components/ui/stat-card'
 import { SkeletonList } from '@/components/ui/SkeletonList'
-import { BarChart3, TrendingUp, Users, Store } from 'lucide-react'
+import { StatCard } from '@/components/ui/stat-card'
 import type { Plan } from '../plans/PlanModal'
 import type { Restaurant } from '../restaurants/types'
 
@@ -18,10 +18,10 @@ function last6Months() {
 }
 
 export default function AnalyticsPage() {
-  const [loading, setLoading]         = useState(true)
+  const [loading, setLoading] = useState(true)
   const [restaurants, setRestaurants] = useState<Restaurant[]>([])
-  const [plans, setPlans]             = useState<Plan[]>([])
-  const [staffCount, setStaffCount]   = useState(0)
+  const [plans, setPlans] = useState<Plan[]>([])
+  const [staffCount, setStaffCount] = useState(0)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -32,15 +32,19 @@ export default function AnalyticsPage() {
       setPlans((d.plans ?? []) as Plan[])
       setStaffCount(d.staffCount ?? 0)
     } catch {
-      setRestaurants([]); setPlans([]); setStaffCount(0)
+      setRestaurants([])
+      setPlans([])
+      setStaffCount(0)
     }
     setLoading(false)
   }, [])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    load()
+  }, [load])
 
   const planMap = new Map(plans.map(p => [p.slug, p]))
-  const months  = last6Months()
+  const months = last6Months()
 
   const monthlyData = months.map(m => {
     const cumulative = restaurants.filter(r => {
@@ -48,26 +52,32 @@ export default function AnalyticsPage() {
       return d.getFullYear() < m.year || (d.getFullYear() === m.year && d.getMonth() <= m.month)
     })
     let mrr = 0
-    cumulative.filter(r => r.status === 'active').forEach(r => {
-      const p = planMap.get(r.plan)
-      if (p) mrr += p.billing_period === 'yearly' ? p.price / 12 : p.price
-    })
+    cumulative
+      .filter(r => r.status === 'active')
+      .forEach(r => {
+        const p = planMap.get(r.plan)
+        if (p) mrr += p.billing_period === 'yearly' ? p.price / 12 : p.price
+      })
     return { label: m.label, total: cumulative.length, mrr }
   })
 
-  const maxMrr  = Math.max(...monthlyData.map(d => d.mrr),   1)
+  const maxMrr = Math.max(...monthlyData.map(d => d.mrr), 1)
   const maxTotal = Math.max(...monthlyData.map(d => d.total), 1)
   const currentMrr = monthlyData[monthlyData.length - 1]?.mrr ?? 0
   const avgPerClient = restaurants.length > 0 ? Math.round(currentMrr / restaurants.length) : 0
 
-  const planBreakdown = plans.map(p => {
-    const count = restaurants.filter(r => r.plan === p.slug).length
-    let revenue = 0
-    restaurants.filter(r => r.plan === p.slug && r.status === 'active').forEach(() => {
-      revenue += p.billing_period === 'yearly' ? p.price / 12 : p.price
+  const planBreakdown = plans
+    .map(p => {
+      const count = restaurants.filter(r => r.plan === p.slug).length
+      let revenue = 0
+      restaurants
+        .filter(r => r.plan === p.slug && r.status === 'active')
+        .forEach(() => {
+          revenue += p.billing_period === 'yearly' ? p.price / 12 : p.price
+        })
+      return { ...p, count, revenue }
     })
-    return { ...p, count, revenue }
-  }).filter(p => p.count > 0)
+    .filter(p => p.count > 0)
 
   const totalRevenue = planBreakdown.reduce((s, p) => s + p.revenue, 0) || 1
 
@@ -79,10 +89,22 @@ export default function AnalyticsPage() {
       </div>
 
       <div className="grid grid-cols-4 gap-4">
-        <StatCard title="Annual Revenue"     value={loading ? '—' : `$${(currentMrr * 12).toLocaleString('en', { maximumFractionDigits: 0 })}`} subtitle="Estimated ARR"       icon={TrendingUp} color="emerald" />
-        <StatCard title="Restaurants"        value={loading ? '—' : String(restaurants.length)}                                                                                  icon={Store}      color="indigo"  />
-        <StatCard title="Total Staff"        value={loading ? '—' : String(staffCount)}                                                                                          icon={Users}      color="violet"  />
-        <StatCard title="Avg Revenue/Client" value={loading ? '—' : `$${avgPerClient}`}                                                              subtitle="MRR per restaurant" icon={BarChart3}  color="amber"   />
+        <StatCard
+          title="Annual Revenue"
+          value={loading ? '—' : `$${(currentMrr * 12).toLocaleString('en', { maximumFractionDigits: 0 })}`}
+          subtitle="Estimated ARR"
+          icon={TrendingUp}
+          color="emerald"
+        />
+        <StatCard title="Restaurants" value={loading ? '—' : String(restaurants.length)} icon={Store} color="indigo" />
+        <StatCard title="Total Staff" value={loading ? '—' : String(staffCount)} icon={Users} color="violet" />
+        <StatCard
+          title="Avg Revenue/Client"
+          value={loading ? '—' : `$${avgPerClient}`}
+          subtitle="MRR per restaurant"
+          icon={BarChart3}
+          color="amber"
+        />
       </div>
 
       <div className="grid grid-cols-2 gap-6">
@@ -93,7 +115,9 @@ export default function AnalyticsPage() {
             <p className="text-xs text-white/40 mt-0.5">Last 6 months</p>
           </GlassCardHeader>
           <GlassCardBody>
-            {loading ? <SkeletonList rows={1} rowHeight="h-48" /> : (
+            {loading ? (
+              <SkeletonList rows={1} rowHeight="h-48" />
+            ) : (
               <div className="flex items-end gap-3 h-48">
                 {monthlyData.map(d => (
                   <div key={d.label} className="flex-1 flex flex-col items-center gap-2">
@@ -122,7 +146,9 @@ export default function AnalyticsPage() {
             <p className="text-xs text-white/40 mt-0.5">Cumulative clients</p>
           </GlassCardHeader>
           <GlassCardBody>
-            {loading ? <SkeletonList rows={1} rowHeight="h-48" /> : (
+            {loading ? (
+              <SkeletonList rows={1} rowHeight="h-48" />
+            ) : (
               <div className="flex items-end gap-3 h-48">
                 {monthlyData.map(d => (
                   <div key={d.label} className="flex-1 flex flex-col items-center gap-2">
@@ -149,10 +175,15 @@ export default function AnalyticsPage() {
             <h2 className="text-base font-semibold text-white">Revenue by Plan</h2>
           </GlassCardHeader>
           <GlassCardBody>
-            <div className={`grid gap-6 ${
-              planBreakdown.length === 1 ? 'grid-cols-1 max-w-sm' :
-              planBreakdown.length === 2 ? 'grid-cols-2' : 'grid-cols-3'
-            }`}>
+            <div
+              className={`grid gap-6 ${
+                planBreakdown.length === 1
+                  ? 'grid-cols-1 max-w-sm'
+                  : planBreakdown.length === 2
+                    ? 'grid-cols-2'
+                    : 'grid-cols-3'
+              }`}
+            >
               {planBreakdown.map(p => (
                 <div key={p.slug} className="space-y-3">
                   <div className="flex items-center justify-between">

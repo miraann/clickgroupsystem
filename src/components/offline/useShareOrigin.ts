@@ -17,8 +17,12 @@ export function useShareOrigin(): string {
   useEffect(() => {
     if (!IS_OFFLINE_EDITION || !LOOPBACK.test(window.location.hostname)) return
     let live = true
-    fetchOfflineStatus().then(s => { if (live && s?.tablets[0]) setOrigin(s.tablets[0]) })
-    return () => { live = false }
+    fetchOfflineStatus().then(s => {
+      if (live && s?.tablets[0]) setOrigin(s.tablets[0])
+    })
+    return () => {
+      live = false
+    }
   }, [])
   return origin
 }

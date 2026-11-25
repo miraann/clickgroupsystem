@@ -3,13 +3,13 @@ import useSWR, { mutate } from 'swr'
 import { createClient } from '@/lib/supabase/client'
 
 interface RestaurantRow {
-  id:        string
-  name:      string
-  logo_url:  string | null
-  settings:  Record<string, unknown>
+  id: string
+  name: string
+  logo_url: string | null
+  settings: Record<string, unknown>
   menu_slug: string | null
-  owner_id:  string | null
-  address:   string | null
+  owner_id: string | null
+  address: string | null
 }
 
 const RESTAURANT_KEY = (id: string) => `restaurant-v1-${id}`
@@ -29,13 +29,13 @@ async function fetchRestaurant(id: string): Promise<RestaurantRow | null> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const row = data as any
   return {
-    id:        row.id,
-    name:      row.name ?? '',
-    logo_url:  row.logo_url ?? null,
-    settings:  (row.settings as Record<string, unknown>) ?? {},
+    id: row.id,
+    name: row.name ?? '',
+    logo_url: row.logo_url ?? null,
+    settings: (row.settings as Record<string, unknown>) ?? {},
     menu_slug: row.menu_slug ?? null,
-    owner_id:  row.owner_id ?? null,
-    address:   row.address ?? null,
+    owner_id: row.owner_id ?? null,
+    address: row.address ?? null,
   }
 }
 
@@ -47,15 +47,15 @@ async function fetchRestaurant(id: string): Promise<RestaurantRow | null> {
  */
 export function useRestaurant(restaurantId?: string | null) {
   const id = restaurantId ?? currentRestaurantId()
-  const { data, isLoading, mutate: revalidate } = useSWR<RestaurantRow | null>(
-    id ? RESTAURANT_KEY(id) : null,
-    () => fetchRestaurant(id!),
-    {
-      revalidateOnFocus: false,
-      dedupingInterval:  60_000,  // row rarely changes within a shift
-      keepPreviousData:  true,
-    },
-  )
+  const {
+    data,
+    isLoading,
+    mutate: revalidate,
+  } = useSWR<RestaurantRow | null>(id ? RESTAURANT_KEY(id) : null, () => fetchRestaurant(id!), {
+    revalidateOnFocus: false,
+    dedupingInterval: 60_000, // row rarely changes within a shift
+    keepPreviousData: true,
+  })
   return { restaurant: data ?? null, loading: isLoading, revalidate }
 }
 
@@ -65,11 +65,7 @@ export function useRestaurant(restaurantId?: string | null) {
  */
 export function mutateRestaurant(id: string, patch?: Partial<RestaurantRow>) {
   if (patch) {
-    mutate(
-      RESTAURANT_KEY(id),
-      (prev: RestaurantRow | null | undefined) => (prev ? { ...prev, ...patch } : prev),
-      false,
-    )
+    mutate(RESTAURANT_KEY(id), (prev: RestaurantRow | null | undefined) => (prev ? { ...prev, ...patch } : prev), false)
   } else {
     mutate(RESTAURANT_KEY(id))
   }

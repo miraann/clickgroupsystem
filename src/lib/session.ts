@@ -26,10 +26,9 @@ function fromBase64Url(str: string): Uint8Array<ArrayBuffer> {
 }
 
 async function sign(payloadB64: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    'raw', enc.encode(getSecret()),
-    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'],
-  )
+  const key = await crypto.subtle.importKey('raw', enc.encode(getSecret()), { name: 'HMAC', hash: 'SHA-256' }, false, [
+    'sign',
+  ])
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(payloadB64)))
   return `${payloadB64}.${toBase64Url(sig)}`
 }
@@ -38,11 +37,14 @@ async function unsign(token: string): Promise<string | null> {
   const dot = token.lastIndexOf('.')
   if (dot < 0) return null
   const payloadB64 = token.slice(0, dot)
-  const sigB64     = token.slice(dot + 1)
+  const sigB64 = token.slice(dot + 1)
   try {
     const key = await crypto.subtle.importKey(
-      'raw', enc.encode(getSecret()),
-      { name: 'HMAC', hash: 'SHA-256' }, false, ['verify'],
+      'raw',
+      enc.encode(getSecret()),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['verify'],
     )
     const ok = await crypto.subtle.verify('HMAC', key, fromBase64Url(sigB64), enc.encode(payloadB64))
     if (!ok) return null
@@ -59,16 +61,16 @@ export const RESTAURANT_COOKIE = '__pos_restaurant'
 export type RestaurantRole = 'owner' | 'staff'
 
 export interface RestaurantSession {
-  rid:   string          // restaurant_id
-  role:  RestaurantRole
-  exp:   number          // unix seconds
-  sid?:  string          // staff_id — set for staff PIN sessions only
-  rlid?: string          // role_id  — set for staff PIN sessions only; keys server-side permission checks
+  rid: string // restaurant_id
+  role: RestaurantRole
+  exp: number // unix seconds
+  sid?: string // staff_id — set for staff PIN sessions only
+  rlid?: string // role_id  — set for staff PIN sessions only; keys server-side permission checks
 }
 
 interface RestaurantTokenOpts {
-  sid?:   string
-  rlid?:  string
+  sid?: string
+  rlid?: string
   ttlMs?: number
 }
 
@@ -79,7 +81,7 @@ export async function createRestaurantToken(
 ): Promise<string> {
   const { sid, rlid, ttlMs = 8 * 3600 * 1000 } = opts
   const payload: RestaurantSession = { rid, role, exp: Math.floor((Date.now() + ttlMs) / 1000) }
-  if (sid)  payload.sid  = sid
+  if (sid) payload.sid = sid
   if (rlid) payload.rlid = rlid
   return sign(toBase64Url(enc.encode(JSON.stringify(payload))))
 }
@@ -100,7 +102,10 @@ export async function verifyRestaurantToken(token: string): Promise<RestaurantSe
 
 export const RESTAURANT_PENDING_COOKIE = '__pos_restaurant_pending'
 
-interface PendingSession { rid: string; exp: number }
+interface PendingSession {
+  rid: string
+  exp: number
+}
 
 export async function createPendingToken(rid: string, ttlMs = 5 * 60 * 1000): Promise<string> {
   const payload: PendingSession = { rid, exp: Math.floor((Date.now() + ttlMs) / 1000) }
@@ -123,7 +128,10 @@ export async function verifyPendingToken(token: string): Promise<string | null> 
 
 export const SELLER_COOKIE = '__pos_seller'
 
-interface SellerSession { role: 'seller'; exp: number }
+interface SellerSession {
+  role: 'seller'
+  exp: number
+}
 
 export async function createSellerToken(ttlMs = 2 * 3600 * 1000): Promise<string> {
   const payload: SellerSession = { role: 'seller', exp: Math.floor((Date.now() + ttlMs) / 1000) }

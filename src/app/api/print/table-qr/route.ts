@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { serviceClient } from '@/lib/supabase/service'
-import { escpos, cmd, enc, concat } from '@/lib/escpos/commands'
-import { pickPrinter, activePrinters } from '@/lib/printerPurpose'
-import { buildQrBitmap } from '@/lib/escpos/qr'
-import { printJobResponse, printErrorResponse } from '@/lib/printJobResponse'
 import { requireRestaurant } from '@/lib/api-auth'
+import { escpos, cmd, enc, concat } from '@/lib/escpos/commands'
+import { buildQrBitmap } from '@/lib/escpos/qr'
+import { pickPrinter, activePrinters } from '@/lib/printerPurpose'
+import { printJobResponse, printErrorResponse } from '@/lib/printJobResponse'
 import { rateLimit } from '@/lib/rate-limit'
+import { serviceClient } from '@/lib/supabase/service'
 
 export const runtime = 'nodejs'
 
@@ -19,11 +19,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Too many requests' }, { status: 429 })
   }
   try {
-    const body = await req.json() as {
+    const body = (await req.json()) as {
       restaurantId: string
-      tableNumber:  string
-      tableName?:   string | null
-      url:          string
+      tableNumber: string
+      tableName?: string | null
+      url: string
     }
     const { restaurantId, tableNumber, url } = body
     const tableName = (body.tableName ?? '').trim()
@@ -43,16 +43,23 @@ export async function POST(req: NextRequest) {
     if (!printer) {
       return NextResponse.json(
         { ok: false, error: 'No active receipt printer configured. Add one in Settings → Device → Printers.' },
-        { status: 404 }
+        { status: 404 },
       )
     }
 
-    const p = printer as { name: string; connection_type: string; ip_address?: string; port?: number; bt_address?: string; paper_width?: number }
+    const p = printer as {
+      name: string
+      connection_type: string
+      ip_address?: string
+      port?: number
+      bt_address?: string
+      paper_width?: number
+    }
     const paperWidth = p.paper_width ?? 80
     const shopName = (rest as { name?: string } | null)?.name || 'Restaurant'
 
     // A large, centered QR — ~70% of the paper width so it scans easily off a ticket.
-    const qrBitmap = buildQrBitmap(url, paperWidth, 0.70, 3)
+    const qrBitmap = buildQrBitmap(url, paperWidth, 0.7, 3)
     if (!qrBitmap) {
       return NextResponse.json({ ok: false, error: 'Could not render the QR code' }, { status: 500 })
     }
@@ -60,23 +67,21 @@ export async function POST(req: NextRequest) {
     const parts: Uint8Array[] = [
       escpos.init(),
       escpos.alignCenter(),
-      escpos.boldOn(), escpos.doubleHeight(),
+      escpos.boldOn(),
+      escpos.doubleHeight(),
       enc(shopName + '\n'),
-      escpos.normalSize(), escpos.boldOff(),
+      escpos.normalSize(),
+      escpos.boldOff(),
       escpos.feed(1),
       qrBitmap,
       cmd(0x0a),
-      escpos.boldOn(), escpos.doubleSize(),
+      escpos.boldOn(),
+      escpos.doubleSize(),
       enc((tableNumber ? `TABLE ${tableNumber}` : 'MENU') + '\n'),
       escpos.normalSize(),
     ]
     if (tableName) parts.push(escpos.doubleHeight(), enc(tableName + '\n'), escpos.normalSize())
-    parts.push(
-      escpos.boldOff(),
-      enc('Scan the QR to view the menu & order\n'),
-      escpos.feed(4),
-      escpos.cut(),
-    )
+    parts.push(escpos.boldOff(), enc('Scan the QR to view the menu & order\n'), escpos.feed(4), escpos.cut())
     const bytes = concat(...parts)
 
     return printJobResponse(bytes, p)

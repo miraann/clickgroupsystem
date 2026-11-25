@@ -64,10 +64,32 @@ async function fetchRestaurantMenu(restaurantId: string): Promise<RestaurantMenu
     // exposes name/logo + an allow-listed slice of `settings` to anon — see
     // supabase/migrations/20260909_02_public_menu_read.sql.
     supabase.from('restaurant_public').select('id, name, logo_url, settings').eq('id', restaurantId).maybeSingle(),
-    supabase.from('menu_categories').select('id, name, color, icon, sort_order').eq('restaurant_id', restaurantId).eq('active', true).order('sort_order'),
-    supabase.from('events_offers').select('id, title, description, date_label, image_url').eq('restaurant_id', restaurantId).eq('active', true).order('sort_order'),
-    supabase.from('menu_items').select('id, name, description, price, delivery_price, image_url, category_id, available_delivery, available_guest').eq('restaurant_id', restaurantId).eq('available', true).order('sort_order'),
-    supabase.from('kitchen_notes').select('id, text').eq('restaurant_id', restaurantId).eq('active', true).order('sort_order'),
+    supabase
+      .from('menu_categories')
+      .select('id, name, color, icon, sort_order')
+      .eq('restaurant_id', restaurantId)
+      .eq('active', true)
+      .order('sort_order'),
+    supabase
+      .from('events_offers')
+      .select('id, title, description, date_label, image_url')
+      .eq('restaurant_id', restaurantId)
+      .eq('active', true)
+      .order('sort_order'),
+    supabase
+      .from('menu_items')
+      .select(
+        'id, name, description, price, delivery_price, image_url, category_id, available_delivery, available_guest',
+      )
+      .eq('restaurant_id', restaurantId)
+      .eq('available', true)
+      .order('sort_order'),
+    supabase
+      .from('kitchen_notes')
+      .select('id, text')
+      .eq('restaurant_id', restaurantId)
+      .eq('active', true)
+      .order('sort_order'),
     supabase.from('menu_template_settings').select('*').eq('restaurant_id', restaurantId).maybeSingle(),
   ])
 
@@ -85,16 +107,12 @@ async function fetchRestaurantMenu(restaurantId: string): Promise<RestaurantMenu
 export function useRestaurantMenu(restaurantId: string | null) {
   const swrKey = restaurantId ? `restaurant-menu-${restaurantId}` : null
 
-  const result = useSWR<RestaurantMenuData>(
-    swrKey,
-    () => fetchRestaurantMenu(restaurantId!),
-    {
-      revalidateOnFocus: false,
-      dedupingInterval: 60_000,
-      revalidateOnReconnect: true,
-      keepPreviousData: true,
-    }
-  )
+  const result = useSWR<RestaurantMenuData>(swrKey, () => fetchRestaurantMenu(restaurantId!), {
+    revalidateOnFocus: false,
+    dedupingInterval: 60_000,
+    revalidateOnReconnect: true,
+    keepPreviousData: true,
+  })
 
   // Realtime: revalidate whenever any menu_item row for this restaurant changes
   useEffect(() => {
@@ -105,10 +123,14 @@ export function useRestaurantMenu(restaurantId: string | null) {
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'menu_items', filter: `restaurant_id=eq.${restaurantId}` },
-        () => { swrMutate(`restaurant-menu-${restaurantId}`) },
+        () => {
+          swrMutate(`restaurant-menu-${restaurantId}`)
+        },
       )
       .subscribe()
-    return () => { supabase.removeChannel(channel) }
+    return () => {
+      supabase.removeChannel(channel)
+    }
   }, [restaurantId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return result

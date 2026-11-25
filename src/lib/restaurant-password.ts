@@ -1,6 +1,6 @@
 import 'server-only'
-import { serviceClient } from '@/lib/supabase/service'
 import { hashSecret, verifySecret, isLegacyPlaintext } from '@/lib/crypto'
+import { serviceClient } from '@/lib/supabase/service'
 
 interface PasswordCheckOk {
   ok: true

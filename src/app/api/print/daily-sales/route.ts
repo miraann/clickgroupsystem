@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { serviceClient } from '@/lib/supabase/service'
+import { requireRestaurant } from '@/lib/api-auth'
 import { buildDailySalesReportBytes, DailySalesReportPayload } from '@/lib/escpos'
 import { pickPrinter, activePrinters } from '@/lib/printerPurpose'
 import { printJobResponse, printErrorResponse } from '@/lib/printJobResponse'
-import { requireRestaurant } from '@/lib/api-auth'
 import { rateLimit } from '@/lib/rate-limit'
+import { serviceClient } from '@/lib/supabase/service'
 
 export const runtime = 'nodejs'
 
@@ -18,7 +18,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Too many requests' }, { status: 429 })
   }
   try {
-    const body = await req.json() as { restaurantId: string } & Omit<DailySalesReportPayload, 'restaurantName' | 'currencySymbol' | 'paperWidth'>
+    const body = (await req.json()) as { restaurantId: string } & Omit<
+      DailySalesReportPayload,
+      'restaurantName' | 'currencySymbol' | 'paperWidth'
+    >
 
     const { restaurantId } = body
     const { error: authError } = await requireRestaurant(restaurantId)
@@ -31,18 +34,37 @@ export async function POST(req: NextRequest) {
 
     if (!printer) {
       return NextResponse.json(
-        { ok: false, error: 'No active Daily Sales / Receipt printer configured. Add one in Settings → Device → Printers.' },
-        { status: 404 }
+        {
+          ok: false,
+          error: 'No active Daily Sales / Receipt printer configured. Add one in Settings → Device → Printers.',
+        },
+        { status: 404 },
       )
     }
 
     const [{ data: rs }, { data: rest }, { data: currency }] = await Promise.all([
-      supabase.from('receipt_settings').select('shop_name, currency_symbol, language').eq('restaurant_id', restaurantId).maybeSingle(),
+      supabase
+        .from('receipt_settings')
+        .select('shop_name, currency_symbol, language')
+        .eq('restaurant_id', restaurantId)
+        .maybeSingle(),
       supabase.from('restaurants').select('name').eq('id', restaurantId).maybeSingle(),
-      supabase.from('currencies').select('symbol, decimal_places').eq('restaurant_id', restaurantId).eq('is_default', true).maybeSingle(),
+      supabase
+        .from('currencies')
+        .select('symbol, decimal_places')
+        .eq('restaurant_id', restaurantId)
+        .eq('is_default', true)
+        .maybeSingle(),
     ])
 
-    const p = printer as { name: string; connection_type: string; ip_address?: string; port?: number; bt_address?: string; paper_width?: number }
+    const p = printer as {
+      name: string
+      connection_type: string
+      ip_address?: string
+      port?: number
+      bt_address?: string
+      paper_width?: number
+    }
     const paperWidth = p.paper_width ?? 80
 
     const payload: DailySalesReportPayload = {

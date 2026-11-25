@@ -33,27 +33,38 @@
 */
 
 'use client'
-import { useState } from 'react'
-import NextImage from 'next/image'
-import { cn } from '@/lib/utils'
-import { useLanguage } from '@/lib/i18n/LanguageContext'
 import {
-  Plus, Pencil, Trash2, CalendarDays, X,
-  ToggleLeft, ToggleRight, Loader2, AlertCircle, ImageIcon, GripVertical,
-} from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
-import {
-  DndContext, closestCenter, PointerSensor, TouchSensor,
-  useSensor, useSensors, DragEndEvent,
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
 } from '@dnd-kit/core'
-import {
-  SortableContext, rectSortingStrategy,
-  useSortable, arrayMove,
-} from '@dnd-kit/sortable'
+import { SortableContext, rectSortingStrategy, useSortable, arrayMove } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import { motion, type Variants } from 'framer-motion'
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  CalendarDays,
+  X,
+  ToggleLeft,
+  ToggleRight,
+  Loader2,
+  AlertCircle,
+  ImageIcon,
+  GripVertical,
+} from 'lucide-react'
+import NextImage from 'next/image'
+import { useState } from 'react'
 import { useEventOffers, type CachedEventOffer } from '@/hooks/useEventOffers'
 import { storedFileUrl } from '@/lib/edition'
-import { motion, type Variants } from 'framer-motion'
+import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { createClient } from '@/lib/supabase/client'
+import { cn } from '@/lib/utils'
 
 type EventOffer = CachedEventOffer
 
@@ -67,20 +78,24 @@ const EMPTY_FORM = {
 
 const PAGE: Variants = {
   hidden: { opacity: 0, y: 20 },
-  show:   { opacity: 1, y: 0,  transition: { duration: 0.55, ease: 'circOut' as const } },
-  exit:   { opacity: 0, y: -10, transition: { duration: 0.3 } },
+  show: { opacity: 1, y: 0, transition: { duration: 0.55, ease: 'circOut' as const } },
+  exit: { opacity: 0, y: -10, transition: { duration: 0.3 } },
 }
 const LIST: Variants = {
-  hidden:  {},
+  hidden: {},
   visible: { transition: { staggerChildren: 0.08, delayChildren: 0.15 } },
 }
 const ITEM_VAR: Variants = {
-  hidden:  { opacity: 0, y: 30 },
+  hidden: { opacity: 0, y: 30 },
   visible: { opacity: 1, y: 0, transition: { duration: 0.45, ease: 'circOut' as const } },
 }
 
 function SortableEventCard({
-  ev, deleteId, onEdit, onDelete, onToggle,
+  ev,
+  deleteId,
+  onEdit,
+  onDelete,
+  onToggle,
 }: {
   ev: EventOffer
   deleteId: string | null
@@ -110,9 +125,13 @@ function SortableEventCard({
       {/* Image (9:16 story) */}
       <div className="p-2.5 pb-0">
         <div className="relative w-full aspect-[9/16] rounded-xl overflow-hidden bg-white/8 border border-white/10">
-          {ev.image_url
-            ? <NextImage src={ev.image_url} alt="" fill sizes="(max-width: 640px) 50vw, 240px" className="object-cover" />
-            : <div className="w-full h-full flex items-center justify-center"><CalendarDays className="w-6 h-6 text-white/20" /></div>}
+          {ev.image_url ? (
+            <NextImage src={ev.image_url} alt="" fill sizes="(max-width: 640px) 50vw, 240px" className="object-cover" />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center">
+              <CalendarDays className="w-6 h-6 text-white/20" />
+            </div>
+          )}
           <button
             {...attributes}
             {...listeners}
@@ -126,7 +145,9 @@ function SortableEventCard({
       {/* Body */}
       <div className="flex flex-1 flex-col items-center px-3 pt-2.5 pb-3 text-center">
         <p className="w-full text-sm font-bold text-white line-clamp-1">{ev.title}</p>
-        {ev.date_label && <p className="mt-0.5 text-[11px] font-medium text-amber-400/80 line-clamp-1">{ev.date_label}</p>}
+        {ev.date_label && (
+          <p className="mt-0.5 text-[11px] font-medium text-amber-400/80 line-clamp-1">{ev.date_label}</p>
+        )}
         {ev.description && <p className="mt-0.5 text-[11px] text-white/35 line-clamp-1 w-full">{ev.description}</p>}
 
         <span className="my-2.5 h-px w-full bg-white/8" />
@@ -134,9 +155,13 @@ function SortableEventCard({
         {/* Actions */}
         <div className="flex items-start justify-center gap-2 card-actions">
           <div className="flex flex-col items-center gap-1">
-            <button onClick={() => onDelete(ev.id)}
-              className={cn('w-9 h-9 rounded-xl flex items-center justify-center transition-all active:scale-95',
-                armed ? 'bg-rose-500/90 text-white' : 'bg-rose-500/15 text-rose-400 hover:bg-rose-500/25')}>
+            <button
+              onClick={() => onDelete(ev.id)}
+              className={cn(
+                'w-9 h-9 rounded-xl flex items-center justify-center transition-all active:scale-95',
+                armed ? 'bg-rose-500/90 text-white' : 'bg-rose-500/15 text-rose-400 hover:bg-rose-500/25',
+              )}
+            >
               <Trash2 className="w-4 h-4" />
             </button>
             <span className={cn('text-[9px] font-medium', armed ? 'text-rose-400' : 'text-white/40')}>
@@ -144,16 +169,24 @@ function SortableEventCard({
             </span>
           </div>
           <div className="flex flex-col items-center gap-1">
-            <button onClick={() => onToggle(ev)}
-              className={cn('w-9 h-9 rounded-xl flex items-center justify-center transition-all active:scale-95',
-                ev.active ? 'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25' : 'bg-white/5 text-white/30 hover:bg-white/10')}>
+            <button
+              onClick={() => onToggle(ev)}
+              className={cn(
+                'w-9 h-9 rounded-xl flex items-center justify-center transition-all active:scale-95',
+                ev.active
+                  ? 'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25'
+                  : 'bg-white/5 text-white/30 hover:bg-white/10',
+              )}
+            >
               {ev.active ? <ToggleRight className="w-5 h-5" /> : <ToggleLeft className="w-5 h-5" />}
             </button>
             <span className="text-[9px] font-medium text-white/40">{t.evt_active}</span>
           </div>
           <div className="flex flex-col items-center gap-1">
-            <button onClick={() => onEdit(ev)}
-              className="w-9 h-9 rounded-xl bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 flex items-center justify-center transition-all active:scale-95">
+            <button
+              onClick={() => onEdit(ev)}
+              className="w-9 h-9 rounded-xl bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 flex items-center justify-center transition-all active:scale-95"
+            >
               <Pencil className="w-4 h-4" />
             </button>
             <span className="text-[9px] font-medium text-white/40">{t.edit}</span>
@@ -169,26 +202,26 @@ export default function EventOfferPage() {
   const { t } = useLanguage()
 
   const [restaurantId] = useState<string | null>(() =>
-    typeof window !== 'undefined' ? localStorage.getItem('restaurant_id') : null
+    typeof window !== 'undefined' ? localStorage.getItem('restaurant_id') : null,
   )
 
   const { data: swrEvents, error: swrError, mutate } = useEventOffers(restaurantId)
 
   const events = swrEvents ?? []
-  const error  = swrError ? (swrError as Error).message : null
+  const error = swrError ? (swrError as Error).message : null
 
-  const [modal, setModal]             = useState(false)
-  const [editId, setEditId]           = useState<string | null>(null)
-  const [form, setForm]               = useState(EMPTY_FORM)
-  const [saving, setSaving]           = useState(false)
-  const [saveError, setSaveError]     = useState<string | null>(null)
-  const [uploading, setUploading]     = useState(false)
+  const [modal, setModal] = useState(false)
+  const [editId, setEditId] = useState<string | null>(null)
+  const [form, setForm] = useState(EMPTY_FORM)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
-  const [deleteId, setDeleteId]       = useState<string | null>(null)
+  const [deleteId, setDeleteId] = useState<string | null>(null)
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(TouchSensor,   { activationConstraint: { delay: 150, tolerance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 5 } }),
   )
 
   // ── Drag end ─────────────────────────────────────────────────
@@ -200,30 +233,38 @@ export default function EventOfferPage() {
     const reordered = arrayMove(events, oldIndex, newIndex).map((e, i) => ({ ...e, sort_order: i + 1 }))
     mutate(reordered, false)
     await Promise.all(
-      reordered.map(e =>
-        supabase.from('events_offers').update({ sort_order: e.sort_order }).eq('id', e.id)
-      )
+      reordered.map(e => supabase.from('events_offers').update({ sort_order: e.sort_order }).eq('id', e.id)),
     )
   }
 
   // ── Modal helpers ─────────────────────────────────────────────
   const openAdd = () => {
-    setEditId(null); setForm(EMPTY_FORM); setSaveError(null); setUploadError(null); setModal(true)
+    setEditId(null)
+    setForm(EMPTY_FORM)
+    setSaveError(null)
+    setUploadError(null)
+    setModal(true)
   }
 
   const openEdit = (ev: EventOffer) => {
     setEditId(ev.id)
     setForm({
-      title:       ev.title,
-      date_label:  ev.date_label  ?? '',
+      title: ev.title,
+      date_label: ev.date_label ?? '',
       description: ev.description ?? '',
-      image_url:   ev.image_url   ?? '',
-      active:      ev.active,
+      image_url: ev.image_url ?? '',
+      active: ev.active,
     })
-    setSaveError(null); setUploadError(null); setModal(true)
+    setSaveError(null)
+    setUploadError(null)
+    setModal(true)
   }
 
-  const closeModal = () => { setModal(false); setSaveError(null); setUploadError(null) }
+  const closeModal = () => {
+    setModal(false)
+    setSaveError(null)
+    setUploadError(null)
+  }
 
   // ── Image compression + upload ────────────────────────────────
   const compressImage = (file: File): Promise<File> =>
@@ -236,19 +277,35 @@ export default function EventOfferPage() {
         URL.revokeObjectURL(blobUrl)
         let { width, height } = img
         if (width > MAX_PX || height > MAX_PX) {
-          if (width >= height) { height = Math.round(height * MAX_PX / width); width = MAX_PX }
-          else                 { width = Math.round(width * MAX_PX / height);  height = MAX_PX }
+          if (width >= height) {
+            height = Math.round((height * MAX_PX) / width)
+            width = MAX_PX
+          } else {
+            width = Math.round((width * MAX_PX) / height)
+            height = MAX_PX
+          }
         }
         const canvas = document.createElement('canvas')
-        canvas.width = width; canvas.height = height
+        canvas.width = width
+        canvas.height = height
         canvas.getContext('2d')!.drawImage(img, 0, 0, width, height)
         const mime = canvas.toDataURL('image/webp').startsWith('data:image/webp') ? 'image/webp' : 'image/jpeg'
-        canvas.toBlob(blob => {
-          if (!blob) { reject(new Error('Compression failed')); return }
-          resolve(new File([blob], file.name.replace(/\.[^.]+$/, '.webp'), { type: mime }))
-        }, mime, QUALITY)
+        canvas.toBlob(
+          blob => {
+            if (!blob) {
+              reject(new Error('Compression failed'))
+              return
+            }
+            resolve(new File([blob], file.name.replace(/\.[^.]+$/, '.webp'), { type: mime }))
+          },
+          mime,
+          QUALITY,
+        )
       }
-      img.onerror = () => { URL.revokeObjectURL(blobUrl); resolve(file) }
+      img.onerror = () => {
+        URL.revokeObjectURL(blobUrl)
+        resolve(file)
+      }
       img.src = blobUrl
     })
 
@@ -258,9 +315,12 @@ export default function EventOfferPage() {
     const file = await compressImage(raw)
     const localUrl = URL.createObjectURL(file)
     setForm(f => ({ ...f, image_url: localUrl }))
-    setUploading(true); setUploadError(null)
+    setUploading(true)
+    setUploadError(null)
     const path = `events/${restaurantId}/${Date.now()}.webp`
-    const { data, error } = await supabase.storage.from('menu-images').upload(path, file, { upsert: true, contentType: file.type })
+    const { data, error } = await supabase.storage
+      .from('menu-images')
+      .upload(path, file, { upsert: true, contentType: file.type })
     if (!error && data) {
       const publicUrl = storedFileUrl(supabase.storage.from('menu-images').getPublicUrl(data.path).data.publicUrl)
       setForm(f => ({ ...f, image_url: publicUrl }))
@@ -275,20 +335,28 @@ export default function EventOfferPage() {
   // ── Save ──────────────────────────────────────────────────────
   const handleSave = async () => {
     if (!form.title.trim() || !restaurantId) return
-    setSaving(true); setSaveError(null)
+    setSaving(true)
+    setSaveError(null)
 
     const payload = {
-      title:       form.title.trim(),
-      date_label:  form.date_label.trim()  || null,
+      title: form.title.trim(),
+      date_label: form.date_label.trim() || null,
       description: form.description.trim() || null,
-      image_url:   (form.image_url && !form.image_url.startsWith('blob:')) ? form.image_url : null,
-      active:      form.active,
+      image_url: form.image_url && !form.image_url.startsWith('blob:') ? form.image_url : null,
+      active: form.active,
     }
 
     if (editId) {
       const { error } = await supabase.from('events_offers').update(payload).eq('id', editId)
-      if (error) { setSaveError(error.message); setSaving(false); return }
-      mutate(events.map(e => e.id === editId ? { ...e, ...payload } : e), false)
+      if (error) {
+        setSaveError(error.message)
+        setSaving(false)
+        return
+      }
+      mutate(
+        events.map(e => (e.id === editId ? { ...e, ...payload } : e)),
+        false,
+      )
     } else {
       const nextOrder = events.length > 0 ? Math.max(...events.map(e => e.sort_order)) + 1 : 0
       const { data, error } = await supabase
@@ -296,7 +364,11 @@ export default function EventOfferPage() {
         .insert({ restaurant_id: restaurantId, ...payload, sort_order: nextOrder })
         .select()
         .single()
-      if (error) { setSaveError(error.message); setSaving(false); return }
+      if (error) {
+        setSaveError(error.message)
+        setSaving(false)
+        return
+      }
       mutate([...events, data as EventOffer], false)
     }
 
@@ -307,7 +379,10 @@ export default function EventOfferPage() {
   // ── Toggle active ─────────────────────────────────────────────
   const toggleActive = async (ev: EventOffer) => {
     const newVal = !ev.active
-    mutate(events.map(e => e.id === ev.id ? { ...e, active: newVal } : e), false)
+    mutate(
+      events.map(e => (e.id === ev.id ? { ...e, active: newVal } : e)),
+      false,
+    )
     await supabase.from('events_offers').update({ active: newVal }).eq('id', ev.id)
   }
 
@@ -315,29 +390,46 @@ export default function EventOfferPage() {
   const handleDelete = async (id: string) => {
     if (deleteId !== id) {
       setDeleteId(id)
-      setTimeout(() => setDeleteId(d => d === id ? null : d), 3000)
+      setTimeout(() => setDeleteId(d => (d === id ? null : d)), 3000)
       return
     }
     const { error } = await supabase.from('events_offers').delete().eq('id', id)
-    if (!error) mutate(events.filter(e => e.id !== id), false)
+    if (!error)
+      mutate(
+        events.filter(e => e.id !== id),
+        false,
+      )
     setDeleteId(null)
   }
 
   // ── Render ────────────────────────────────────────────────────
-  if (error) return (
-    <div className="flex items-start gap-3 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 max-w-md">
-      <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
-      <div>
-        <p className="text-sm text-rose-400 font-semibold">Failed to load</p>
-        <p className="text-xs text-white/40 mt-1 font-mono">{error}</p>
-        <p className="text-xs text-white/30 mt-1">Run the SQL at the top of this file first.</p>
-        <button onClick={() => mutate()} className="mt-2 px-3 py-1.5 rounded-lg bg-white/8 text-xs text-white/50 hover:bg-white/12 active:scale-95 transition-all">Retry</button>
+  if (error)
+    return (
+      <div className="flex items-start gap-3 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 max-w-md">
+        <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+        <div>
+          <p className="text-sm text-rose-400 font-semibold">Failed to load</p>
+          <p className="text-xs text-white/40 mt-1 font-mono">{error}</p>
+          <p className="text-xs text-white/30 mt-1">Run the SQL at the top of this file first.</p>
+          <button
+            onClick={() => mutate()}
+            className="mt-2 px-3 py-1.5 rounded-lg bg-white/8 text-xs text-white/50 hover:bg-white/12 active:scale-95 transition-all"
+          >
+            Retry
+          </button>
+        </div>
       </div>
-    </div>
-  )
+    )
 
   return (
-    <motion.div key="menu-event-offer-page" variants={PAGE} initial="hidden" animate="show" exit="exit" className="max-w-5xl mx-auto">
+    <motion.div
+      key="menu-event-offer-page"
+      variants={PAGE}
+      initial="hidden"
+      animate="show"
+      exit="exit"
+      className="max-w-5xl mx-auto"
+    >
       {/* Header */}
       <div className="flex items-center gap-3 mb-6">
         <div className="w-9 h-9 rounded-xl bg-amber-500/15 flex items-center justify-center">
@@ -352,10 +444,17 @@ export default function EventOfferPage() {
 
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
         <SortableContext items={events.map(e => e.id)} strategy={rectSortingStrategy}>
-          <motion.div variants={LIST} initial="hidden" animate="visible" className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+          <motion.div
+            variants={LIST}
+            initial="hidden"
+            animate="visible"
+            className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3"
+          >
             {/* Add-new card */}
-            <button onClick={openAdd}
-              className="min-h-[220px] rounded-2xl border-2 border-dashed border-white/15 hover:border-amber-500/40 hover:bg-amber-500/[0.04] flex flex-col items-center justify-center gap-3 text-white/40 hover:text-amber-400 transition-all active:scale-95">
+            <button
+              onClick={openAdd}
+              className="min-h-[220px] rounded-2xl border-2 border-dashed border-white/15 hover:border-amber-500/40 hover:bg-amber-500/[0.04] flex flex-col items-center justify-center gap-3 text-white/40 hover:text-amber-400 transition-all active:scale-95"
+            >
               <span className="w-11 h-11 rounded-full bg-white/5 flex items-center justify-center">
                 <Plus className="w-4 h-4" />
               </span>
@@ -376,20 +475,15 @@ export default function EventOfferPage() {
         </SortableContext>
       </DndContext>
 
-      {events.length === 0 && (
-        <div className="text-center py-12 text-white/25 text-sm">{t.evt_no_data}</div>
-      )}
+      {events.length === 0 && <div className="text-center py-12 text-white/25 text-sm">{t.evt_no_data}</div>}
 
       {/* Modal */}
       {modal && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="w-full max-w-md bg-[#0d1220]/95 backdrop-blur-2xl border border-white/15 rounded-3xl p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
-
             {/* Modal header */}
             <div className="flex items-center justify-between mb-5">
-              <h2 className="text-base font-semibold text-white">
-                {editId ? t.edit : t.evt_add}
-              </h2>
+              <h2 className="text-base font-semibold text-white">{editId ? t.edit : t.evt_add}</h2>
               <button
                 onClick={closeModal}
                 className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/50 hover:text-white transition-all active:scale-95"
@@ -399,7 +493,6 @@ export default function EventOfferPage() {
             </div>
 
             <div className="space-y-4">
-
               {/* Image Upload */}
               <div>
                 <label className="block text-xs text-white/50 mb-1.5 font-medium">{t.evt_image}</label>
@@ -415,14 +508,17 @@ export default function EventOfferPage() {
                         <X className="w-3.5 h-3.5" />
                       </button>
                       <label className="absolute bottom-2 right-2 px-2.5 py-1.5 rounded-lg bg-black/60 backdrop-blur-sm border border-white/15 flex items-center gap-1.5 text-xs text-white/70 hover:text-white cursor-pointer transition-all">
-                        <ImageIcon className="w-3 h-3" />Change
+                        <ImageIcon className="w-3 h-3" />
+                        Change
                         <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
                       </label>
                     </div>
                   ) : (
                     <label className="flex flex-col items-center justify-center w-40 aspect-[9/16] mx-auto rounded-xl bg-white/3 border border-dashed border-white/15 hover:bg-white/5 hover:border-amber-500/30 cursor-pointer transition-all group">
                       <ImageIcon className="w-6 h-6 text-white/20 mb-1.5 group-hover:text-amber-400/40 transition-colors" />
-                      <span className="text-xs text-white/30 group-hover:text-white/50 transition-colors text-center px-3">Tap to upload image</span>
+                      <span className="text-xs text-white/30 group-hover:text-white/50 transition-colors text-center px-3">
+                        Tap to upload image
+                      </span>
                       <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
                     </label>
                   )}
@@ -451,14 +547,18 @@ export default function EventOfferPage() {
 
               {/* Date label */}
               <div>
-                <label className="block text-xs text-white/50 mb-1.5 font-medium">{t.evt_start} / {t.evt_end}</label>
+                <label className="block text-xs text-white/50 mb-1.5 font-medium">
+                  {t.evt_start} / {t.evt_end}
+                </label>
                 <input
                   value={form.date_label}
                   onChange={e => setForm(f => ({ ...f, date_label: e.target.value }))}
                   placeholder="e.g. Every Friday  ·  Dec 25, 2025  ·  Weekends"
                   className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-white/25 focus:outline-none focus:border-amber-500/50 transition-colors"
                 />
-                <p className="mt-1 text-[11px] text-white/25">Flexible text — write any date or schedule description.</p>
+                <p className="mt-1 text-[11px] text-white/25">
+                  Flexible text — write any date or schedule description.
+                </p>
               </div>
 
               {/* Description */}
@@ -478,9 +578,11 @@ export default function EventOfferPage() {
                 onClick={() => setForm(f => ({ ...f, active: !f.active }))}
                 className="flex items-center gap-2 text-sm"
               >
-                {form.active
-                  ? <ToggleRight className="w-6 h-6 text-amber-400" />
-                  : <ToggleLeft className="w-6 h-6 text-white/25" />}
+                {form.active ? (
+                  <ToggleRight className="w-6 h-6 text-amber-400" />
+                ) : (
+                  <ToggleLeft className="w-6 h-6 text-white/25" />
+                )}
                 <span className={form.active ? 'text-white' : 'text-white/40'}>{t.evt_active}</span>
               </button>
             </div>

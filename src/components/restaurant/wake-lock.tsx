@@ -10,7 +10,9 @@ export default function WakeLock() {
     const acquire = async () => {
       try {
         lock = await (navigator as any).wakeLock.request('screen')
-      } catch { /* denied or not supported — silent */ }
+      } catch {
+        /* denied or not supported — silent */
+      }
     }
 
     const onVisibilityChange = () => {

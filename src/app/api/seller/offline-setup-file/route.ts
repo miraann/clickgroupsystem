@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireSeller, serverError } from '@/lib/api-auth'
-import { serviceClient } from '@/lib/supabase/service'
 import { IS_OFFLINE_EDITION } from '@/lib/edition'
 import { setupFileData } from '@/lib/offlineCloud.server'
+import { serviceClient } from '@/lib/supabase/service'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -17,7 +17,9 @@ export async function GET(req: NextRequest) {
   const restaurantId = req.nextUrl.searchParams.get('restaurantId')
   if (!restaurantId) return NextResponse.json({ error: 'Missing restaurant.' }, { status: 400 })
   try {
-    return NextResponse.json(await setupFileData(serviceClient(), restaurantId), { headers: { 'Cache-Control': 'no-store' } })
+    return NextResponse.json(await setupFileData(serviceClient(), restaurantId), {
+      headers: { 'Cache-Control': 'no-store' },
+    })
   } catch (e) {
     return serverError(e)
   }

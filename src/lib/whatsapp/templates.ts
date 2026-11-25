@@ -1,8 +1,8 @@
 import type { Lang } from '@/lib/i18n/translations'
 
 export interface DefaultWaTemplate {
-  key:     'receipt' | 'delivery_confirm' | 'delivery_receipt'
-  name:    string
+  key: 'receipt' | 'delivery_confirm' | 'delivery_receipt'
+  name: string
   message: string
 }
 
@@ -224,7 +224,7 @@ export function fillWaTemplate(tpl: string, vars: Record<string, string>): strin
   return tpl
     .split('\n')
     .flatMap(line => {
-      const keys     = [...line.matchAll(/\{\{(\w+)\}\}/g)].map(m => m[1]).filter(k => k in vars)
+      const keys = [...line.matchAll(/\{\{(\w+)\}\}/g)].map(m => m[1]).filter(k => k in vars)
       const resolved = line.replace(/\{\{(\w+)\}\}/g, (m, k: string) => (k in vars ? vars[k] : m))
       const allEmpty = keys.length > 0 && keys.every(k => !vars[k].trim())
       if (allEmpty && (!resolved.trim() || /:\s*$/.test(resolved))) return []

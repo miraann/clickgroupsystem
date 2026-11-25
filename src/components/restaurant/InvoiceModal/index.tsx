@@ -1,33 +1,50 @@
 'use client'
-import { fmtDateNumeric, fmtTime } from '@/lib/format'
-import { useEffect, useState } from 'react'
 import { X, Printer, Loader2, CheckCircle2, AlertCircle } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
+import { fmtDateNumeric, fmtTime } from '@/lib/format'
 import { enqueuePrint } from '@/lib/printQueue'
 import { printReceiptBytes } from '@/lib/printReceipt'
-import { useInvoiceData } from './useInvoiceData'
 import { InvoicePrintTemplate } from './InvoicePrintTemplate'
+import { useInvoiceData } from './useInvoiceData'
 import type { InvoiceModalProps } from './types'
 
 export default function InvoiceModal({
-  mode, orderId, restaurantId,
-  tableNum, guests, items,
-  subtotal, discount, surcharge, tip = 0, total,
-  paymentMethod, paymentMethodType, amountPaid, changeAmount,
-  cashier, note,
-  customerName, customerPhone,
+  mode,
+  orderId,
+  restaurantId,
+  tableNum,
+  guests,
+  items,
+  subtotal,
+  discount,
+  surcharge,
+  tip = 0,
+  total,
+  paymentMethod,
+  paymentMethodType,
+  amountPaid,
+  changeAmount,
+  cashier,
+  note,
+  customerName,
+  customerPhone,
   invoiceNum: invoiceNumProp,
-  orderNum:   orderNumProp,
+  orderNum: orderNumProp,
   autoPrint = false,
   onClose,
 }: InvoiceModalProps) {
   const { formatPrice } = useDefaultCurrency()
 
   // ── Data ─────────────────────────────────────────────────────
-  const { loading, rs, restaurantName, invoiceNum, orderNum, paperWidth } =
-    useInvoiceData({ restaurantId, orderId, invoiceNumProp, orderNumProp })
+  const { loading, rs, restaurantName, invoiceNum, orderNum, paperWidth } = useInvoiceData({
+    restaurantId,
+    orderId,
+    invoiceNumProp,
+    orderNumProp,
+  })
 
-  const now     = new Date()
+  const now = new Date()
   const dateStr = fmtDateNumeric(now)
   const timeStr = fmtTime(now)
 
@@ -38,7 +55,7 @@ export default function InvoiceModal({
   // browser @page rule matches the physical thermal roll (58mm or 80mm).
   const handlePrint = () => {
     const style = document.createElement('style')
-    style.id    = '__receipt_page_size__'
+    style.id = '__receipt_page_size__'
     style.textContent = `@page { size: ${paperWidth}mm auto; margin: 2mm; }`
     document.head.appendChild(style)
     window.print()
@@ -47,7 +64,7 @@ export default function InvoiceModal({
 
   // ── ESC/POS hardware print ───────────────────────────────────
   const [printStatus, setPrintStatus] = useState<'idle' | 'sending' | 'ok' | 'error'>('idle')
-  const [printError,  setPrintError]  = useState('')
+  const [printError, setPrintError] = useState('')
 
   const handleHardwarePrint = async (): Promise<boolean> => {
     setPrintStatus('sending')
@@ -55,19 +72,33 @@ export default function InvoiceModal({
     const ts = new Date()
     const label = tableNum ? `Receipt · Table ${tableNum}` : 'Receipt'
     const { done } = enqueuePrint({
-      kind:   'receipt',
-      title:  label,
+      kind: 'receipt',
+      title: label,
       detail: invoiceNum ? `#${invoiceNum}` : undefined,
-      run: () => printReceiptBytes({
-        restaurantId, tableNum, guests,
-        invoiceNum, orderNum, cashier,
-        dateStr: fmtDateNumeric(ts),
-        timeStr: fmtTime(ts),
-        items, subtotal, discount, surcharge, tip, total,
-        paymentMethod, paymentMethodType, amountPaid, change: changeAmount,
-        note: note ?? null, mode,
-        qrUrl: rs.show_qr ? (rs.qr_url ?? null) : null,
-      }),
+      run: () =>
+        printReceiptBytes({
+          restaurantId,
+          tableNum,
+          guests,
+          invoiceNum,
+          orderNum,
+          cashier,
+          dateStr: fmtDateNumeric(ts),
+          timeStr: fmtTime(ts),
+          items,
+          subtotal,
+          discount,
+          surcharge,
+          tip,
+          total,
+          paymentMethod,
+          paymentMethodType,
+          amountPaid,
+          change: changeAmount,
+          note: note ?? null,
+          mode,
+          qrUrl: rs.show_qr ? (rs.qr_url ?? null) : null,
+        }),
     })
 
     const ok = await done
@@ -89,16 +120,16 @@ export default function InvoiceModal({
   }, [loading]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Loading screen ────────────────────────────────────────────
-  if (loading) return (
-    <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center">
-      <Loader2 className="w-8 h-8 text-amber-400 animate-spin" />
-    </div>
-  )
+  if (loading)
+    return (
+      <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center">
+        <Loader2 className="w-8 h-8 text-amber-400 animate-spin" />
+      </div>
+    )
 
   // ── Main render ───────────────────────────────────────────────
   return (
     <div className="fixed inset-0 z-[60] bg-black/70 backdrop-blur-sm flex flex-col overflow-hidden">
-
       {/* ── Sticky action bar — always visible, never scrolls away ── */}
       <div className="shrink-0 flex items-center justify-between px-4 py-3 gap-2 bg-[#080b14] border-b border-white/10">
         <button
@@ -118,18 +149,26 @@ export default function InvoiceModal({
               printStatus === 'ok'
                 ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
                 : printStatus === 'error'
-                ? 'bg-rose-500/15 border-rose-500/30 text-rose-400'
-                : 'bg-white/6 border-white/10 text-white/40 hover:bg-white/10 hover:text-white/60'
+                  ? 'bg-rose-500/15 border-rose-500/30 text-rose-400'
+                  : 'bg-white/6 border-white/10 text-white/40 hover:bg-white/10 hover:text-white/60'
             }`}
           >
-            {printStatus === 'sending' ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              : printStatus === 'ok'    ? <CheckCircle2 className="w-3.5 h-3.5" />
-              : printStatus === 'error' ? <AlertCircle className="w-3.5 h-3.5" />
-              : <Printer className="w-3.5 h-3.5" />}
-            {printStatus === 'sending' ? 'Sending…'
-              : printStatus === 'ok'    ? 'Sent!'
-              : printStatus === 'error' ? 'ESC/POS failed'
-              : 'ESC/POS'}
+            {printStatus === 'sending' ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : printStatus === 'ok' ? (
+              <CheckCircle2 className="w-3.5 h-3.5" />
+            ) : printStatus === 'error' ? (
+              <AlertCircle className="w-3.5 h-3.5" />
+            ) : (
+              <Printer className="w-3.5 h-3.5" />
+            )}
+            {printStatus === 'sending'
+              ? 'Sending…'
+              : printStatus === 'ok'
+                ? 'Sent!'
+                : printStatus === 'error'
+                  ? 'ESC/POS failed'
+                  : 'ESC/POS'}
           </button>
         </div>
       </div>
@@ -189,7 +228,6 @@ export default function InvoiceModal({
           </button>
         </div>
       </div>
-
     </div>
   )
 }

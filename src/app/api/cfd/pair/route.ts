@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const { email, password } = await req.json() as { email?: string; password?: string }
+    const { email, password } = (await req.json()) as { email?: string; password?: string }
     if (!email?.trim() || !password?.trim()) {
       return NextResponse.json({ error: 'Email and password are required.' }, { status: 400 })
     }

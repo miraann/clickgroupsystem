@@ -6,8 +6,8 @@ const crypto = require('node:crypto')
 const { sign, verify } = require('./jwt.cjs')
 const { readJson, sendJson, bearer } = require('./http-util.cjs')
 
-const ACCESS_TTL      = 3600 // seconds, GoTrue's default
-const REFRESH_REUSE_S = 10   // a just-rotated refresh token still works this long (parallel tabs)
+const ACCESS_TTL = 3600 // seconds, GoTrue's default
+const REFRESH_REUSE_S = 10 // a just-rotated refresh token still works this long (parallel tabs)
 
 const USER_COLS = `id, email, raw_app_meta_data, raw_user_meta_data, email_confirmed_at,
                    last_sign_in_at, created_at, updated_at`
@@ -39,19 +39,39 @@ function createAuth({ pool, cfg }) {
   async function issueSession(row, sessionId) {
     const now = Math.floor(Date.now() / 1000)
     const user = toUser(row)
-    const access_token = sign({
-      aud: 'authenticated', iss: 'clickgroup-offline', iat: now, exp: now + ACCESS_TTL,
-      sub: row.id, email: row.email, phone: '',
-      app_metadata: user.app_metadata, user_metadata: user.user_metadata,
-      role: 'authenticated', aal: 'aal1', amr: [{ method: 'password', timestamp: now }],
-      session_id: sessionId, is_anonymous: false,
-    }, secret)
-    const refresh_token = crypto.randomBytes(24).toString('base64url')
-    await pool.query(
-      'insert into auth.refresh_tokens (token, user_id, session_id) values ($1, $2, $3)',
-      [refresh_token, row.id, sessionId],
+    const access_token = sign(
+      {
+        aud: 'authenticated',
+        iss: 'clickgroup-offline',
+        iat: now,
+        exp: now + ACCESS_TTL,
+        sub: row.id,
+        email: row.email,
+        phone: '',
+        app_metadata: user.app_metadata,
+        user_metadata: user.user_metadata,
+        role: 'authenticated',
+        aal: 'aal1',
+        amr: [{ method: 'password', timestamp: now }],
+        session_id: sessionId,
+        is_anonymous: false,
+      },
+      secret,
     )
-    return { access_token, token_type: 'bearer', expires_in: ACCESS_TTL, expires_at: now + ACCESS_TTL, refresh_token, user }
+    const refresh_token = crypto.randomBytes(24).toString('base64url')
+    await pool.query('insert into auth.refresh_tokens (token, user_id, session_id) values ($1, $2, $3)', [
+      refresh_token,
+      row.id,
+      sessionId,
+    ])
+    return {
+      access_token,
+      token_type: 'bearer',
+      expires_in: ACCESS_TTL,
+      expires_at: now + ACCESS_TTL,
+      refresh_token,
+      user,
+    }
   }
 
   async function passwordGrant(req, res) {
@@ -75,7 +95,8 @@ function createAuth({ pool, cfg }) {
        returning user_id, session_id`,
       [String(refresh_token || ''), REFRESH_REUSE_S],
     )
-    if (!rows[0]) return authError(res, 400, 'refresh_token_not_found', 'Invalid Refresh Token: Refresh Token Not Found')
+    if (!rows[0])
+      return authError(res, 400, 'refresh_token_not_found', 'Invalid Refresh Token: Refresh Token Not Found')
     const u = await pool.query(`select ${USER_COLS} from auth.users where id = $1`, [rows[0].user_id])
     if (!u.rows[0]) return authError(res, 400, 'user_not_found', 'User not found')
     sendJson(res, 200, await issueSession(u.rows[0], rows[0].session_id))
@@ -111,9 +132,11 @@ function createAuth({ pool, cfg }) {
 
     if (req.method === 'GET' && !id) {
       const page = Math.max(1, Number(url.searchParams.get('page')) || 1)
-      const per  = Math.min(1000, Math.max(1, Number(url.searchParams.get('per_page')) || 50))
-      const { rows } = await pool.query(
-        `select ${USER_COLS} from auth.users order by created_at limit $1 offset $2`, [per, (page - 1) * per])
+      const per = Math.min(1000, Math.max(1, Number(url.searchParams.get('per_page')) || 50))
+      const { rows } = await pool.query(`select ${USER_COLS} from auth.users order by created_at limit $1 offset $2`, [
+        per,
+        (page - 1) * per,
+      ])
       return sendJson(res, 200, { users: rows.map(toUser), aud: 'authenticated' })
     }
     if (req.method === 'GET' && id) {
@@ -128,12 +151,17 @@ function createAuth({ pool, cfg }) {
            values (lower($1), case when $2::text is null then null else extensions.crypt($2, extensions.gen_salt('bf', 10)) end,
                    coalesce($3::jsonb, '{}'), coalesce($4::jsonb, '{"provider":"email","providers":["email"]}'))
            returning ${USER_COLS}`,
-          [b.email, b.password ?? null, b.user_metadata ? JSON.stringify(b.user_metadata) : null,
-           b.app_metadata ? JSON.stringify(b.app_metadata) : null],
+          [
+            b.email,
+            b.password ?? null,
+            b.user_metadata ? JSON.stringify(b.user_metadata) : null,
+            b.app_metadata ? JSON.stringify(b.app_metadata) : null,
+          ],
         )
         return sendJson(res, 200, toUser(rows[0]))
       } catch (e) {
-        if (e.code === '23505') return authError(res, 422, 'email_exists', 'A user with this email address has already been registered')
+        if (e.code === '23505')
+          return authError(res, 422, 'email_exists', 'A user with this email address has already been registered')
         throw e
       }
     }
@@ -160,20 +188,21 @@ function createAuth({ pool, cfg }) {
 
   /** Handle a request whose path starts with /auth/v1/. */
   return async function handle(req, res) {
-    const url  = new URL(req.url, 'http://local')
+    const url = new URL(req.url, 'http://local')
     const rest = url.pathname.replace(/^\/auth\/v1\/?/, '')
     try {
       if (rest === 'token' && req.method === 'POST') {
         const grant = url.searchParams.get('grant_type')
-        if (grant === 'password')      return await passwordGrant(req, res)
+        if (grant === 'password') return await passwordGrant(req, res)
         if (grant === 'refresh_token') return await refreshGrant(req, res)
         return authError(res, 400, 'unsupported_grant_type', 'Unsupported grant type')
       }
       if (rest === 'user' && req.method === 'GET') return await getUser(req, res)
       if (rest === 'logout' && req.method === 'POST') return await logout(req, res, url)
       if (rest.startsWith('admin/users')) return await admin(req, res, rest.slice('admin/'.length), url)
-      if (rest === 'health')   return sendJson(res, 200, { name: 'clickgroup-offline-auth', description: 'ok' })
-      if (rest === 'settings') return sendJson(res, 200, { external: { email: true }, disable_signup: true, mailer_autoconfirm: true })
+      if (rest === 'health') return sendJson(res, 200, { name: 'clickgroup-offline-auth', description: 'ok' })
+      if (rest === 'settings')
+        return sendJson(res, 200, { external: { email: true }, disable_signup: true, mailer_autoconfirm: true })
       authError(res, 404, 'not_found', 'This auth endpoint is not available in the offline edition')
     } catch (e) {
       console.error('[auth]', e)

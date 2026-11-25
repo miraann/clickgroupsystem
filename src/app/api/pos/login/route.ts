@@ -1,20 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { SECURE_COOKIES } from '@/lib/edition'
-import { serviceClient } from '@/lib/supabase/service'
-import { rateLimit, tooManyFailures, recordFailure } from '@/lib/rate-limit'
-import {
-  createRestaurantToken, RESTAURANT_COOKIE,
-  verifyPendingToken, RESTAURANT_PENDING_COOKIE,
-} from '@/lib/session'
 import { verifySecret } from '@/lib/crypto'
-import { attachRestaurantSupabaseSession } from '@/lib/supabase/session-bridge'
+import { SECURE_COOKIES } from '@/lib/edition'
+import { rateLimit, tooManyFailures, recordFailure } from '@/lib/rate-limit'
+import { createRestaurantToken, RESTAURANT_COOKIE, verifyPendingToken, RESTAURANT_PENDING_COOKIE } from '@/lib/session'
 import { staffIdsWithPin } from '@/lib/staffPin'
+import { serviceClient } from '@/lib/supabase/service'
+import { attachRestaurantSupabaseSession } from '@/lib/supabase/session-bridge'
 
 const COOKIE_OPTS = {
   httpOnly: true,
-  secure:   SECURE_COOKIES,
+  secure: SECURE_COOKIES,
   sameSite: 'lax' as const,
-  path:     '/',
+  path: '/',
 }
 
 // Build the success response: signed __pos_restaurant cookie + a real Supabase
@@ -29,7 +26,7 @@ async function grantSession(
   staff?: { sid: string; rlid: string | null },
 ): Promise<NextResponse> {
   const token = await createRestaurantToken(restaurantId, role, {
-    sid:  staff?.sid,
+    sid: staff?.sid,
     rlid: staff?.rlid ?? undefined,
   })
   const res = NextResponse.json(body)
@@ -41,7 +38,7 @@ async function grantSession(
   return res
 }
 
-const PIN_FAIL_LIMIT     = 30
+const PIN_FAIL_LIMIT = 30
 const PIN_FAIL_WINDOW_MS = 10 * 60_000
 
 export async function POST(req: NextRequest) {
@@ -50,7 +47,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const { slug, pin } = await req.json() as { slug?: string; pin?: string }
+    const { slug, pin } = (await req.json()) as { slug?: string; pin?: string }
 
     if (!slug?.trim() || !pin?.trim()) {
       return NextResponse.json({ error: 'Missing slug or PIN.' }, { status: 400 })
@@ -117,17 +114,20 @@ export async function POST(req: NextRequest) {
     // role (name + permissions) in the same round-trip as the staff row.
     // Two active staff sharing a PIN → neither logs in (maybeSingle errors).
     const staffIds = await staffIdsWithPin(supabase, restaurant.id, enteredPin)
-    const { data: staffRow } = staffIds.length === 0 ? { data: null } : await supabase
-      .from('staff')
-      .select('id, name, role, color, role_id, restaurant_roles(name, permissions)')
-      .eq('restaurant_id', restaurant.id)
-      .in('id', staffIds)
-      .eq('status', 'active')
-      .maybeSingle()
+    const { data: staffRow } =
+      staffIds.length === 0
+        ? { data: null }
+        : await supabase
+            .from('staff')
+            .select('id, name, role, color, role_id, restaurant_roles(name, permissions)')
+            .eq('restaurant_id', restaurant.id)
+            .in('id', staffIds)
+            .eq('status', 'active')
+            .maybeSingle()
 
     if (!staffRow) {
       // Fallback: owner PIN directly (no pending cookie required on re-login)
-      if (ownerPinConfigured && await checkOwnerPin(enteredPin)) {
+      if (ownerPinConfigured && (await checkOwnerPin(enteredPin))) {
         return grantSession(req, restaurant.id, 'owner', ownerBody, false)
       }
       return wrongPin()
@@ -140,19 +140,26 @@ export async function POST(req: NextRequest) {
     const rolePermissions: Record<string, boolean> = role?.permissions ?? {}
     const roleName: string | null = role?.name ?? null
 
-    return grantSession(req, restaurant.id, 'staff', {
-      ok: true,
-      restaurant: { id: restaurant.id, name: restaurant.name, menu_slug: restaurant.menu_slug },
-      staff: {
-        id:          staffRow.id,
-        name:        staffRow.name,
-        role:        staffRow.role,
-        color:       staffRow.color,
-        role_id:     staffRow.role_id,
-        permissions: rolePermissions,
-        roleName,
+    return grantSession(
+      req,
+      restaurant.id,
+      'staff',
+      {
+        ok: true,
+        restaurant: { id: restaurant.id, name: restaurant.name, menu_slug: restaurant.menu_slug },
+        staff: {
+          id: staffRow.id,
+          name: staffRow.name,
+          role: staffRow.role,
+          color: staffRow.color,
+          role_id: staffRow.role_id,
+          permissions: rolePermissions,
+          roleName,
+        },
       },
-    }, false, { sid: staffRow.id as string, rlid: (staffRow.role_id as string | null) ?? null })
+      false,
+      { sid: staffRow.id as string, rlid: (staffRow.role_id as string | null) ?? null },
+    )
   } catch {
     return NextResponse.json({ error: 'Internal error.' }, { status: 500 })
   }

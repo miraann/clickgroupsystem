@@ -1,13 +1,13 @@
-import { NextResponse } from 'next/server'
 import { execSync } from 'child_process'
 import { accessSync } from 'fs'
 import * as os from 'os'
-import { requireAuth } from '@/lib/supabase/api-guard'
+import { NextResponse } from 'next/server'
 import { rateLimit } from '@/lib/rate-limit'
+import { requireAuth } from '@/lib/supabase/api-guard'
 
 export interface UsbPathEntry {
-  path: string   // the value to store in usb_path (e.g. USB001, COM3, /dev/usb/lp0)
-  label: string  // human-readable (e.g. "POS58 Printer USB — USB001")
+  path: string // the value to store in usb_path (e.g. USB001, COM3, /dev/usb/lp0)
+  label: string // human-readable (e.g. "POS58 Printer USB — USB001")
   matchName: string // lowercase name used for fuzzy matching against detected device names
 }
 
@@ -31,9 +31,11 @@ export async function GET(req: Request) {
     try {
       const raw = execSync(
         `powershell.exe -NoProfile -NonInteractive -Command ` +
-        `"Get-WmiObject Win32_Printer | Select-Object Name,PortName | ConvertTo-Json -Compress"`,
-        { timeout: 8000, windowsHide: true }
-      ).toString().trim()
+          `"Get-WmiObject Win32_Printer | Select-Object Name,PortName | ConvertTo-Json -Compress"`,
+        { timeout: 8000, windowsHide: true },
+      )
+        .toString()
+        .trim()
       if (raw) {
         const list = JSON.parse(raw)
         const arr: any[] = Array.isArray(list) ? list : [list]
@@ -50,9 +52,11 @@ export async function GET(req: Request) {
     try {
       const raw = execSync(
         `powershell.exe -NoProfile -NonInteractive -Command ` +
-        `"Get-WmiObject Win32_PnPEntity | Where-Object {$_.Name -match 'COM[0-9]+'} | Select-Object Name | ConvertTo-Json -Compress"`,
-        { timeout: 8000, windowsHide: true }
-      ).toString().trim()
+          `"Get-WmiObject Win32_PnPEntity | Where-Object {$_.Name -match 'COM[0-9]+'} | Select-Object Name | ConvertTo-Json -Compress"`,
+        { timeout: 8000, windowsHide: true },
+      )
+        .toString()
+        .trim()
       if (raw) {
         const list = JSON.parse(raw)
         const arr: any[] = Array.isArray(list) ? list : [list]
@@ -64,16 +68,14 @@ export async function GET(req: Request) {
         }
       }
     } catch {}
-
   } else {
     // ── Linux / Mac: check device files that actually exist ──
-    const candidates = [
-      '/dev/usb/lp0', '/dev/usb/lp1',
-      '/dev/ttyUSB0', '/dev/ttyUSB1',
-      '/dev/ttyACM0', '/dev/ttyACM1',
-    ]
+    const candidates = ['/dev/usb/lp0', '/dev/usb/lp1', '/dev/ttyUSB0', '/dev/ttyUSB1', '/dev/ttyACM0', '/dev/ttyACM1']
     for (const p of candidates) {
-      try { accessSync(p); add({ path: p, label: p, matchName: p }) } catch {}
+      try {
+        accessSync(p)
+        add({ path: p, label: p, matchName: p })
+      } catch {}
     }
   }
 

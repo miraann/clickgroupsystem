@@ -2,9 +2,9 @@ import useSWR from 'swr'
 import { createClient } from '@/lib/supabase/client'
 
 export interface CachedKNote {
-  id:         string
-  text:       string
-  active:     boolean
+  id: string
+  text: string
+  active: boolean
   sort_order: number
 }
 

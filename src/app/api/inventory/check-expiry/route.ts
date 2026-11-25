@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { serviceClient } from '@/lib/supabase/service'
 import { timingSafeEqualStr } from '@/lib/crypto'
+import { serviceClient } from '@/lib/supabase/service'
 
 export const runtime = 'nodejs'
 

@@ -1,6 +1,6 @@
-import { NextResponse } from 'next/server'
 import * as net from 'net'
 import * as os from 'os'
+import { NextResponse } from 'next/server'
 import { rateLimit } from '@/lib/rate-limit'
 import { requireAuth } from '@/lib/supabase/api-guard'
 
@@ -8,8 +8,8 @@ export const maxDuration = 30
 
 // Ports that thermal / label printers commonly listen on
 const PRINTER_PORTS = [9100, 631, 515]
-const TIMEOUT_MS    = 250
-const HOST_BATCH    = 30  // concurrent hosts per round
+const TIMEOUT_MS = 250
+const HOST_BATCH = 30 // concurrent hosts per round
 
 function getLocalSubnets(): string[] {
   const subnets = new Set<string>()
@@ -37,7 +37,7 @@ function probePort(ip: string, port: number): Promise<boolean> {
     }
     sock.setTimeout(TIMEOUT_MS)
     sock.on('connect', () => finish(true))
-    sock.on('error',   () => finish(false))
+    sock.on('error', () => finish(false))
     sock.on('timeout', () => finish(false))
     sock.connect(port, ip)
   })
@@ -73,7 +73,7 @@ export async function POST(req: Request) {
           const portOpen = await Promise.all(PRINTER_PORTS.map(p => probePort(ip, p)))
           const openPorts = PRINTER_PORTS.filter((_, j) => portOpen[j])
           return { ip, openPorts }
-        })
+        }),
       )
       for (const { ip, openPorts } of results) {
         if (openPorts.length > 0) found.push({ ip, port: openPorts[0] })

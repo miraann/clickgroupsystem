@@ -1,26 +1,44 @@
 'use client'
+import { motion, type Variants } from 'framer-motion'
+import {
+  BarChart3,
+  TrendingUp,
+  Download,
+  RefreshCw,
+  DollarSign,
+  Receipt,
+  ShoppingBag,
+  Users,
+  CreditCard,
+  Calendar,
+  ArrowDownRight,
+} from 'lucide-react'
 import { useState, useEffect, useCallback } from 'react'
 import {
-  BarChart3, TrendingUp, Download, RefreshCw,
-  DollarSign, Receipt, ShoppingBag, Users,
-  CreditCard, Calendar, ArrowDownRight,
-} from 'lucide-react'
-import { cn } from '@/lib/utils'
-import { motion, type Variants } from 'framer-motion'
+  AreaChart,
+  Area,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Cell,
+  PieChart,
+  Pie,
+} from 'recharts'
 import { SkeletonList } from '@/components/ui/SkeletonList'
+import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
+import { fmtDayMonth } from '@/lib/format'
+import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { createClient } from '@/lib/supabase/client'
+import { cn } from '@/lib/utils'
 
 const PAGE: Variants = {
   hidden: { opacity: 0, y: 20 },
-  show:   { opacity: 1, y: 0, transition: { duration: 0.22, ease: 'circOut' as const } },
+  show: { opacity: 1, y: 0, transition: { duration: 0.22, ease: 'circOut' as const } },
 }
-import { createClient } from '@/lib/supabase/client'
-import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
-import { useLanguage } from '@/lib/i18n/LanguageContext'
-import { fmtDayMonth } from '@/lib/format'
-import {
-  AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid,
-  Tooltip, ResponsiveContainer, Cell, PieChart, Pie,
-} from 'recharts'
 
 // ── Types ─────────────────────────────────────────────────────────
 interface Invoice {
@@ -43,7 +61,7 @@ interface Expense {
 
 type Range = 'today' | 'week' | 'month' | 'custom'
 
-const PIE_COLORS = ['#f59e0b','#6366f1','#10b981','#ec4899','#3b82f6','#f97316','#8b5cf6']
+const PIE_COLORS = ['#f59e0b', '#6366f1', '#10b981', '#ec4899', '#3b82f6', '#f97316', '#8b5cf6']
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function ChartTooltip({ active, payload, label, formatPrice }: any) {
@@ -53,7 +71,8 @@ function ChartTooltip({ active, payload, label, formatPrice }: any) {
       <p className="text-white/50 mb-1">{label}</p>
       {payload.map((p: any, i: number) => (
         <p key={i} style={{ color: p.color }} className="font-semibold">
-          {p.name}: {typeof p.value === 'number' && p.name?.toLowerCase().includes('revenue') ? formatPrice(p.value) : p.value}
+          {p.name}:{' '}
+          {typeof p.value === 'number' && p.name?.toLowerCase().includes('revenue') ? formatPrice(p.value) : p.value}
         </p>
       ))}
     </div>
@@ -66,65 +85,83 @@ export default function ReportPage() {
   const { t } = useLanguage()
 
   const [restaurantId, setRestaurantId] = useState<string | null>(null)
-  const [range, setRange]               = useState<Range>('month')
-  const [dateFrom, setDateFrom]         = useState('')
-  const [dateTo, setDateTo]             = useState('')
-  const [loading, setLoading]           = useState(true)
+  const [range, setRange] = useState<Range>('month')
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+  const [loading, setLoading] = useState(true)
 
-  const [invoices, setInvoices]         = useState<Invoice[]>([])
-  const [expenses, setExpenses]         = useState<Expense[]>([])
+  const [invoices, setInvoices] = useState<Invoice[]>([])
+  const [expenses, setExpenses] = useState<Expense[]>([])
 
   // ── Date bounds ──────────────────────────────────────────────────
   const getBounds = useCallback((r: Range, from: string, to: string) => {
-    const now   = new Date()
+    const now = new Date()
     const today = now.toISOString().slice(0, 10)
-    if (r === 'today')  return { from: today, to: today }
+    if (r === 'today') return { from: today, to: today }
     if (r === 'week') {
-      const d = new Date(now); d.setDate(d.getDate() - 6)
+      const d = new Date(now)
+      d.setDate(d.getDate() - 6)
       return { from: d.toISOString().slice(0, 10), to: today }
     }
     if (r === 'month') {
-      const d = new Date(now); d.setDate(d.getDate() - 29)
+      const d = new Date(now)
+      d.setDate(d.getDate() - 29)
       return { from: d.toISOString().slice(0, 10), to: today }
     }
     return { from, to }
   }, [])
 
-  const load = useCallback(async (rid: string, r: Range, from: string, to: string) => {
-    setLoading(true)
-    const { from: f, to: t } = getBounds(r, from, to)
-    const fromISO = f ? `${f}T00:00:00` : ''
-    const toISO   = t ? `${t}T23:59:59` : ''
+  const load = useCallback(
+    async (rid: string, r: Range, from: string, to: string) => {
+      setLoading(true)
+      const { from: f, to: t } = getBounds(r, from, to)
+      const fromISO = f ? `${f}T00:00:00` : ''
+      const toISO = t ? `${t}T23:59:59` : ''
 
-    let invQ = supabase.from('invoices').select('id,total,subtotal,discount,payment_method,items,cashier,guests,created_at').eq('restaurant_id', rid).order('created_at')
-    if (fromISO) invQ = invQ.gte('created_at', fromISO)
-    if (toISO)   invQ = invQ.lte('created_at', toISO)
+      let invQ = supabase
+        .from('invoices')
+        .select('id,total,subtotal,discount,payment_method,items,cashier,guests,created_at')
+        .eq('restaurant_id', rid)
+        .order('created_at')
+      if (fromISO) invQ = invQ.gte('created_at', fromISO)
+      if (toISO) invQ = invQ.lte('created_at', toISO)
 
-    let expQ = supabase.from('expenses').select('id,amount,category,date').eq('restaurant_id', rid)
-    if (f) expQ = expQ.gte('date', f)
-    if (t) expQ = expQ.lte('date', t)
+      let expQ = supabase.from('expenses').select('id,amount,category,date').eq('restaurant_id', rid)
+      if (f) expQ = expQ.gte('date', f)
+      if (t) expQ = expQ.lte('date', t)
 
-    const [{ data: invData }, { data: expData }] = await Promise.all([invQ, expQ])
-    setInvoices((invData ?? []) as Invoice[])
-    setExpenses((expData ?? []) as Expense[])
-    setLoading(false)
-  }, [getBounds]) // eslint-disable-line react-hooks/exhaustive-deps
+      const [{ data: invData }, { data: expData }] = await Promise.all([invQ, expQ])
+      setInvoices((invData ?? []) as Invoice[])
+      setExpenses((expData ?? []) as Expense[])
+      setLoading(false)
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [getBounds],
+  )
 
   useEffect(() => {
     const rid = typeof window !== 'undefined' ? localStorage.getItem('restaurant_id') : null
-    if (rid) { setRestaurantId(rid); load(rid, range, dateFrom, dateTo) }
+    if (rid) {
+      setRestaurantId(rid)
+      load(rid, range, dateFrom, dateTo)
+    }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleRange = (r: Range) => { setRange(r); if (restaurantId) load(restaurantId, r, dateFrom, dateTo) }
-  const handleSearch = () => { if (restaurantId) load(restaurantId, 'custom', dateFrom, dateTo) }
+  const handleRange = (r: Range) => {
+    setRange(r)
+    if (restaurantId) load(restaurantId, r, dateFrom, dateTo)
+  }
+  const handleSearch = () => {
+    if (restaurantId) load(restaurantId, 'custom', dateFrom, dateTo)
+  }
 
   // ── Computed metrics ─────────────────────────────────────────────
-  const totalRevenue  = invoices.reduce((s, i) => s + (i.total ?? 0), 0)
+  const totalRevenue = invoices.reduce((s, i) => s + (i.total ?? 0), 0)
   const totalExpenses = expenses.reduce((s, e) => s + (e.amount ?? 0), 0)
-  const netProfit     = totalRevenue - totalExpenses
-  const totalOrders   = invoices.length
-  const avgTicket     = totalOrders > 0 ? totalRevenue / totalOrders : 0
-  const totalGuests   = invoices.reduce((s, i) => s + (i.guests ?? 0), 0)
+  const netProfit = totalRevenue - totalExpenses
+  const totalOrders = invoices.length
+  const avgTicket = totalOrders > 0 ? totalRevenue / totalOrders : 0
+  const totalGuests = invoices.reduce((s, i) => s + (i.guests ?? 0), 0)
   const totalDiscount = invoices.reduce((s, i) => s + (i.discount ?? 0), 0)
 
   // Daily revenue chart
@@ -146,7 +183,7 @@ export default function ReportPage() {
   // Top items
   const itemMap = new Map<string, { qty: number; revenue: number }>()
   invoices.forEach(inv => {
-    (inv.items ?? []).forEach(item => {
+    ;(inv.items ?? []).forEach(item => {
       const cur = itemMap.get(item.name) ?? { qty: 0, revenue: 0 }
       itemMap.set(item.name, { qty: cur.qty + item.qty, revenue: cur.revenue + item.price * item.qty })
     })
@@ -188,27 +225,92 @@ export default function ReportPage() {
         i.subtotal ?? 0,
         i.discount ?? 0,
         i.total,
-      ])
+      ]),
     ]
     const csv = rows.map(r => r.join(',')).join('\n')
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
-    a.download = `report-${new Date().toISOString().slice(0, 10)}.csv`; a.click()
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
+    a.download = `report-${new Date().toISOString().slice(0, 10)}.csv`
+    a.click()
   }
 
   const KPIs = [
-    { label: t.rpt_revenue,     value: formatPrice(totalRevenue),   icon: DollarSign,  color: 'text-amber-400',  bg: 'bg-amber-500/10',  border: 'border-amber-500/20', trend: null },
-    { label: 'Net Profit',      value: formatPrice(netProfit),      icon: TrendingUp,  color: netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400', bg: netProfit >= 0 ? 'bg-emerald-500/10' : 'bg-rose-500/10', border: netProfit >= 0 ? 'border-emerald-500/20' : 'border-rose-500/20', trend: null },
-    { label: t.rpt_orders,      value: totalOrders,                  icon: Receipt,     color: 'text-violet-400', bg: 'bg-violet-500/10', border: 'border-violet-500/20', trend: null },
-    { label: t.rpt_avg_ticket,  value: formatPrice(avgTicket),      icon: BarChart3,   color: 'text-blue-400',   bg: 'bg-blue-500/10',   border: 'border-blue-500/20',   trend: null },
-    { label: 'Total Guests',    value: totalGuests,                  icon: Users,       color: 'text-cyan-400',   bg: 'bg-cyan-500/10',   border: 'border-cyan-500/20',   trend: null },
-    { label: 'Total Expenses',  value: formatPrice(totalExpenses),  icon: ShoppingBag, color: 'text-rose-400',   bg: 'bg-rose-500/10',   border: 'border-rose-500/20',   trend: null },
-    { label: 'Total Discounts', value: formatPrice(totalDiscount),  icon: ArrowDownRight, color: 'text-yellow-400', bg: 'bg-yellow-500/10', border: 'border-yellow-500/20', trend: null },
-    { label: 'Payment Methods', value: pmData.length,               icon: CreditCard,  color: 'text-pink-400',   bg: 'bg-pink-500/10',   border: 'border-pink-500/20',   trend: null },
+    {
+      label: t.rpt_revenue,
+      value: formatPrice(totalRevenue),
+      icon: DollarSign,
+      color: 'text-amber-400',
+      bg: 'bg-amber-500/10',
+      border: 'border-amber-500/20',
+      trend: null,
+    },
+    {
+      label: 'Net Profit',
+      value: formatPrice(netProfit),
+      icon: TrendingUp,
+      color: netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400',
+      bg: netProfit >= 0 ? 'bg-emerald-500/10' : 'bg-rose-500/10',
+      border: netProfit >= 0 ? 'border-emerald-500/20' : 'border-rose-500/20',
+      trend: null,
+    },
+    {
+      label: t.rpt_orders,
+      value: totalOrders,
+      icon: Receipt,
+      color: 'text-violet-400',
+      bg: 'bg-violet-500/10',
+      border: 'border-violet-500/20',
+      trend: null,
+    },
+    {
+      label: t.rpt_avg_ticket,
+      value: formatPrice(avgTicket),
+      icon: BarChart3,
+      color: 'text-blue-400',
+      bg: 'bg-blue-500/10',
+      border: 'border-blue-500/20',
+      trend: null,
+    },
+    {
+      label: 'Total Guests',
+      value: totalGuests,
+      icon: Users,
+      color: 'text-cyan-400',
+      bg: 'bg-cyan-500/10',
+      border: 'border-cyan-500/20',
+      trend: null,
+    },
+    {
+      label: 'Total Expenses',
+      value: formatPrice(totalExpenses),
+      icon: ShoppingBag,
+      color: 'text-rose-400',
+      bg: 'bg-rose-500/10',
+      border: 'border-rose-500/20',
+      trend: null,
+    },
+    {
+      label: 'Total Discounts',
+      value: formatPrice(totalDiscount),
+      icon: ArrowDownRight,
+      color: 'text-yellow-400',
+      bg: 'bg-yellow-500/10',
+      border: 'border-yellow-500/20',
+      trend: null,
+    },
+    {
+      label: 'Payment Methods',
+      value: pmData.length,
+      icon: CreditCard,
+      color: 'text-pink-400',
+      bg: 'bg-pink-500/10',
+      border: 'border-pink-500/20',
+      trend: null,
+    },
   ]
 
   return (
     <motion.div variants={PAGE} initial="hidden" animate="show" className="space-y-6">
-
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -216,13 +318,18 @@ export default function ReportPage() {
           <p className="text-xs text-white/35 mt-0.5">{t.rpt_subtitle}</p>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={() => restaurantId && load(restaurantId, range, dateFrom, dateTo)}
-            className="w-9 h-9 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-white/40 hover:text-white hover:bg-white/10 transition-all active:scale-95">
+          <button
+            onClick={() => restaurantId && load(restaurantId, range, dateFrom, dateTo)}
+            className="w-9 h-9 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-white/40 hover:text-white hover:bg-white/10 transition-all active:scale-95"
+          >
             <RefreshCw className={cn('w-4 h-4', loading && 'animate-spin')} />
           </button>
-          <button onClick={exportCSV}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-400 text-sm font-semibold hover:bg-emerald-500/25 transition-all active:scale-95">
-            <Download className="w-4 h-4" />{t.rpt_export}
+          <button
+            onClick={exportCSV}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-400 text-sm font-semibold hover:bg-emerald-500/25 transition-all active:scale-95"
+          >
+            <Download className="w-4 h-4" />
+            {t.rpt_export}
           </button>
         </div>
       </div>
@@ -231,10 +338,17 @@ export default function ReportPage() {
       <div className="rounded-2xl bg-white/3 border border-white/8 p-4 space-y-3">
         {/* Quick range buttons */}
         <div className="flex items-center gap-2 flex-wrap">
-          {(['today','week','month'] as Range[]).map(r => (
-            <button key={r} onClick={() => handleRange(r)}
-              className={cn('px-4 py-2 rounded-xl border text-sm font-semibold transition-all active:scale-95',
-                range === r ? 'bg-amber-500/20 border-amber-500/35 text-amber-400' : 'bg-white/5 border-white/10 text-white/50 hover:text-white/70')}>
+          {(['today', 'week', 'month'] as Range[]).map(r => (
+            <button
+              key={r}
+              onClick={() => handleRange(r)}
+              className={cn(
+                'px-4 py-2 rounded-xl border text-sm font-semibold transition-all active:scale-95',
+                range === r
+                  ? 'bg-amber-500/20 border-amber-500/35 text-amber-400'
+                  : 'bg-white/5 border-white/10 text-white/50 hover:text-white/70',
+              )}
+            >
               {r === 'today' ? t.rpt_daily : r === 'week' ? t.rpt_weekly : t.rpt_monthly}
             </button>
           ))}
@@ -261,14 +375,21 @@ export default function ReportPage() {
             />
           </div>
           <button
-            onClick={() => { setRange('custom'); handleSearch() }}
+            onClick={() => {
+              setRange('custom')
+              handleSearch()
+            }}
             className="px-5 py-2 rounded-xl bg-amber-500/20 border border-amber-500/30 text-amber-400 text-sm font-semibold hover:bg-amber-500/30 transition-all active:scale-95"
           >
             Apply
           </button>
           {(dateFrom || dateTo) && (
             <button
-              onClick={() => { setDateFrom(''); setDateTo(''); handleRange('month') }}
+              onClick={() => {
+                setDateFrom('')
+                setDateTo('')
+                handleRange('month')
+              }}
               className="text-xs text-white/30 hover:text-white/60 transition-colors"
             >
               Clear
@@ -285,7 +406,14 @@ export default function ReportPage() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {KPIs.map(kpi => (
               <div key={kpi.label} className={cn('rounded-2xl border p-4', kpi.bg, kpi.border)}>
-                <div className={cn('w-8 h-8 rounded-xl flex items-center justify-center mb-3', kpi.bg, 'border', kpi.border)}>
+                <div
+                  className={cn(
+                    'w-8 h-8 rounded-xl flex items-center justify-center mb-3',
+                    kpi.bg,
+                    'border',
+                    kpi.border,
+                  )}
+                >
                   <kpi.icon className={cn('w-4 h-4', kpi.color)} />
                 </div>
                 <p className="text-xs text-white/40 mb-0.5">{kpi.label}</p>
@@ -302,39 +430,73 @@ export default function ReportPage() {
                 <AreaChart data={dailyData}>
                   <defs>
                     <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%"  stopColor="#f59e0b" stopOpacity={0.3} />
+                      <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.3} />
                       <stop offset="95%" stopColor="#f59e0b" stopOpacity={0} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                  <XAxis dataKey="date" tick={{ fill: 'rgba(255,255,255,0.3)', fontSize: 10 }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fill: 'rgba(255,255,255,0.3)', fontSize: 10 }} axisLine={false} tickLine={false} tickFormatter={v => formatPrice(v)} width={70} />
+                  <XAxis
+                    dataKey="date"
+                    tick={{ fill: 'rgba(255,255,255,0.3)', fontSize: 10 }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tick={{ fill: 'rgba(255,255,255,0.3)', fontSize: 10 }}
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={v => formatPrice(v)}
+                    width={70}
+                  />
                   <Tooltip content={<ChartTooltip formatPrice={formatPrice} />} />
-                  <Area type="monotone" dataKey="revenue" name="Revenue" stroke="#f59e0b" strokeWidth={2} fill="url(#revGrad)" />
+                  <Area
+                    type="monotone"
+                    dataKey="revenue"
+                    name="Revenue"
+                    stroke="#f59e0b"
+                    strokeWidth={2}
+                    fill="url(#revGrad)"
+                  />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
           )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-
             {/* Payment method breakdown */}
             {pmData.length > 0 && (
               <div className="rounded-2xl bg-white/3 border border-white/8 p-5">
                 <p className="text-sm font-semibold text-white/70 mb-4">{t.rpt_by_category}</p>
                 <ResponsiveContainer width="100%" height={200}>
                   <PieChart>
-                    <Pie data={pmData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={75} label={({ name, percent }: { name?: string; percent?: number }) => `${name ?? ''} ${((percent ?? 0) * 100).toFixed(0)}%`} labelLine={false} fontSize={10}>
-                      {pmData.map((_, i) => <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />)}
+                    <Pie
+                      data={pmData}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      outerRadius={75}
+                      label={({ name, percent }: { name?: string; percent?: number }) =>
+                        `${name ?? ''} ${((percent ?? 0) * 100).toFixed(0)}%`
+                      }
+                      labelLine={false}
+                      fontSize={10}
+                    >
+                      {pmData.map((_, i) => (
+                        <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                      ))}
                     </Pie>
-                    <Tooltip formatter={(v) => formatPrice(Number(v))} />
+                    <Tooltip formatter={v => formatPrice(Number(v))} />
                   </PieChart>
                 </ResponsiveContainer>
                 <div className="mt-3 space-y-1.5">
                   {pmData.map((pm, i) => (
                     <div key={pm.name} className="flex items-center justify-between text-xs">
                       <div className="flex items-center gap-2">
-                        <div className="w-2.5 h-2.5 rounded-full" style={{ background: PIE_COLORS[i % PIE_COLORS.length] }} />
+                        <div
+                          className="w-2.5 h-2.5 rounded-full"
+                          style={{ background: PIE_COLORS[i % PIE_COLORS.length] }}
+                        />
                         <span className="text-white/60">{pm.name}</span>
                       </div>
                       <span className="text-white/80 font-semibold tabular-nums">{formatPrice(pm.value)}</span>
@@ -351,11 +513,26 @@ export default function ReportPage() {
                 <ResponsiveContainer width="100%" height={200}>
                   <BarChart data={expCatData} layout="vertical">
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" horizontal={false} />
-                    <XAxis type="number" tick={{ fill: 'rgba(255,255,255,0.3)', fontSize: 10 }} axisLine={false} tickLine={false} tickFormatter={v => formatPrice(v)} />
-                    <YAxis type="category" dataKey="name" tick={{ fill: 'rgba(255,255,255,0.4)', fontSize: 10 }} axisLine={false} tickLine={false} width={80} />
-                    <Tooltip formatter={(v) => formatPrice(Number(v))} />
+                    <XAxis
+                      type="number"
+                      tick={{ fill: 'rgba(255,255,255,0.3)', fontSize: 10 }}
+                      axisLine={false}
+                      tickLine={false}
+                      tickFormatter={v => formatPrice(v)}
+                    />
+                    <YAxis
+                      type="category"
+                      dataKey="name"
+                      tick={{ fill: 'rgba(255,255,255,0.4)', fontSize: 10 }}
+                      axisLine={false}
+                      tickLine={false}
+                      width={80}
+                    />
+                    <Tooltip formatter={v => formatPrice(Number(v))} />
                     <Bar dataKey="value" name="Amount" radius={[0, 6, 6, 0]}>
-                      {expCatData.map((_, i) => <Cell key={i} fill={PIE_COLORS[(i + 3) % PIE_COLORS.length]} />)}
+                      {expCatData.map((_, i) => (
+                        <Cell key={i} fill={PIE_COLORS[(i + 3) % PIE_COLORS.length]} />
+                      ))}
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
@@ -378,11 +555,16 @@ export default function ReportPage() {
                           <span className="text-sm text-white/80 truncate">{item.name}</span>
                           <div className="flex items-center gap-3 shrink-0 ml-3">
                             <span className="text-xs text-white/40">{item.qty} sold</span>
-                            <span className="text-sm font-bold text-amber-400 tabular-nums">{formatPrice(item.revenue)}</span>
+                            <span className="text-sm font-bold text-amber-400 tabular-nums">
+                              {formatPrice(item.revenue)}
+                            </span>
                           </div>
                         </div>
                         <div className="h-1.5 rounded-full bg-white/8 overflow-hidden">
-                          <div className="h-full rounded-full bg-amber-500/60 transition-all" style={{ width: `${pct}%` }} />
+                          <div
+                            className="h-full rounded-full bg-amber-500/60 transition-all"
+                            style={{ width: `${pct}%` }}
+                          />
                         </div>
                       </div>
                     </div>
@@ -410,7 +592,9 @@ export default function ReportPage() {
                     </div>
                     <div className="text-right shrink-0">
                       <p className="text-sm font-bold text-violet-400 tabular-nums">{formatPrice(c.revenue)}</p>
-                      <p className="text-xs text-white/35">{formatPrice(c.orders > 0 ? c.revenue / c.orders : 0)} avg</p>
+                      <p className="text-xs text-white/35">
+                        {formatPrice(c.orders > 0 ? c.revenue / c.orders : 0)} avg
+                      </p>
                     </div>
                   </div>
                 ))}

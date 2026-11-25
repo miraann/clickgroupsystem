@@ -24,13 +24,9 @@ async function fetchTables(restaurantId: string): Promise<CachedTable[]> {
 }
 
 export function useTables(restaurantId: string | null) {
-  return useSWR<CachedTable[]>(
-    restaurantId ? `tables-${restaurantId}` : null,
-    () => fetchTables(restaurantId!),
-    {
-      revalidateOnFocus: false,
-      dedupingInterval: 60_000,
-      keepPreviousData: true,
-    }
-  )
+  return useSWR<CachedTable[]>(restaurantId ? `tables-${restaurantId}` : null, () => fetchTables(restaurantId!), {
+    revalidateOnFocus: false,
+    dedupingInterval: 60_000,
+    keepPreviousData: true,
+  })
 }

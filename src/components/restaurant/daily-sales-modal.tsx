@@ -1,11 +1,11 @@
 'use client'
-import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Printer, Loader2, BarChart2, CheckCircle2, AlertCircle } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
+import { useState, useEffect, useRef } from 'react'
+import { useLanguage } from '@/lib/i18n/LanguageContext'
 import { enqueuePrint } from '@/lib/printQueue'
 import { printViaRoute } from '@/lib/sendToPrinter'
-import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { createClient } from '@/lib/supabase/client'
 
 // getDay(): 0 = Sunday … 6 = Saturday
 const WEEKDAY_NAMES: Record<'en' | 'ku' | 'ar', string[]> = {
@@ -30,7 +30,10 @@ interface InvoiceRow {
   items: { name: string; price: number; qty: number }[] | null
 }
 
-interface ExpenseRow { id: string; amount: number }
+interface ExpenseRow {
+  id: string
+  amount: number
+}
 
 interface Props {
   restaurantId: string
@@ -44,21 +47,19 @@ interface Props {
 }
 
 // ── Receipt primitives ────────────────────────────────────────
-function Row({ label, value, large, hiColor }: {
-  label: string; value: string; large?: boolean; hiColor?: string
-}) {
+function Row({ label, value, large, hiColor }: { label: string; value: string; large?: boolean; hiColor?: string }) {
   return (
     <div className="flex items-baseline justify-between py-[3px]">
       <span className={`font-bold text-black ${large ? 'text-sm' : 'text-xs'}`}>{label}</span>
-      <span className={`tabular-nums font-mono font-bold ${large ? 'text-sm' : 'text-xs'} ${hiColor ?? 'text-black'}`}>{value}</span>
+      <span className={`tabular-nums font-mono font-bold ${large ? 'text-sm' : 'text-xs'} ${hiColor ?? 'text-black'}`}>
+        {value}
+      </span>
     </div>
   )
 }
 
 function SectionTitle({ children }: { children: string }) {
-  return (
-    <p className="text-[9px] font-black uppercase tracking-[0.18em] text-black mt-3 mb-0.5">{children}</p>
-  )
+  return <p className="text-[9px] font-black uppercase tracking-[0.18em] text-black mt-3 mb-0.5">{children}</p>
 }
 
 function Divider({ dashed }: { dashed?: boolean }) {
@@ -70,20 +71,27 @@ function DoubleLine() {
 }
 
 // ── Main component ────────────────────────────────────────────
-export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '00:00', date, formatPrice, onClose }: Props) {
+export function DailySalesModal({
+  restaurantId,
+  restaurantName,
+  dayStartTime = '00:00',
+  date,
+  formatPrice,
+  onClose,
+}: Props) {
   const { t, lang } = useLanguage()
   const supabase = createClient()
   const receiptRef = useRef<HTMLDivElement>(null)
 
-  const [loading, setLoading]   = useState(true)
+  const [loading, setLoading] = useState(true)
   const [invoices, setInvoices] = useState<InvoiceRow[]>([])
   const [expenses, setExpenses] = useState<ExpenseRow[]>([])
 
-  const [mtdRevenue, setMtdRevenue]   = useState(0)
+  const [mtdRevenue, setMtdRevenue] = useState(0)
   const [mtdExpenses, setMtdExpenses] = useState(0)
-  const [dayOfMonth, setDayOfMonth]   = useState(1)
+  const [dayOfMonth, setDayOfMonth] = useState(1)
   const [printStatus, setPrintStatus] = useState<'idle' | 'sending' | 'ok' | 'error'>('idle')
-  const [printError,  setPrintError]  = useState('')
+  const [printError, setPrintError] = useState('')
 
   useEffect(() => {
     const load = async () => {
@@ -113,7 +121,8 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
       // the migration hasn't been applied yet, instead of silently returning
       // no rows at all (Supabase errors the whole query on an unknown column).
       const loadInvoices = async () => {
-        const cols = 'id,subtotal,discount,tip_amount,total,amount_paid,change_amount,payment_method,cashier,table_num,guests,customer_id,items'
+        const cols =
+          'id,subtotal,discount,tip_amount,total,amount_paid,change_amount,payment_method,cashier,table_num,guests,customer_id,items'
         const { data, error } = await supabase
           .from('invoices')
           .select(cols)
@@ -165,18 +174,18 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
   }, [restaurantId, dayStartTime, date]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Metrics ───────────────────────────────────────────────────
-  const totalRevenue  = invoices.reduce((s, i) => s + i.total, 0)
+  const totalRevenue = invoices.reduce((s, i) => s + i.total, 0)
   const totalDiscount = invoices.reduce((s, i) => s + (i.discount ?? 0), 0)
-  const totalTips      = invoices.reduce((s, i) => s + (i.tip_amount ?? 0), 0)
-  const totalChange   = invoices.reduce((s, i) => s + (i.change_amount ?? 0), 0)
-  const txCount       = invoices.length
-  const avgOrder      = txCount ? totalRevenue / txCount : 0
-  const totalGuests   = invoices.reduce((s, i) => s + (i.guests ?? 0), 0)
+  const totalTips = invoices.reduce((s, i) => s + (i.tip_amount ?? 0), 0)
+  const totalChange = invoices.reduce((s, i) => s + (i.change_amount ?? 0), 0)
+  const txCount = invoices.length
+  const avgOrder = txCount ? totalRevenue / txCount : 0
+  const totalGuests = invoices.reduce((s, i) => s + (i.guests ?? 0), 0)
   const totalExpenses = expenses.reduce((s, e) => s + e.amount, 0)
-  const netProfit     = totalRevenue - totalExpenses
+  const netProfit = totalRevenue - totalExpenses
 
   // Month-to-date daily averages (MTD total / elapsed days including today)
-  const avgDailySalesMonth   = dayOfMonth > 0 ? mtdRevenue / dayOfMonth : 0
+  const avgDailySalesMonth = dayOfMonth > 0 ? mtdRevenue / dayOfMonth : 0
   const avgDailyExpenseMonth = dayOfMonth > 0 ? mtdExpenses / dayOfMonth : 0
 
   // Payment methods
@@ -192,31 +201,41 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
   const typeAcc = { dineIn: 0, dineInN: 0, takeout: 0, takeoutN: 0, delivery: 0, deliveryN: 0 }
   for (const inv of invoices) {
     const tbl = (inv.table_num ?? '').toLowerCase().trim()
-    if (tbl === 'takeout' || tbl === 'take out' || tbl === 'take-out') { typeAcc.takeout += inv.total; typeAcc.takeoutN++ }
-    else if (tbl.includes('delivery') || tbl.includes('deliver'))      { typeAcc.delivery += inv.total; typeAcc.deliveryN++ }
-    else                                                                { typeAcc.dineIn  += inv.total; typeAcc.dineInN++  }
+    if (tbl === 'takeout' || tbl === 'take out' || tbl === 'take-out') {
+      typeAcc.takeout += inv.total
+      typeAcc.takeoutN++
+    } else if (tbl.includes('delivery') || tbl.includes('deliver')) {
+      typeAcc.delivery += inv.total
+      typeAcc.deliveryN++
+    } else {
+      typeAcc.dineIn += inv.total
+      typeAcc.dineInN++
+    }
   }
   const orderTypes = [
-    { label: t.dsr_dine_in,  total: typeAcc.dineIn,   count: typeAcc.dineInN   },
-    { label: t.dsr_takeout,  total: typeAcc.takeout,  count: typeAcc.takeoutN  },
+    { label: t.dsr_dine_in, total: typeAcc.dineIn, count: typeAcc.dineInN },
+    { label: t.dsr_takeout, total: typeAcc.takeout, count: typeAcc.takeoutN },
     { label: t.dsr_delivery, total: typeAcc.delivery, count: typeAcc.deliveryN },
   ].filter(ot => ot.count > 0)
 
   // Customer split
-  const memberInvs  = invoices.filter(i => i.customer_id)
-  const walkInInvs  = invoices.filter(i => !i.customer_id)
+  const memberInvs = invoices.filter(i => i.customer_id)
+  const walkInInvs = invoices.filter(i => !i.customer_id)
   const memberTotal = memberInvs.reduce((s, i) => s + i.total, 0)
   const walkInTotal = walkInInvs.reduce((s, i) => s + i.total, 0)
 
   // Top items
   const itemMap = new Map<string, { qty: number; revenue: number }>()
   for (const inv of invoices) {
-    for (const item of (inv.items ?? [])) {
+    for (const item of inv.items ?? []) {
       const c = itemMap.get(item.name) ?? { qty: 0, revenue: 0 }
       itemMap.set(item.name, { qty: c.qty + item.qty, revenue: c.revenue + item.price * item.qty })
     }
   }
-  const topItems = [...itemMap.entries()].map(([name, d]) => ({ name, ...d })).sort((a, b) => b.qty - a.qty).slice(0, 8)
+  const topItems = [...itemMap.entries()]
+    .map(([name, d]) => ({ name, ...d }))
+    .sort((a, b) => b.qty - a.qty)
+    .slice(0, 8)
 
   // By cashier
   const cashierMap = new Map<string, { total: number; count: number }>()
@@ -227,7 +246,7 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
   }
   const byCashier = [...cashierMap.entries()].map(([name, d]) => ({ name, ...d })).sort((a, b) => b.total - a.total)
 
-  const now       = new Date()
+  const now = new Date()
   // Label the report by the business day it covers, not the calendar date —
   // before the day-start cutoff (e.g. 2am with a 6am cutoff) "today" is still
   // yesterday's business day. A picked past date is shown as-is.
@@ -241,12 +260,15 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
     businessDate.setHours(dsH || 0, dsM || 0, 0, 0)
     if (now < businessDate) businessDate.setDate(businessDate.getDate() - 1)
   }
-  const weekday   = WEEKDAY_NAMES[lang][businessDate.getDay()]
+  const weekday = WEEKDAY_NAMES[lang][businessDate.getDay()]
   const numericDate = `${businessDate.getDate()}-${businessDate.getMonth() + 1}-${businessDate.getFullYear()}`
-  const dateStr   = lang === 'ku' ? `ڕۆژی ${weekday} , ${numericDate}`
-                   : lang === 'ar' ? `${weekday} ، ${numericDate}`
-                   : `${weekday}, ${numericDate}`
-  const timeStr   = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: true })
+  const dateStr =
+    lang === 'ku'
+      ? `ڕۆژی ${weekday} , ${numericDate}`
+      : lang === 'ar'
+        ? `${weekday} ، ${numericDate}`
+        : `${weekday}, ${numericDate}`
+  const timeStr = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: true })
 
   const handlePrint = () => {
     const el = receiptRef.current
@@ -279,7 +301,10 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
     `)
     win.document.close()
     win.focus()
-    setTimeout(() => { win.print(); win.close() }, 300)
+    setTimeout(() => {
+      win.print()
+      win.close()
+    }, 300)
   }
 
   // ── ESC/POS hardware print via the Receipt / Cashier printer ───
@@ -288,20 +313,38 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
     setPrintError('')
 
     const { done } = enqueuePrint({
-      kind:   'report',
-      title:  'Daily sales report',
+      kind: 'report',
+      title: 'Daily sales report',
       detail: dateStr,
       run: async () => {
-        await printViaRoute('/api/print/daily-sales', {
-          restaurantId, dateStr, timeStr,
-          txCount, totalRevenue, avgOrder, totalGuests, totalDiscount, totalTips, totalChange,
-          byPayment, orderTypes,
-          memberCount: memberInvs.length, memberTotal,
-          walkInCount: walkInInvs.length, walkInTotal,
-          topItems, byCashier,
-          totalExpenses, netProfit,
-          avgDailySalesMonth, avgDailyExpenseMonth,
-        }, 'Report printer is not set up')
+        await printViaRoute(
+          '/api/print/daily-sales',
+          {
+            restaurantId,
+            dateStr,
+            timeStr,
+            txCount,
+            totalRevenue,
+            avgOrder,
+            totalGuests,
+            totalDiscount,
+            totalTips,
+            totalChange,
+            byPayment,
+            orderTypes,
+            memberCount: memberInvs.length,
+            memberTotal,
+            walkInCount: walkInInvs.length,
+            walkInTotal,
+            topItems,
+            byCashier,
+            totalExpenses,
+            netProfit,
+            avgDailySalesMonth,
+            avgDailyExpenseMonth,
+          },
+          'Report printer is not set up',
+        )
       },
     })
 
@@ -328,14 +371,18 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
 
       <AnimatePresence>
         <motion.div
-          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
           className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center"
           onClick={onClose}
         >
           <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" />
 
           <motion.div
-            initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 60, opacity: 0 }}
+            initial={{ y: 60, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 60, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 380, damping: 32 }}
             className="relative w-full sm:max-w-sm max-h-[92dvh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden bg-gray-100"
             onClick={e => e.stopPropagation()}
@@ -358,10 +405,15 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
                     disabled={printStatus === 'sending'}
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-900 text-white text-xs font-semibold hover:bg-gray-700 active:scale-95 transition-all disabled:opacity-50"
                   >
-                    {printStatus === 'sending' ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      : printStatus === 'ok'    ? <CheckCircle2 className="w-3.5 h-3.5" />
-                      : printStatus === 'error' ? <AlertCircle className="w-3.5 h-3.5" />
-                      : <Printer className="w-3.5 h-3.5" />}
+                    {printStatus === 'sending' ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : printStatus === 'ok' ? (
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                    ) : printStatus === 'error' ? (
+                      <AlertCircle className="w-3.5 h-3.5" />
+                    ) : (
+                      <Printer className="w-3.5 h-3.5" />
+                    )}
                     {printStatus === 'sending' ? t.dsr_sending : printStatus === 'ok' ? t.dsr_sent : t.dsr_print}
                   </button>
                 )}
@@ -390,14 +442,17 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
                 </div>
               ) : (
                 <div ref={receiptRef} className="px-5 pt-5 pb-8">
-
                   {/* ── Header ─────────────────────────────────── */}
                   <div className="text-center mb-4">
                     {restaurantName && (
                       <p className="text-base font-black text-black tracking-wide uppercase">{restaurantName}</p>
                     )}
-                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-black mt-0.5">{t.dsr_report_title}</p>
-                    <p className="text-xs font-bold text-black mt-1">{dateStr} &nbsp;·&nbsp; {timeStr}</p>
+                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-black mt-0.5">
+                      {t.dsr_report_title}
+                    </p>
+                    <p className="text-xs font-bold text-black mt-1">
+                      {dateStr} &nbsp;·&nbsp; {timeStr}
+                    </p>
                   </div>
 
                   <DoubleLine />
@@ -407,15 +462,15 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
                   ) : (
                     <>
                       {/* ── Summary ────────────────────────────── */}
-                      <Row label={t.dsr_transactions}  value={String(txCount)} />
+                      <Row label={t.dsr_transactions} value={String(txCount)} />
                       <Row label={t.dsr_total_revenue} value={formatPrice(totalRevenue)} large />
-                      <Row label={t.dsr_avg_order}     value={formatPrice(avgOrder)} />
+                      <Row label={t.dsr_avg_order} value={formatPrice(avgOrder)} />
                       <Row label={t.dsr_guests_served} value={String(totalGuests)} />
 
                       <Divider dashed />
                       <Row label={t.dsr_total_discounts} value={formatPrice(totalDiscount)} hiColor="text-rose-600" />
-                      <Row label={t.dsr_total_tips}      value={formatPrice(totalTips)} />
-                      <Row label={t.dsr_change_given}    value={formatPrice(totalChange)} />
+                      <Row label={t.dsr_total_tips} value={formatPrice(totalTips)} />
+                      <Row label={t.dsr_change_given} value={formatPrice(totalChange)} />
 
                       {/* ── Payment Methods ────────────────────── */}
                       <DoubleLine />
@@ -425,7 +480,9 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
                         <div key={pm.method} className="flex items-baseline justify-between py-[3px]">
                           <span className="text-xs font-bold text-black">{pm.method}</span>
                           <span className="text-xs font-bold text-black mx-2">{pm.count}×</span>
-                          <span className="text-xs tabular-nums font-mono font-bold text-black ml-auto">{formatPrice(pm.total)}</span>
+                          <span className="text-xs tabular-nums font-mono font-bold text-black ml-auto">
+                            {formatPrice(pm.total)}
+                          </span>
                         </div>
                       ))}
 
@@ -439,7 +496,9 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
                             <div key={ot.label} className="flex items-baseline justify-between py-[3px]">
                               <span className="text-xs font-bold text-black">{ot.label}</span>
                               <span className="text-xs font-bold text-black mx-2">{ot.count}×</span>
-                              <span className="text-xs tabular-nums font-mono font-bold text-black ml-auto">{formatPrice(ot.total)}</span>
+                              <span className="text-xs tabular-nums font-mono font-bold text-black ml-auto">
+                                {formatPrice(ot.total)}
+                              </span>
                             </div>
                           ))}
                         </>
@@ -452,12 +511,16 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
                       <div className="flex items-baseline justify-between py-[3px]">
                         <span className="text-xs font-bold text-black">{t.dsr_member}</span>
                         <span className="text-xs font-bold text-black mx-2">{memberInvs.length}×</span>
-                        <span className="text-xs tabular-nums font-mono font-bold text-black ml-auto">{formatPrice(memberTotal)}</span>
+                        <span className="text-xs tabular-nums font-mono font-bold text-black ml-auto">
+                          {formatPrice(memberTotal)}
+                        </span>
                       </div>
                       <div className="flex items-baseline justify-between py-[3px]">
                         <span className="text-xs font-bold text-black">{t.dsr_walk_in}</span>
                         <span className="text-xs font-bold text-black mx-2">{walkInInvs.length}×</span>
-                        <span className="text-xs tabular-nums font-mono font-bold text-black ml-auto">{formatPrice(walkInTotal)}</span>
+                        <span className="text-xs tabular-nums font-mono font-bold text-black ml-auto">
+                          {formatPrice(walkInTotal)}
+                        </span>
                       </div>
 
                       {/* ── Top Items ──────────────────────────── */}
@@ -471,7 +534,9 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
                               <span className="text-xs font-bold text-black w-4 shrink-0">{idx + 1}.</span>
                               <span className="text-xs font-bold text-black flex-1 truncate mx-1">{item.name}</span>
                               <span className="text-xs font-bold text-black mx-2 shrink-0">{item.qty}×</span>
-                              <span className="text-xs tabular-nums font-mono font-bold text-black shrink-0">{formatPrice(item.revenue)}</span>
+                              <span className="text-xs tabular-nums font-mono font-bold text-black shrink-0">
+                                {formatPrice(item.revenue)}
+                              </span>
                             </div>
                           ))}
                         </>
@@ -487,7 +552,9 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
                             <div key={c.name} className="flex items-baseline justify-between py-[3px]">
                               <span className="text-xs font-bold text-black">{c.name}</span>
                               <span className="text-xs font-bold text-black mx-2">{c.count}×</span>
-                              <span className="text-xs tabular-nums font-mono font-bold text-black ml-auto">{formatPrice(c.total)}</span>
+                              <span className="text-xs tabular-nums font-mono font-bold text-black ml-auto">
+                                {formatPrice(c.total)}
+                              </span>
                             </div>
                           ))}
                         </>
@@ -498,21 +565,36 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
                       <SectionTitle>{t.dsr_expenses_profit}</SectionTitle>
                       <Divider dashed />
                       <Row label={t.dsr_gross_revenue} value={formatPrice(totalRevenue)} />
-                      <Row label={t.dsr_paid_expenses} value={`- ${formatPrice(totalExpenses)}`} hiColor="text-rose-600" />
+                      <Row
+                        label={t.dsr_paid_expenses}
+                        value={`- ${formatPrice(totalExpenses)}`}
+                        hiColor="text-rose-600"
+                      />
                       <Divider />
-                      <Row label={t.dsr_net_profit} value={formatPrice(netProfit)} large hiColor={netProfit >= 0 ? 'text-green-700' : 'text-red-600'} />
+                      <Row
+                        label={t.dsr_net_profit}
+                        value={formatPrice(netProfit)}
+                        large
+                        hiColor={netProfit >= 0 ? 'text-green-700' : 'text-red-600'}
+                      />
 
                       {/* ── Month-to-Date Daily Averages ───────── */}
                       <DoubleLine />
                       <SectionTitle>{t.dsr_month_avg}</SectionTitle>
                       <Divider dashed />
-                      <Row label={t.dsr_avg_daily_sales}   value={formatPrice(avgDailySalesMonth)} />
-                      <Row label={t.dsr_avg_daily_expense} value={formatPrice(avgDailyExpenseMonth)} hiColor="text-rose-600" />
+                      <Row label={t.dsr_avg_daily_sales} value={formatPrice(avgDailySalesMonth)} />
+                      <Row
+                        label={t.dsr_avg_daily_expense}
+                        value={formatPrice(avgDailyExpenseMonth)}
+                        hiColor="text-rose-600"
+                      />
 
                       <DoubleLine />
 
                       {/* Footer */}
-                      <p className="text-center text-[9px] font-black text-black mt-3 tracking-widest uppercase">{t.dsr_end_of_report}</p>
+                      <p className="text-center text-[9px] font-black text-black mt-3 tracking-widest uppercase">
+                        {t.dsr_end_of_report}
+                      </p>
                     </>
                   )}
                 </div>

@@ -21,9 +21,7 @@ if (!url) {
 const args = process.argv.slice(2)
 const dry = args.includes('--dry-run')
 const fileAt = args.indexOf('-f')
-let sql = fileAt >= 0
-  ? readFileSync(args[fileAt + 1], 'utf8')
-  : args.filter(a => a !== '--dry-run')[0]
+let sql = fileAt >= 0 ? readFileSync(args[fileAt + 1], 'utf8') : args.filter(a => a !== '--dry-run')[0]
 if (!sql) {
   console.error('usage: scripts/db.mjs "<sql>" | -f <file.sql> [--dry-run]')
   process.exit(1)
@@ -42,7 +40,9 @@ try {
   }
   console.log(dry ? 'dry run — rolled back, nothing kept' : 'ok')
 } catch (e) {
-  console.error(`ERROR: ${e.message}${e.detail ? `\nDETAIL: ${e.detail}` : ''}${e.hint ? `\nHINT: ${e.hint}` : ''}${e.where ? `\nWHERE: ${e.where}` : ''}`)
+  console.error(
+    `ERROR: ${e.message}${e.detail ? `\nDETAIL: ${e.detail}` : ''}${e.hint ? `\nHINT: ${e.hint}` : ''}${e.where ? `\nWHERE: ${e.where}` : ''}`,
+  )
   process.exitCode = 1
 } finally {
   await client.end()

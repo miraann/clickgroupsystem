@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { requirePermission, OWNER_ONLY } from '@/lib/permissions/server'
 import { serverError } from '@/lib/api-auth'
-import { serviceClient } from '@/lib/supabase/service'
 import { logAuditServer } from '@/lib/logAudit.server'
+import { requirePermission, OWNER_ONLY } from '@/lib/permissions/server'
+import { serviceClient } from '@/lib/supabase/service'
 
 // Single write path for the `restaurants.settings` JSON blob (backs
 // useRestaurantSettings). The caller names the permission its page requires; the
@@ -40,10 +40,7 @@ export async function PATCH(req: NextRequest) {
     const existing = (row?.settings ?? {}) as Record<string, unknown>
     const merged = { ...existing, ...patch }
 
-    const { error: writeErr } = await sb
-      .from('restaurants')
-      .update({ settings: merged })
-      .eq('id', session.rid)
+    const { error: writeErr } = await sb.from('restaurants').update({ settings: merged }).eq('id', session.rid)
     if (writeErr) return serverError(writeErr)
 
     await logAuditServer(session, 'update_settings', { keys: Object.keys(patch), permKey: key })

@@ -3,22 +3,31 @@
 // printers directly. Ported from electron-app/main.js (printBytes /
 // printWindowsPrinter) so a waiter tablet's browser can print through the PC.
 import 'server-only'
-import net from 'node:net'
+import { execFile } from 'node:child_process'
+import crypto from 'node:crypto'
 import fs from 'node:fs/promises'
+import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import crypto from 'node:crypto'
-import { execFile } from 'node:child_process'
 
 function tcpOnce(bytes: Buffer, host: string, port: number): Promise<void> {
   return new Promise((resolve, reject) => {
     const sock = new net.Socket()
     sock.setTimeout(5000)
     sock.connect(port, host, () => {
-      sock.write(bytes, () => { sock.end(); resolve() })
+      sock.write(bytes, () => {
+        sock.end()
+        resolve()
+      })
     })
-    sock.on('error',   e => { sock.destroy(); reject(new Error(`TCP error: ${e.message}`)) })
-    sock.on('timeout', () => { sock.destroy(); reject(new Error('Connection timed out')) })
+    sock.on('error', e => {
+      sock.destroy()
+      reject(new Error(`TCP error: ${e.message}`))
+    })
+    sock.on('timeout', () => {
+      sock.destroy()
+      reject(new Error('Connection timed out'))
+    })
   })
 }
 
@@ -26,7 +35,9 @@ function tcpOnce(bytes: Buffer, host: string, port: number): Promise<void> {
  *  briefly refuse a new connection right after the previous one closed. */
 export async function printTcp(bytes: Buffer, host: string, port = 9100, attempts = 3): Promise<void> {
   for (let i = 1; ; i++) {
-    try { return await tcpOnce(bytes, host, port) } catch (e) {
+    try {
+      return await tcpOnce(bytes, host, port)
+    } catch (e) {
       if (i >= attempts) throw e
       await new Promise(r => setTimeout(r, 600))
     }
@@ -78,18 +89,32 @@ if ([WinPrint]::RawPrint($Printer, $bytes)) { Write-Output "OK" } else { Write-E
 /** USB / Bluetooth printer installed in Windows, addressed by its Windows name. */
 export async function printWindowsPrinter(bytes: Buffer, printerName: string): Promise<void> {
   if (process.platform !== 'win32') throw new Error('Windows printers can only be used on Windows')
-  const id   = crypto.randomBytes(6).toString('hex')
-  const bin  = path.join(os.tmpdir(), `cg-pos-${id}.bin`)
-  const ps1  = path.join(os.tmpdir(), `cg-pos-${id}.ps1`)
+  const id = crypto.randomBytes(6).toString('hex')
+  const bin = path.join(os.tmpdir(), `cg-pos-${id}.bin`)
+  const ps1 = path.join(os.tmpdir(), `cg-pos-${id}.ps1`)
   await fs.writeFile(bin, bytes)
   await fs.writeFile(ps1, RAW_PRINT_PS1, 'utf8')
   try {
     // Printer name and file go in as script parameters, never spliced into code.
     const out = await new Promise<string>((resolve, reject) => {
-      execFile('powershell.exe',
-        ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps1, '-Printer', printerName, '-DataFile', bin],
+      execFile(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-ExecutionPolicy',
+          'Bypass',
+          '-File',
+          ps1,
+          '-Printer',
+          printerName,
+          '-DataFile',
+          bin,
+        ],
         { timeout: 15000, windowsHide: true },
-        (err, stdout, stderr) => err ? reject(new Error(String(stderr).trim() || err.message)) : resolve(String(stdout)))
+        (err, stdout, stderr) =>
+          err ? reject(new Error(String(stderr).trim() || err.message)) : resolve(String(stdout)),
+      )
     })
     if (!out.includes('OK')) throw new Error('Print failed — check the printer name')
   } finally {
@@ -98,27 +123,36 @@ export async function printWindowsPrinter(bytes: Buffer, printerName: string): P
 }
 
 interface WindowsPrinter {
-  name:   string
+  name: string
   /** USB001, COM3, IP_192.168.1.50, … */
-  port:   string
-  ready:  boolean
+  port: string
+  ready: boolean
 }
 
 /** Printers installed in Windows (USB, Bluetooth-paired and network ones). */
 export async function listWindowsPrinters(): Promise<WindowsPrinter[]> {
   if (process.platform !== 'win32') return []
-  const out = await new Promise<string>((resolve) => {
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-      'Get-CimInstance Win32_Printer | Select-Object Name,PortName,PrinterStatus | ConvertTo-Json -Compress'],
+  const out = await new Promise<string>(resolve => {
+    execFile(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        'Get-CimInstance Win32_Printer | Select-Object Name,PortName,PrinterStatus | ConvertTo-Json -Compress',
+      ],
       { timeout: 15000, windowsHide: true },
-      (err, stdout) => resolve(err ? '' : String(stdout)))
+      (err, stdout) => resolve(err ? '' : String(stdout)),
+    )
   })
   if (!out.trim()) return []
   try {
-    const parsed = JSON.parse(out) as { Name?: string; PortName?: string; PrinterStatus?: number } | { Name?: string; PortName?: string; PrinterStatus?: number }[]
+    const parsed = JSON.parse(out) as
+      | { Name?: string; PortName?: string; PrinterStatus?: number }
+      | { Name?: string; PortName?: string; PrinterStatus?: number }[]
     return (Array.isArray(parsed) ? parsed : [parsed]).map(p => ({
-      name:  p.Name ?? 'Unknown printer',
-      port:  p.PortName ?? '',
+      name: p.Name ?? 'Unknown printer',
+      port: p.PortName ?? '',
       ready: p.PrinterStatus === 3, // 3 = idle
     }))
   } catch {

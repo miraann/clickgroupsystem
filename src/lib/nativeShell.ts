@@ -19,9 +19,11 @@ export const NATIVE_SHELL_CLASS = 'cg-app'
 
 /** Inline <head> script: adds `cg-app` to <html> inside the APK, before first paint. */
 export const NATIVE_SHELL_SCRIPT =
-  "(function(){try{var c=window.Capacitor;" +
-  "if(/ClickGroup(App|Delivery|KDS)/.test(navigator.userAgent)||(c&&c.isNativePlatform&&c.isNativePlatform()))" +
-  "document.documentElement.classList.add('" + NATIVE_SHELL_CLASS + "')}catch(e){}})()"
+  '(function(){try{var c=window.Capacitor;' +
+  'if(/ClickGroup(App|Delivery|KDS)/.test(navigator.userAgent)||(c&&c.isNativePlatform&&c.isNativePlatform()))' +
+  "document.documentElement.classList.add('" +
+  NATIVE_SHELL_CLASS +
+  "')}catch(e){}})()"
 
 function bridge(): ClickGroupNativeBridge | null {
   if (typeof window === 'undefined') return null
@@ -38,12 +40,20 @@ export function isNativeShell(): boolean {
 
 /** First screen rendered — lets the native splash fade out. */
 export function notifyAppReady() {
-  try { bridge()?.appReady?.() } catch { /* older shell */ }
+  try {
+    bridge()?.appReady?.()
+  } catch {
+    /* older shell */
+  }
 }
 
 /** Paint the Android status / navigation bars (any CSS colour). */
 export function setSystemBarColor(cssColor: string) {
-  try { bridge()?.setSystemBarColor?.(cssColor) } catch { /* older shell */ }
+  try {
+    bridge()?.setSystemBarColor?.(cssColor)
+  } catch {
+    /* older shell */
+  }
 }
 
 export function canSetSystemBarColor(): boolean {

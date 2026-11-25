@@ -46,7 +46,7 @@ async function legacyAssignOrderNumber(
     .maybeSingle()
   if (selectErr) throw selectErr
 
-  const num    = data?.current_num ?? data?.start_num ?? 1
+  const num = data?.current_num ?? data?.start_num ?? 1
   const prefix = data?.prefix ?? 'ORD-'
   const ordNum = `${prefix}${String(num).padStart(3, '0')}`
 
@@ -62,10 +62,10 @@ async function legacyAssignOrderNumber(
   } else {
     const { error: insertErr } = await supabase.from('order_number_settings').insert({
       restaurant_id: restaurantId,
-      prefix:        'ORD-',
-      start_num:     1,
-      current_num:   2,
-      reset_period:  'never',
+      prefix: 'ORD-',
+      start_num: 1,
+      current_num: 2,
+      reset_period: 'never',
     })
     if (insertErr) throw insertErr
   }

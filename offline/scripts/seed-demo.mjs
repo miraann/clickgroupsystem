@@ -15,25 +15,28 @@ import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const require = createRequire(import.meta.url)
-const here    = path.dirname(fileURLToPath(import.meta.url))
+const here = path.dirname(fileURLToPath(import.meta.url))
 const offline = path.resolve(here, '..')
-const repo    = path.resolve(offline, '..')
-const pg       = require('pg')
+const repo = path.resolve(offline, '..')
+const pg = require('pg')
 const postgres = require('../runtime/postgres.cjs')
 const { loadConfig } = require('../runtime/config.cjs')
 
 // Test runs can seed a second, separate database (e.g. a stand-in "cloud"):
 //   --data <dir> --pg-port <n> --name <s> --email <s> --slug <s>
-const opt = (n) => { const i = process.argv.indexOf(n); return i >= 0 ? process.argv[i + 1] : undefined }
+const opt = n => {
+  const i = process.argv.indexOf(n)
+  return i >= 0 ? process.argv[i + 1] : undefined
+}
 
 const DEMO = {
-  name:     opt('--name')  ?? 'Demo Restaurant',
-  email:    opt('--email') ?? 'demo@clickgroup.local',
+  name: opt('--name') ?? 'Demo Restaurant',
+  email: opt('--email') ?? 'demo@clickgroup.local',
   password: 'demo12345',
   ownerPin: '123456',
-  slug:     opt('--slug')  ?? 'demo',
-  staff:    [{ name: 'Cashier', pin: '111111', role: 'cashier', roleName: 'Cashier', color: 'from-sky-500 to-blue-600' }],
-  printer:  { name: 'Demo Printer', ip: '127.0.0.1', port: 9100 },
+  slug: opt('--slug') ?? 'demo',
+  staff: [{ name: 'Cashier', pin: '111111', role: 'cashier', roleName: 'Cashier', color: 'from-sky-500 to-blue-600' }],
+  printer: { name: 'Demo Printer', ip: '127.0.0.1', port: 9100 },
 }
 
 // Same format as hashSecret() in src/lib/crypto.ts: PBKDF2-SHA256, 100k rounds.
@@ -48,9 +51,9 @@ function hashSecret(secret) {
 const { DEFAULT_ROLES } = await import(pathToFileURL(path.join(repo, 'src', 'lib', 'defaultRoles.ts')).href)
 
 const cfg = loadConfig({
-  dataDir:   path.resolve(opt('--data') ?? path.join(offline, '.data')),
+  dataDir: path.resolve(opt('--data') ?? path.join(offline, '.data')),
   vendorDir: path.join(offline, 'vendor'),
-  ports:     opt('--pg-port') ? { postgres: Number(opt('--pg-port')) } : {},
+  ports: opt('--pg-port') ? { postgres: Number(opt('--pg-port')) } : {},
 })
 const reset = process.argv.includes('--reset')
 
@@ -80,8 +83,14 @@ try {
     await q(
       `insert into public.restaurants (id, name, email, phone, status, plan, menu_slug, settings)
        values ($1, $2, $3, $4, 'active', 'offline', $5, $6)`,
-      [rid, DEMO.name, DEMO.email, '07500000000', DEMO.slug,
-       { owner_name: 'Demo Owner', currency: 'IQD', default_language: 'ku' }],
+      [
+        rid,
+        DEMO.name,
+        DEMO.email,
+        '07500000000',
+        DEMO.slug,
+        { owner_name: 'Demo Owner', currency: 'IQD', default_language: 'ku' },
+      ],
     )
 
     // The restaurant's auth user — what session-bridge signs in as, so that
@@ -118,43 +127,73 @@ try {
 
     await q(
       `insert into public.currencies (restaurant_id, name, symbol, decimal_places, is_default, sort_order)
-       values ($1, 'Iraqi Dinar', 'IQD', 0, true, 0)`, [rid])
+       values ($1, 'Iraqi Dinar', 'IQD', 0, true, 0)`,
+      [rid],
+    )
     await q(
       `insert into public.payment_methods (restaurant_id, name, icon_type, active, is_default, sort_order)
-       values ($1, 'کاش', 'cash', true, true, 0), ($1, 'Card', 'card', true, false, 1)`, [rid])
+       values ($1, 'کاش', 'cash', true, true, 0), ($1, 'Card', 'card', true, false, 1)`,
+      [rid],
+    )
     await q(
       `insert into public.receipt_settings (restaurant_id, shop_name, phone, address, currency_symbol, language, show_qr)
-       values ($1, $2, '07500000000', 'Erbil', 'IQD', 'ku', false)`, [rid, DEMO.name])
+       values ($1, $2, '07500000000', 'Erbil', 'IQD', 'ku', false)`,
+      [rid, DEMO.name],
+    )
     await q('insert into public.order_number_settings (restaurant_id) values ($1)', [rid])
     await q('insert into public.invoice_number_settings (restaurant_id) values ($1)', [rid])
 
     const menu = [
-      { name: 'خواردن', color: '#f59e0b', items: [['کەبابی گۆشت', 8000], ['تکە', 9000], ['پیتزا', 12000], ['Burger', 7000]] },
-      { name: 'خواردنەوە', color: '#3b82f6', items: [['چا', 500], ['کۆکاکۆلا', 1000], ['ئاو', 500]] },
+      {
+        name: 'خواردن',
+        color: '#f59e0b',
+        items: [
+          ['کەبابی گۆشت', 8000],
+          ['تکە', 9000],
+          ['پیتزا', 12000],
+          ['Burger', 7000],
+        ],
+      },
+      {
+        name: 'خواردنەوە',
+        color: '#3b82f6',
+        items: [
+          ['چا', 500],
+          ['کۆکاکۆلا', 1000],
+          ['ئاو', 500],
+        ],
+      },
     ]
     for (const [ci, cat] of menu.entries()) {
       const c = await q(
         'insert into public.menu_categories (restaurant_id, name, color, sort_order) values ($1, $2, $3, $4) returning id',
-        [rid, cat.name, cat.color, ci])
+        [rid, cat.name, cat.color, ci],
+      )
       for (const [ii, [name, price]] of cat.items.entries()) {
         await q(
           'insert into public.menu_items (restaurant_id, category_id, name, price, sort_order) values ($1, $2, $3, $4, $5)',
-          [rid, c.rows[0].id, name, price, ii])
+          [rid, c.rows[0].id, name, price, ii],
+        )
       }
     }
 
     const group = await q(
-      `insert into public.table_groups (restaurant_id, name, sort_order) values ($1, 'Hall', 0) returning id`, [rid])
+      `insert into public.table_groups (restaurant_id, name, sort_order) values ($1, 'Hall', 0) returning id`,
+      [rid],
+    )
     for (let n = 1; n <= 8; n++) {
       await q(
         `insert into public.tables (restaurant_id, group_id, seq, table_number, capacity, sort_order)
-         values ($1, $2, $3, $4, 4, $3)`, [rid, group.rows[0].id, n, String(n)])
+         values ($1, $2, $3, $4, 4, $3)`,
+        [rid, group.rows[0].id, n, String(n)],
+      )
     }
 
     await q(
       `insert into public.printers (restaurant_id, name, purpose, purposes, connection_type, ip_address, port, paper_width)
        values ($1, $2, 'receipt', array['receipt','kitchen','report'], 'ip', $3, $4, 80)`,
-      [rid, DEMO.printer.name, DEMO.printer.ip, DEMO.printer.port])
+      [rid, DEMO.printer.name, DEMO.printer.ip, DEMO.printer.port],
+    )
 
     await q('commit')
     console.log(`Demo restaurant created (id ${rid}).`)

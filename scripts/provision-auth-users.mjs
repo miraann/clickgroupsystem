@@ -19,21 +19,32 @@ import crypto from 'node:crypto'
 const URL = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL
 const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY
 if (!URL || !KEY) {
-  console.error('Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY'); process.exit(1)
+  console.error('Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY')
+  process.exit(1)
 }
 
 const admin = createClient(URL, KEY, { auth: { persistSession: false } })
 
-const { data: restaurants, error } = await admin
-  .from('restaurants')
-  .select('id, name, email, owner_id')
-if (error) { console.error(error); process.exit(1) }
+const { data: restaurants, error } = await admin.from('restaurants').select('id, name, email, owner_id')
+if (error) {
+  console.error(error)
+  process.exit(1)
+}
 
-let created = 0, linked = 0, skipped = 0
+let created = 0,
+  linked = 0,
+  skipped = 0
 
 for (const r of restaurants) {
-  if (!r.email) { console.warn(`skip ${r.name}: no email`); skipped++; continue }
-  if (r.owner_id) { skipped++; continue }
+  if (!r.email) {
+    console.warn(`skip ${r.name}: no email`)
+    skipped++
+    continue
+  }
+  if (r.owner_id) {
+    skipped++
+    continue
+  }
 
   const password = crypto.randomBytes(24).toString('base64url')
 
@@ -46,7 +57,8 @@ for (const r of restaurants) {
     user_metadata: { restaurant_id: r.id, provisioned: true },
   })
   if (cErr && !/already been registered/i.test(cErr.message)) {
-    console.error(`create failed for ${r.email}:`, cErr.message); continue
+    console.error(`create failed for ${r.email}:`, cErr.message)
+    continue
   }
   if (made?.user) {
     userId = made.user.id
@@ -55,16 +67,21 @@ for (const r of restaurants) {
     // Already exists — look it up and reset the password so we know it.
     const { data: list } = await admin.auth.admin.listUsers()
     const existing = list.users.find(u => u.email?.toLowerCase() === r.email.toLowerCase())
-    if (!existing) { console.error(`cannot resolve user for ${r.email}`); continue }
+    if (!existing) {
+      console.error(`cannot resolve user for ${r.email}`)
+      continue
+    }
     userId = existing.id
     await admin.auth.admin.updateUserById(userId, { password })
   }
 
   // Link restaurant -> owner user (the profiles row is auto-created by the
   // on-auth-user trigger in supabase-schema.sql).
-  const { error: uErr } = await admin
-    .from('restaurants').update({ owner_id: userId }).eq('id', r.id)
-  if (uErr) { console.error(`link failed for ${r.name}:`, uErr.message); continue }
+  const { error: uErr } = await admin.from('restaurants').update({ owner_id: userId }).eq('id', r.id)
+  if (uErr) {
+    console.error(`link failed for ${r.name}:`, uErr.message)
+    continue
+  }
   linked++
 
   const { error: sErr } = await admin

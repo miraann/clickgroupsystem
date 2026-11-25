@@ -10,7 +10,7 @@
 // This is a separate app from electron-app/ (the online desktop app).
 const { app, BrowserWindow, Tray, Menu, dialog, shell, nativeImage, clipboard, ipcMain } = require('electron')
 const { fork } = require('node:child_process')
-const fs   = require('node:fs')
+const fs = require('node:fs')
 const path = require('node:path')
 const http = require('node:http')
 
@@ -20,11 +20,11 @@ app.commandLine.appendSwitch('no-proxy-server')
 
 // Packaged: resources/{web,backend}. From source: electron-offline/stage (npm run assemble).
 // (Not "app": Electron would load a resources/app folder as itself.)
-const RES     = app.isPackaged ? process.resourcesPath : path.join(__dirname, 'stage')
+const RES = app.isPackaged ? process.resourcesPath : path.join(__dirname, 'stage')
 const BACKEND = path.join(RES, 'backend')
 const APP_DIR = path.join(RES, 'web')
 const { loadConfig, nextEnv } = require(path.join(BACKEND, 'runtime', 'index.cjs'))
-const { lanAddresses }        = require(path.join(BACKEND, 'runtime', 'net.cjs'))
+const { lanAddresses } = require(path.join(BACKEND, 'runtime', 'net.cjs'))
 
 const ICON = path.join(__dirname, 'build', 'icon.png')
 
@@ -48,11 +48,17 @@ function pickDataDir() {
 const dataDir = pickDataDir()
 const cfg = loadConfig({ dataDir, vendorDir: path.join(BACKEND, 'vendor') }) // creates secrets.json on first run
 const prefsFile = path.join(dataDir, 'desktop.json')
-const prefs = (() => { try { return JSON.parse(fs.readFileSync(prefsFile, 'utf8')) } catch { return {} } })()
+const prefs = (() => {
+  try {
+    return JSON.parse(fs.readFileSync(prefsFile, 'utf8'))
+  } catch {
+    return {}
+  }
+})()
 const savePrefs = () => fs.writeFileSync(prefsFile, JSON.stringify(prefs, null, 2))
 
 const logFile = fs.createWriteStream(path.join(cfg.logDir, 'desktop.log'), { flags: 'a' })
-const log = (m) => logFile.write(`${new Date().toISOString()} ${m}\n`)
+const log = m => logFile.write(`${new Date().toISOString()} ${m}\n`)
 
 const HOME_URL = `http://127.0.0.1:${cfg.ports.gateway}/`
 
@@ -70,7 +76,7 @@ function startBackendProcess() {
       env: {
         ...process.env,
         ELECTRON_RUN_AS_NODE: '1',
-        CG_DATA_DIR:   dataDir,
+        CG_DATA_DIR: dataDir,
         CG_VENDOR_DIR: path.join(BACKEND, 'vendor'),
         ...(prefs.backupDir ? { CG_BACKUP_DIR: prefs.backupDir } : {}),
       },
@@ -80,20 +86,28 @@ function startBackendProcess() {
     const out = fs.createWriteStream(path.join(cfg.logDir, 'backend.log'), { flags: 'a' })
     backend.stdout.pipe(out)
     backend.stderr.pipe(out)
-    backend.on('message', (m) => {
-      if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); return }
-      if (m.type === 'ready') { backendReady = true; resolve() }
+    backend.on('message', m => {
+      if (m.id && pending.has(m.id)) {
+        pending.get(m.id)(m)
+        pending.delete(m.id)
+        return
+      }
+      if (m.type === 'ready') {
+        backendReady = true
+        resolve()
+      }
       if (m.type === 'fatal') reject(new Error(m.message))
       if (m.type === 'log' && /\[backup\] failed/.test(m.message)) notify('Backup failed', m.message)
     })
-    backend.on('exit', (code) => {
+    backend.on('exit', code => {
       log(`backend exited (${code})`)
       backend = null
       for (const [, done] of pending) done({ ok: false, error: 'The server stopped.' })
       pending.clear()
       reject(new Error('The server stopped while starting — see backend.log'))
       // A failed start already showed its own reason.
-      if (!quitting && backendReady) showProblem('The ClickGroup server stopped unexpectedly — see the logs, then Retry.')
+      if (!quitting && backendReady)
+        showProblem('The ClickGroup server stopped unexpectedly — see the logs, then Retry.')
       backendReady = false
     })
   })
@@ -101,11 +115,17 @@ function startBackendProcess() {
 
 /** Ask the backend process for something; resolves with its { ok, result | error } reply. */
 function askBackend(type, extra = {}, timeoutMs = 10 * 60 * 1000) {
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     if (!backend?.connected) return resolve({ ok: false, error: 'The server is not running.' })
     const id = nextId++
-    const timer = setTimeout(() => { pending.delete(id); resolve({ ok: false, error: 'No answer from the server.' }) }, timeoutMs)
-    pending.set(id, (m) => { clearTimeout(timer); resolve(m) })
+    const timer = setTimeout(() => {
+      pending.delete(id)
+      resolve({ ok: false, error: 'No answer from the server.' })
+    }, timeoutMs)
+    pending.set(id, m => {
+      clearTimeout(timer)
+      resolve(m)
+    })
     backend.send({ id, type, ...extra })
   })
 }
@@ -119,7 +139,7 @@ function startNextProcess() {
       ...nextEnv(cfg),
       ELECTRON_RUN_AS_NODE: '1',
       NODE_ENV: 'production',
-      PORT:     String(cfg.ports.next),
+      PORT: String(cfg.ports.next),
       HOSTNAME: '127.0.0.1',
     },
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
@@ -128,7 +148,7 @@ function startNextProcess() {
   const out = fs.createWriteStream(path.join(cfg.logDir, 'next.log'), { flags: 'a' })
   nextServer.stdout.pipe(out)
   nextServer.stderr.pipe(out)
-  nextServer.on('exit', (code) => {
+  nextServer.on('exit', code => {
     log(`next exited (${code})`)
     nextServer = null
     // A crash shouldn't take the tablets down: start it again a few times.
@@ -140,11 +160,17 @@ function waitForHttp(url, ms) {
   const until = Date.now() + ms
   return new Promise((resolve, reject) => {
     const tryOnce = () => {
-      const req = http.get(url, { timeout: 2000 }, (res) => { res.resume(); resolve() })
+      const req = http.get(url, { timeout: 2000 }, res => {
+        res.resume()
+        resolve()
+      })
       req.on('error', retry)
-      req.on('timeout', () => { req.destroy(); retry() })
+      req.on('timeout', () => {
+        req.destroy()
+        retry()
+      })
     }
-    const retry = () => Date.now() > until ? reject(new Error(`${url} did not answer`)) : setTimeout(tryOnce, 300)
+    const retry = () => (Date.now() > until ? reject(new Error(`${url} did not answer`)) : setTimeout(tryOnce, 300))
     tryOnce()
   })
 }
@@ -152,13 +178,17 @@ function waitForHttp(url, ms) {
 async function stopAll() {
   if (nextServer) {
     const n = nextServer
-    await new Promise((r) => { n.once('exit', r); n.kill(); setTimeout(r, 5000) })
+    await new Promise(r => {
+      n.once('exit', r)
+      n.kill()
+      setTimeout(r, 5000)
+    })
   }
   if (backend) {
     const b = backend
-    const exited = new Promise((r) => b.once('exit', r))
+    const exited = new Promise(r => b.once('exit', r))
     await askBackend('stop', {}, 30000)
-    await Promise.race([exited, new Promise((r) => setTimeout(r, 30000))])
+    await Promise.race([exited, new Promise(r => setTimeout(r, 30000))])
     if (b.exitCode === null) b.kill()
   }
 }
@@ -170,7 +200,12 @@ let tray = null
 
 function showSplash() {
   splash = new BrowserWindow({
-    width: 520, height: 360, frame: false, resizable: false, show: false, icon: ICON,
+    width: 520,
+    height: 360,
+    frame: false,
+    resizable: false,
+    show: false,
+    icon: ICON,
     backgroundColor: '#022658',
     webPreferences: { preload: path.join(__dirname, 'splash-preload.js') },
   })
@@ -180,7 +215,9 @@ function showSplash() {
 
 function setSplash(state, text) {
   if (!splash || splash.isDestroyed()) return
-  splash.webContents.executeJavaScript(`window.setState(${JSON.stringify(state)}, ${JSON.stringify(text)})`).catch(() => {})
+  splash.webContents
+    .executeJavaScript(`window.setState(${JSON.stringify(state)}, ${JSON.stringify(text)})`)
+    .catch(() => {})
 }
 
 function showProblem(text) {
@@ -192,16 +229,26 @@ function showProblem(text) {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1366, height: 860, show: false, icon: ICON, title: 'ClickGroup POS',
-    backgroundColor: '#022658', autoHideMenuBar: true,
+    width: 1366,
+    height: 860,
+    show: false,
+    icon: ICON,
+    title: 'ClickGroup POS',
+    backgroundColor: '#022658',
+    autoHideMenuBar: true,
     // No preload and no Node access: the PC shows the app exactly like a tablet's browser does.
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   })
   win.removeMenu()
   win.loadURL(HOME_URL)
-  win.once('ready-to-show', () => { win.maximize(); win.show(); splash?.destroy(); splash = null })
+  win.once('ready-to-show', () => {
+    win.maximize()
+    win.show()
+    splash?.destroy()
+    splash = null
+  })
   // Closing hides the window; the server keeps running for the tablets.
-  win.on('close', (e) => {
+  win.on('close', e => {
     if (quitting) return
     e.preventDefault()
     win.hide()
@@ -220,12 +267,19 @@ function createWindow() {
   // Right after Windows starts, a first load can half fail (a script that
   // didn't arrive leaves an empty page); reload until the app shows.
   let blankReloads = 0
-  win.webContents.on('did-finish-load', () => setTimeout(async () => {
-    if (!win || win.isDestroyed()) return
-    const empty = await win.webContents.executeJavaScript('!document.body || document.body.innerText.trim() === ""').catch(() => true)
-    if (!empty) blankReloads = 0
-    else if (blankReloads++ < 5) { log('window was empty, reloading'); win.webContents.reload() }
-  }, 8000))
+  win.webContents.on('did-finish-load', () =>
+    setTimeout(async () => {
+      if (!win || win.isDestroyed()) return
+      const empty = await win.webContents
+        .executeJavaScript('!document.body || document.body.innerText.trim() === ""')
+        .catch(() => true)
+      if (!empty) blankReloads = 0
+      else if (blankReloads++ < 5) {
+        log('window was empty, reloading')
+        win.webContents.reload()
+      }
+    }, 8000),
+  )
   win.webContents.on('did-fail-load', (_e, code, _desc, _url, isMainFrame) => {
     if (isMainFrame && code !== -3) setTimeout(() => win?.webContents.reload(), 2000) // -3: load replaced by another
   })
@@ -260,13 +314,19 @@ function notify(title, body) {
 
 // ── Tray ────────────────────────────────────────────────────────────────────
 function buildTrayMenu() {
-  const lan = lanAddresses().map((ip) => `http://${ip}:${cfg.ports.gateway}`)
+  const lan = lanAddresses().map(ip => `http://${ip}:${cfg.ports.gateway}`)
   return Menu.buildFromTemplate([
     { label: 'Open ClickGroup POS', click: showWindow },
-    { label: 'Reload the window', click: () => { showWindow(); win?.webContents.reload() } },
+    {
+      label: 'Reload the window',
+      click: () => {
+        showWindow()
+        win?.webContents.reload()
+      },
+    },
     { type: 'separator' },
     ...(lan.length
-      ? lan.map((u) => ({ label: `Tablets: ${u}  (click to copy)`, click: () => clipboard.writeText(u) }))
+      ? lan.map(u => ({ label: `Tablets: ${u}  (click to copy)`, click: () => clipboard.writeText(u) }))
       : [{ label: 'Tablets: no network connection', enabled: false }]),
     { type: 'separator' },
     { label: 'Back up now', click: backupNow },
@@ -275,8 +335,14 @@ function buildTrayMenu() {
     { label: 'Choose backups folder…', click: chooseBackupDir },
     { type: 'separator' },
     {
-      label: 'Start with Windows', type: 'checkbox', checked: prefs.openAtLogin !== false,
-      click: (item) => { prefs.openAtLogin = item.checked; savePrefs(); applyLoginItem() },
+      label: 'Start with Windows',
+      type: 'checkbox',
+      checked: prefs.openAtLogin !== false,
+      click: item => {
+        prefs.openAtLogin = item.checked
+        savePrefs()
+        applyLoginItem()
+      },
     },
     { label: 'Open logs folder', click: () => shell.openPath(cfg.logDir) },
     { type: 'separator' },
@@ -320,10 +386,14 @@ async function chooseBackupDir() {
   prefs.backupDir = res.filePaths[0]
   savePrefs()
   const ok = await dialog.showMessageBox({
-    type: 'info', buttons: ['Restart now', 'Later'],
+    type: 'info',
+    buttons: ['Restart now', 'Later'],
     message: 'Backups will be saved there after ClickGroup POS restarts.',
   })
-  if (ok.response === 0) { app.relaunch(); app.quit() }
+  if (ok.response === 0) {
+    app.relaunch()
+    app.quit()
+  }
 }
 
 async function restoreFromBackup() {
@@ -336,16 +406,24 @@ async function restoreFromBackup() {
   })
   if (res.canceled || !res.filePaths[0]) return
   const confirm = await dialog.showMessageBox({
-    type: 'warning', buttons: ['Restore', 'Cancel'], defaultId: 1, cancelId: 1,
+    type: 'warning',
+    buttons: ['Restore', 'Cancel'],
+    defaultId: 1,
+    cancelId: 1,
     message: `Replace ALL current data with the backup "${path.basename(res.filePaths[0])}"?`,
-    detail: 'Everything entered after that backup will be gone. A copy of the current data is saved first, so this can be undone. Tablets will disconnect for a moment.',
+    detail:
+      'Everything entered after that backup will be gone. A copy of the current data is saved first, so this can be undone. Tablets will disconnect for a moment.',
   })
   if (confirm.response !== 0) return
   setSplash('busy', 'Restoring backup…')
   const r = await askBackend('restore', { file: res.filePaths[0] })
   if (!r.ok) return dialog.showErrorBox('Restore failed — nothing was changed', r.error)
   win?.webContents.reload()
-  dialog.showMessageBox({ type: 'info', message: 'Backup restored.', detail: `The data from before the restore was saved as:\n${r.result.safety}` })
+  dialog.showMessageBox({
+    type: 'info',
+    message: 'Backup restored.',
+    detail: `The data from before the restore was saved as:\n${r.result.safety}`,
+  })
 }
 
 // ── Start / quit ────────────────────────────────────────────────────────────
@@ -361,15 +439,22 @@ async function boot() {
   } catch (e) {
     log(`start failed: ${e.message}`)
     const busyPort = /EADDRINUSE|address already in use/i.test(e.message)
-    showProblem(busyPort
-      ? `Port ${cfg.ports.gateway} is already used by another program — is ClickGroup POS already open, or a development server running?`
-      : `ClickGroup POS could not start: ${e.message}`)
+    showProblem(
+      busyPort
+        ? `Port ${cfg.ports.gateway} is already used by another program — is ClickGroup POS already open, or a development server running?`
+        : `ClickGroup POS could not start: ${e.message}`,
+    )
   }
 }
 
-ipcMain.handle('splash:retry', async () => { quitting = true; await stopAll(); app.relaunch(); app.exit(0) })
-ipcMain.handle('splash:logs',  () => shell.openPath(cfg.logDir))
-ipcMain.handle('splash:quit',  () => app.quit())
+ipcMain.handle('splash:retry', async () => {
+  quitting = true
+  await stopAll()
+  app.relaunch()
+  app.exit(0)
+})
+ipcMain.handle('splash:logs', () => shell.openPath(cfg.logDir))
+ipcMain.handle('splash:quit', () => app.quit())
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()
@@ -383,11 +468,14 @@ if (!app.requestSingleInstanceLock()) {
   })
   // Keep running in the tray when the window is hidden.
   app.on('window-all-closed', () => {})
-  app.on('before-quit', (e) => {
+  app.on('before-quit', e => {
     if (quitting) return
     e.preventDefault()
     quitting = true
     setSplash('busy', 'Stopping…')
-    stopAll().finally(() => { log('stopped'); app.exit(0) })
+    stopAll().finally(() => {
+      log('stopped')
+      app.exit(0)
+    })
   })
 }

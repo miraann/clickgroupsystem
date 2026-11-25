@@ -1,6 +1,6 @@
 'use client'
-import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
 // The display reads the table's live order + items, which only a signed-in
@@ -13,10 +13,12 @@ export default function CFDSessionGate({ children }: { children: React.ReactNode
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
-    createClient().auth.getSession().then(({ data }) => {
-      if (data.session) setReady(true)
-      else router.replace('/cfd?switch=1')
-    })
+    createClient()
+      .auth.getSession()
+      .then(({ data }) => {
+        if (data.session) setReady(true)
+        else router.replace('/cfd?switch=1')
+      })
   }, [router])
 
   if (!ready) {

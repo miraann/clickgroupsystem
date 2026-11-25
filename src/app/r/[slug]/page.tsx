@@ -1,87 +1,187 @@
 'use client'
-import { FacebookIcon, InstagramIcon, WhatsAppIcon, TwitterXIcon, TikTokIcon, SnapchatIcon, YoutubeIcon } from '@/components/menu/SocialIcons'
-import { useState, useEffect, useRef } from 'react'
 import { motion } from 'framer-motion'
-import { useParams } from 'next/navigation'
-import NextImage from 'next/image'
 import { Loader2, UtensilsCrossed, MapPin, X, ChevronLeft, ChevronRight, Calendar } from 'lucide-react'
+import NextImage from 'next/image'
+import { useParams } from 'next/navigation'
+import { useState, useEffect, useRef } from 'react'
+import {
+  FacebookIcon,
+  InstagramIcon,
+  WhatsAppIcon,
+  TwitterXIcon,
+  TikTokIcon,
+  SnapchatIcon,
+  YoutubeIcon,
+} from '@/components/menu/SocialIcons'
 import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
 import { useRestaurantMenu } from '@/hooks/useRestaurantMenu'
 import { createClient } from '@/lib/supabase/client'
 
 // ── Types ─────────────────────────────────────────────────────
 type TemplateId = 'classic' | 'dark' | 'warm' | 'bold' | 'elegant' | 'neon'
-interface Restaurant { id: string; name: string; logo_url: string | null; settings: Record<string, string> }
-interface Category   { id: string; name: string; color: string; icon: string | null; sort_order: number }
-interface EventOffer { id: string; title: string; description: string | null; date_label: string | null; image_url: string | null }
-interface MenuItem   { id: string; name: string; description: string | null; price: number; image_url: string | null; category_id: string | null }
+interface Restaurant {
+  id: string
+  name: string
+  logo_url: string | null
+  settings: Record<string, string>
+}
+interface Category {
+  id: string
+  name: string
+  color: string
+  icon: string | null
+  sort_order: number
+}
+interface EventOffer {
+  id: string
+  title: string
+  description: string | null
+  date_label: string | null
+  image_url: string | null
+}
+interface MenuItem {
+  id: string
+  name: string
+  description: string | null
+  price: number
+  image_url: string | null
+  category_id: string | null
+}
 
 // ── Template config ───────────────────────────────────────────
 interface TplCfg {
-  pageBg: string; nameColor: string
-  chipBg: string; chipText: string
+  pageBg: string
+  nameColor: string
+  chipBg: string
+  chipText: string
   welcomeColor: string
-  catLayout: 'circles' | 'pills'; catAccent: string
+  catLayout: 'circles' | 'pills'
+  catAccent: string
   sectionTitle: string
-  itemLayout: 'grid' | 'list'; cardBg: string; cardBorder: string
-  itemName: string; priceColor: string
-  btnBg: string; btnText: string
-  backBtn: string; divider: string
+  itemLayout: 'grid' | 'list'
+  cardBg: string
+  cardBorder: string
+  itemName: string
+  priceColor: string
+  btnBg: string
+  btnText: string
+  backBtn: string
+  divider: string
 }
 const TEMPLATES: Record<TemplateId, TplCfg> = {
   classic: {
-    pageBg: 'bg-white', nameColor: 'text-gray-900',
-    chipBg: 'bg-amber-100', chipText: 'text-amber-700',
-    welcomeColor: 'text-gray-400', catLayout: 'circles', catAccent: '#f59e0b',
+    pageBg: 'bg-white',
+    nameColor: 'text-gray-900',
+    chipBg: 'bg-amber-100',
+    chipText: 'text-amber-700',
+    welcomeColor: 'text-gray-400',
+    catLayout: 'circles',
+    catAccent: '#f59e0b',
     sectionTitle: 'text-gray-900',
-    itemLayout: 'grid', cardBg: 'bg-white', cardBorder: 'border-gray-100',
-    itemName: 'text-gray-800', priceColor: 'text-amber-500',
-    btnBg: 'bg-amber-500', btnText: 'text-white', backBtn: 'text-gray-500', divider: 'border-gray-100',
+    itemLayout: 'grid',
+    cardBg: 'bg-white',
+    cardBorder: 'border-gray-100',
+    itemName: 'text-gray-800',
+    priceColor: 'text-amber-500',
+    btnBg: 'bg-amber-500',
+    btnText: 'text-white',
+    backBtn: 'text-gray-500',
+    divider: 'border-gray-100',
   },
   dark: {
-    pageBg: 'bg-[#080c14]', nameColor: 'text-white',
-    chipBg: 'bg-amber-500/15', chipText: 'text-amber-400',
-    welcomeColor: 'text-white/40', catLayout: 'circles', catAccent: '#f59e0b',
+    pageBg: 'bg-[#080c14]',
+    nameColor: 'text-white',
+    chipBg: 'bg-amber-500/15',
+    chipText: 'text-amber-400',
+    welcomeColor: 'text-white/40',
+    catLayout: 'circles',
+    catAccent: '#f59e0b',
     sectionTitle: 'text-white',
-    itemLayout: 'grid', cardBg: 'bg-white/5', cardBorder: 'border-white/10',
-    itemName: 'text-white/90', priceColor: 'text-amber-400',
-    btnBg: 'bg-amber-500', btnText: 'text-white', backBtn: 'text-white/50', divider: 'border-white/8',
+    itemLayout: 'grid',
+    cardBg: 'bg-white/5',
+    cardBorder: 'border-white/10',
+    itemName: 'text-white/90',
+    priceColor: 'text-amber-400',
+    btnBg: 'bg-amber-500',
+    btnText: 'text-white',
+    backBtn: 'text-white/50',
+    divider: 'border-white/8',
   },
   warm: {
-    pageBg: 'bg-[#fdf6ec]', nameColor: 'text-[#451a03]',
-    chipBg: 'bg-amber-100', chipText: 'text-amber-800',
-    welcomeColor: 'text-amber-700/60', catLayout: 'circles', catAccent: '#b45309',
+    pageBg: 'bg-[#fdf6ec]',
+    nameColor: 'text-[#451a03]',
+    chipBg: 'bg-amber-100',
+    chipText: 'text-amber-800',
+    welcomeColor: 'text-amber-700/60',
+    catLayout: 'circles',
+    catAccent: '#b45309',
     sectionTitle: 'text-[#451a03]',
-    itemLayout: 'grid', cardBg: 'bg-white', cardBorder: 'border-amber-100',
-    itemName: 'text-[#451a03]', priceColor: 'text-amber-600',
-    btnBg: 'bg-amber-700', btnText: 'text-white', backBtn: 'text-amber-700/60', divider: 'border-amber-100',
+    itemLayout: 'grid',
+    cardBg: 'bg-white',
+    cardBorder: 'border-amber-100',
+    itemName: 'text-[#451a03]',
+    priceColor: 'text-amber-600',
+    btnBg: 'bg-amber-700',
+    btnText: 'text-white',
+    backBtn: 'text-amber-700/60',
+    divider: 'border-amber-100',
   },
   bold: {
-    pageBg: 'bg-white', nameColor: 'text-gray-900',
-    chipBg: 'bg-violet-100', chipText: 'text-violet-700',
-    welcomeColor: 'text-gray-500', catLayout: 'pills', catAccent: '#7c3aed',
+    pageBg: 'bg-white',
+    nameColor: 'text-gray-900',
+    chipBg: 'bg-violet-100',
+    chipText: 'text-violet-700',
+    welcomeColor: 'text-gray-500',
+    catLayout: 'pills',
+    catAccent: '#7c3aed',
     sectionTitle: 'text-gray-900',
-    itemLayout: 'list', cardBg: 'bg-white', cardBorder: 'border-gray-100',
-    itemName: 'text-gray-900', priceColor: 'text-violet-600',
-    btnBg: 'bg-violet-600', btnText: 'text-white', backBtn: 'text-gray-500', divider: 'border-gray-100',
+    itemLayout: 'list',
+    cardBg: 'bg-white',
+    cardBorder: 'border-gray-100',
+    itemName: 'text-gray-900',
+    priceColor: 'text-violet-600',
+    btnBg: 'bg-violet-600',
+    btnText: 'text-white',
+    backBtn: 'text-gray-500',
+    divider: 'border-gray-100',
   },
   elegant: {
-    pageBg: 'bg-[#f7f4f0]', nameColor: 'text-[#1c1917]',
-    chipBg: 'bg-stone-200', chipText: 'text-stone-700',
-    welcomeColor: 'text-stone-400', catLayout: 'pills', catAccent: '#a8896c',
+    pageBg: 'bg-[#f7f4f0]',
+    nameColor: 'text-[#1c1917]',
+    chipBg: 'bg-stone-200',
+    chipText: 'text-stone-700',
+    welcomeColor: 'text-stone-400',
+    catLayout: 'pills',
+    catAccent: '#a8896c',
     sectionTitle: 'text-[#1c1917]',
-    itemLayout: 'list', cardBg: 'bg-white', cardBorder: 'border-stone-200',
-    itemName: 'text-stone-900', priceColor: 'text-stone-600',
-    btnBg: 'bg-stone-800', btnText: 'text-white', backBtn: 'text-stone-500', divider: 'border-stone-200',
+    itemLayout: 'list',
+    cardBg: 'bg-white',
+    cardBorder: 'border-stone-200',
+    itemName: 'text-stone-900',
+    priceColor: 'text-stone-600',
+    btnBg: 'bg-stone-800',
+    btnText: 'text-white',
+    backBtn: 'text-stone-500',
+    divider: 'border-stone-200',
   },
   neon: {
-    pageBg: 'bg-[#0a0a0f]', nameColor: 'text-white',
-    chipBg: 'bg-[#39ff14]/10', chipText: 'text-[#39ff14]',
-    welcomeColor: 'text-white/40', catLayout: 'circles', catAccent: '#39ff14',
+    pageBg: 'bg-[#0a0a0f]',
+    nameColor: 'text-white',
+    chipBg: 'bg-[#39ff14]/10',
+    chipText: 'text-[#39ff14]',
+    welcomeColor: 'text-white/40',
+    catLayout: 'circles',
+    catAccent: '#39ff14',
     sectionTitle: 'text-white',
-    itemLayout: 'grid', cardBg: 'bg-white/5', cardBorder: 'border-white/8',
-    itemName: 'text-white/90', priceColor: 'text-[#39ff14]',
-    btnBg: 'bg-[#39ff14]', btnText: 'text-black', backBtn: 'text-white/40', divider: 'border-white/8',
+    itemLayout: 'grid',
+    cardBg: 'bg-white/5',
+    cardBorder: 'border-white/8',
+    itemName: 'text-white/90',
+    priceColor: 'text-[#39ff14]',
+    btnBg: 'bg-[#39ff14]',
+    btnText: 'text-black',
+    backBtn: 'text-white/40',
+    divider: 'border-white/8',
   },
 }
 
@@ -91,14 +191,22 @@ function buildHref(key: string, value: string) {
   if (!value) return '#'
   if (value.startsWith('http://') || value.startsWith('https://')) return value
   switch (key) {
-    case 'instagram': return `https://instagram.com/${value}`
-    case 'facebook':  return `https://facebook.com/${value}`
-    case 'twitter':   return `https://x.com/${value}`
-    case 'whatsapp':  return `https://wa.me/${value.replace(/\D/g, '')}`
-    case 'tiktok':    return `https://tiktok.com/@${value}`
-    case 'youtube':   return `https://youtube.com/@${value}`
-    case 'snapchat':  return `https://snapchat.com/add/${value}`
-    default:          return value
+    case 'instagram':
+      return `https://instagram.com/${value}`
+    case 'facebook':
+      return `https://facebook.com/${value}`
+    case 'twitter':
+      return `https://x.com/${value}`
+    case 'whatsapp':
+      return `https://wa.me/${value.replace(/\D/g, '')}`
+    case 'tiktok':
+      return `https://tiktok.com/@${value}`
+    case 'youtube':
+      return `https://youtube.com/@${value}`
+    case 'snapchat':
+      return `https://snapchat.com/add/${value}`
+    default:
+      return value
   }
 }
 
@@ -109,35 +217,50 @@ export default function PublicMenuPage() {
 
   useEffect(() => {
     if (!slug) return
-    createClient().from('restaurant_public').select('id').eq('menu_slug', slug).maybeSingle()
-      .then(({ data }) => { if (data?.id) setRestaurantId(data.id) })
+    createClient()
+      .from('restaurant_public')
+      .select('id')
+      .eq('menu_slug', slug)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data?.id) setRestaurantId(data.id)
+      })
   }, [slug])
 
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null)
   const [categories, setCategories] = useState<Category[]>([])
-  const [events, setEvents]         = useState<EventOffer[]>([])
-  const [items, setItems]           = useState<MenuItem[]>([])
-  const [tpl, setTpl]               = useState<TplCfg>(TEMPLATES.classic)
+  const [events, setEvents] = useState<EventOffer[]>([])
+  const [items, setItems] = useState<MenuItem[]>([])
+  const [tpl, setTpl] = useState<TplCfg>(TEMPLATES.classic)
   const [showPrices, setShowPrices] = useState(true)
-  const [showDescs, setShowDescs]   = useState(true)
+  const [showDescs, setShowDescs] = useState(true)
   const [welcomeText, setWelcomeText] = useState<string | null>(null)
   const [menuEnabled, setMenuEnabled] = useState(true)
-  const [loading, setLoading]       = useState(true)
+  const [loading, setLoading] = useState(true)
 
   // ── SWR: cached menu data ──────────────────────────────────────
   const { data: menuData, isLoading: menuLoading } = useRestaurantMenu(restaurantId ?? null)
 
-  const [activeId, setActiveId]     = useState<string | null>(null)
-  const [showItems, setShowItems]   = useState(false)
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [showItems, setShowItems] = useState(false)
 
   // Story viewer
-  const [storyIdx, setStoryIdx]     = useState<number | null>(null)
-  const [storyKey, setStoryKey]     = useState(0) // resets animation
+  const [storyIdx, setStoryIdx] = useState<number | null>(null)
+  const [storyKey, setStoryKey] = useState(0) // resets animation
   const storyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const openStory = (idx: number) => { setStoryIdx(idx); setStoryKey(k => k + 1) }
-  const closeStory = () => { setStoryIdx(null); if (storyTimer.current) clearTimeout(storyTimer.current) }
-  const goPrev = (e: React.MouseEvent) => { e.stopPropagation(); if (storyIdx !== null && storyIdx > 0) openStory(storyIdx - 1) }
+  const openStory = (idx: number) => {
+    setStoryIdx(idx)
+    setStoryKey(k => k + 1)
+  }
+  const closeStory = () => {
+    setStoryIdx(null)
+    if (storyTimer.current) clearTimeout(storyTimer.current)
+  }
+  const goPrev = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (storyIdx !== null && storyIdx > 0) openStory(storyIdx - 1)
+  }
   const goNext = (e: React.MouseEvent) => {
     e.stopPropagation()
     if (storyIdx !== null && storyIdx < events.length - 1) openStory(storyIdx + 1)
@@ -150,13 +273,18 @@ export default function PublicMenuPage() {
       if (storyIdx < events.length - 1) openStory(storyIdx + 1)
       else closeStory()
     }, 10000)
-    return () => { if (storyTimer.current) clearTimeout(storyTimer.current) }
+    return () => {
+      if (storyTimer.current) clearTimeout(storyTimer.current)
+    }
   }, [storyIdx, storyKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Populate state from SWR cached data
   useEffect(() => {
     if (menuLoading) return
-    if (!menuData?.restaurant) { setLoading(false); return }
+    if (!menuData?.restaurant) {
+      setLoading(false)
+      return
+    }
     setRestaurant(menuData.restaurant as unknown as Restaurant)
     setCategories(menuData.categories as unknown as Category[])
     setEvents(menuData.offers as unknown as EventOffer[])
@@ -174,41 +302,111 @@ export default function PublicMenuPage() {
     setLoading(false)
   }, [menuData, menuLoading]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (loading) return (
-    <div className={`min-h-screen ${TEMPLATES.classic.pageBg} flex items-center justify-center`}>
-      <Loader2 className="w-8 h-8 text-amber-500 animate-spin" />
-    </div>
-  )
-  if (!restaurant) return (
-    <div className="min-h-screen bg-white flex items-center justify-center">
-      <UtensilsCrossed className="w-10 h-10 text-gray-200" />
-    </div>
-  )
-  if (!menuEnabled) return (
-    <div className={`min-h-screen ${tpl.pageBg} flex flex-col items-center justify-center gap-4 px-6 text-center`}>
-      <div className="w-16 h-16 rounded-2xl flex items-center justify-center" style={{ background: `${tpl.catAccent}20` }}>
-        <UtensilsCrossed className="w-8 h-8" style={{ color: tpl.catAccent }} />
+  if (loading)
+    return (
+      <div className={`min-h-screen ${TEMPLATES.classic.pageBg} flex items-center justify-center`}>
+        <Loader2 className="w-8 h-8 text-amber-500 animate-spin" />
       </div>
-      <h2 className={`text-xl font-bold ${tpl.nameColor}`}>Menu Unavailable</h2>
-      <p className={`text-sm ${tpl.welcomeColor}`}>{restaurant.name} has temporarily taken their menu offline.</p>
-    </div>
-  )
+    )
+  if (!restaurant)
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <UtensilsCrossed className="w-10 h-10 text-gray-200" />
+      </div>
+    )
+  if (!menuEnabled)
+    return (
+      <div className={`min-h-screen ${tpl.pageBg} flex flex-col items-center justify-center gap-4 px-6 text-center`}>
+        <div
+          className="w-16 h-16 rounded-2xl flex items-center justify-center"
+          style={{ background: `${tpl.catAccent}20` }}
+        >
+          <UtensilsCrossed className="w-8 h-8" style={{ color: tpl.catAccent }} />
+        </div>
+        <h2 className={`text-xl font-bold ${tpl.nameColor}`}>Menu Unavailable</h2>
+        <p className={`text-sm ${tpl.welcomeColor}`}>{restaurant.name} has temporarily taken their menu offline.</p>
+      </div>
+    )
 
   const rst = (restaurant.settings ?? {}) as Record<string, string>
   const isDark = tpl.pageBg.includes('080c') || tpl.pageBg.includes('0a0a')
 
   const socialLinks = [
-    { key: 'facebook',  value: rst.facebook  ?? '', label: 'Facebook',  icon: <FacebookIcon  className="w-5 h-5" />, iconBg: '#1877f2', textColor: '#1877f2', borderColor: '#bfdbfe' },
-    { key: 'instagram', value: rst.instagram ?? '', label: 'Instagram', icon: <InstagramIcon className="w-5 h-5" />, iconBg: '#e1306c', textColor: '#e1306c', borderColor: '#fbcfe8' },
-    { key: 'snapchat',  value: rst.snapchat  ?? '', label: 'Snapchat',  icon: <SnapchatIcon  className="w-5 h-5" />, iconBg: '#fffc00', textColor: '#ca8a04', borderColor: '#fef08a' },
-    { key: 'whatsapp',  value: rst.whatsapp  ?? '', label: 'WhatsApp',  icon: <WhatsAppIcon  className="w-5 h-5" />, iconBg: '#25d366', textColor: '#16a34a', borderColor: '#bbf7d0' },
-    { key: 'tiktok',    value: rst.tiktok    ?? '', label: 'TikTok',    icon: <TikTokIcon    className="w-5 h-5" />, iconBg: '#010101', textColor: '#111827', borderColor: '#e5e7eb' },
-    { key: 'twitter',   value: rst.twitter   ?? '', label: 'X',         icon: <TwitterXIcon  className="w-5 h-5" />, iconBg: '#14171a', textColor: '#111827', borderColor: '#e5e7eb' },
-    { key: 'youtube',   value: rst.youtube   ?? '', label: 'YouTube',   icon: <YoutubeIcon   className="w-5 h-5" />, iconBg: '#ff0000', textColor: '#dc2626', borderColor: '#fecaca' },
-    { key: 'maps',      value: rst.maps_url  ?? '', label: 'Location',  icon: <MapPin        className="w-5 h-5" />, iconBg: '#10b981', textColor: '#059669', borderColor: '#a7f3d0' },
+    {
+      key: 'facebook',
+      value: rst.facebook ?? '',
+      label: 'Facebook',
+      icon: <FacebookIcon className="w-5 h-5" />,
+      iconBg: '#1877f2',
+      textColor: '#1877f2',
+      borderColor: '#bfdbfe',
+    },
+    {
+      key: 'instagram',
+      value: rst.instagram ?? '',
+      label: 'Instagram',
+      icon: <InstagramIcon className="w-5 h-5" />,
+      iconBg: '#e1306c',
+      textColor: '#e1306c',
+      borderColor: '#fbcfe8',
+    },
+    {
+      key: 'snapchat',
+      value: rst.snapchat ?? '',
+      label: 'Snapchat',
+      icon: <SnapchatIcon className="w-5 h-5" />,
+      iconBg: '#fffc00',
+      textColor: '#ca8a04',
+      borderColor: '#fef08a',
+    },
+    {
+      key: 'whatsapp',
+      value: rst.whatsapp ?? '',
+      label: 'WhatsApp',
+      icon: <WhatsAppIcon className="w-5 h-5" />,
+      iconBg: '#25d366',
+      textColor: '#16a34a',
+      borderColor: '#bbf7d0',
+    },
+    {
+      key: 'tiktok',
+      value: rst.tiktok ?? '',
+      label: 'TikTok',
+      icon: <TikTokIcon className="w-5 h-5" />,
+      iconBg: '#010101',
+      textColor: '#111827',
+      borderColor: '#e5e7eb',
+    },
+    {
+      key: 'twitter',
+      value: rst.twitter ?? '',
+      label: 'X',
+      icon: <TwitterXIcon className="w-5 h-5" />,
+      iconBg: '#14171a',
+      textColor: '#111827',
+      borderColor: '#e5e7eb',
+    },
+    {
+      key: 'youtube',
+      value: rst.youtube ?? '',
+      label: 'YouTube',
+      icon: <YoutubeIcon className="w-5 h-5" />,
+      iconBg: '#ff0000',
+      textColor: '#dc2626',
+      borderColor: '#fecaca',
+    },
+    {
+      key: 'maps',
+      value: rst.maps_url ?? '',
+      label: 'Location',
+      icon: <MapPin className="w-5 h-5" />,
+      iconBg: '#10b981',
+      textColor: '#059669',
+      borderColor: '#a7f3d0',
+    },
   ].filter(s => s.value.trim() !== '')
 
-  const activeCat  = categories.find(c => c.id === activeId)
+  const activeCat = categories.find(c => c.id === activeId)
   const activeItems = items.filter(i => i.category_id === activeId)
 
   return (
@@ -216,54 +414,96 @@ export default function PublicMenuPage() {
       <style>{`.scroll-hide::-webkit-scrollbar{display:none}`}</style>
 
       {/* Logo */}
-      <motion.div initial={{ opacity: 0, y: 28 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+      <motion.div
+        initial={{ opacity: 0, y: 28 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
         className="w-32 h-32 rounded-full overflow-hidden shadow-xl relative"
-        style={{ outline: `4px solid ${tpl.catAccent}`, outlineOffset: '4px', background: '#f3f4f6' }}>
-        {restaurant.logo_url
-          ? <NextImage src={restaurant.logo_url} alt={restaurant.name} fill className="object-cover" />
-          : <div className="w-full h-full flex items-center justify-center" style={{ background: tpl.catAccent }}>
-              <span className="text-white text-5xl font-bold">{restaurant.name.charAt(0).toUpperCase()}</span>
-            </div>
-        }
+        style={{ outline: `4px solid ${tpl.catAccent}`, outlineOffset: '4px', background: '#f3f4f6' }}
+      >
+        {restaurant.logo_url ? (
+          <NextImage src={restaurant.logo_url} alt={restaurant.name} fill className="object-cover" />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center" style={{ background: tpl.catAccent }}>
+            <span className="text-white text-5xl font-bold">{restaurant.name.charAt(0).toUpperCase()}</span>
+          </div>
+        )}
       </motion.div>
 
       {/* Name */}
-      <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1], delay: 0.13 }} className={`mt-4 text-2xl font-bold tracking-tight px-6 ${tpl.nameColor}`}>{restaurant.name}</motion.h1>
+      <motion.h1
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1], delay: 0.13 }}
+        className={`mt-4 text-2xl font-bold tracking-tight px-6 ${tpl.nameColor}`}
+      >
+        {restaurant.name}
+      </motion.h1>
 
       {/* Browse badge */}
-      <motion.span initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1], delay: 0.24 }} className={`mt-2 inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold ${tpl.chipBg} ${tpl.chipText}`}>
+      <motion.span
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1], delay: 0.24 }}
+        className={`mt-2 inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold ${tpl.chipBg} ${tpl.chipText}`}
+      >
         Browse Menu
       </motion.span>
 
       {/* Welcome */}
-      <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1], delay: 0.35 }} className={`mt-3 text-sm px-8 ${tpl.welcomeColor}`}>
+      <motion.p
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1], delay: 0.35 }}
+        className={`mt-3 text-sm px-8 ${tpl.welcomeColor}`}
+      >
         {welcomeText || 'Welcome! Browse our menu below.'}
       </motion.p>
 
       {/* ── Category navigation ── */}
       {categories.length > 0 && !showItems && (
-        <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1], delay: 0.46 }} className="w-full mt-6 overflow-x-hidden">
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1], delay: 0.46 }}
+          className="w-full mt-6 overflow-x-hidden"
+        >
           {tpl.catLayout === 'circles' ? (
-            <div className="scroll-hide flex gap-5 overflow-x-auto px-6 py-4"
-              style={{ scrollbarWidth: 'none', overflowY: 'visible' } as React.CSSProperties}>
+            <div
+              className="scroll-hide flex gap-5 overflow-x-auto px-6 py-4"
+              style={{ scrollbarWidth: 'none', overflowY: 'visible' } as React.CSSProperties}
+            >
               {categories.map(cat => {
                 const isActive = activeId === cat.id
                 return (
-                  <button key={cat.id}
-                    onClick={() => { setActiveId(cat.id); setShowItems(true) }}
-                    className="flex flex-col items-center gap-2 shrink-0 focus:outline-none">
-                    <div className="w-16 h-16 rounded-full flex items-center justify-center shadow-md transition-all duration-200"
-                      style={{ background: cat.color,
-                        outline: `3px solid ${tpl.catAccent}`, outlineOffset: '3px',
+                  <button
+                    key={cat.id}
+                    onClick={() => {
+                      setActiveId(cat.id)
+                      setShowItems(true)
+                    }}
+                    className="flex flex-col items-center gap-2 shrink-0 focus:outline-none"
+                  >
+                    <div
+                      className="w-16 h-16 rounded-full flex items-center justify-center shadow-md transition-all duration-200"
+                      style={{
+                        background: cat.color,
+                        outline: `3px solid ${tpl.catAccent}`,
+                        outlineOffset: '3px',
                         boxShadow: isActive ? '0 6px 20px rgba(0,0,0,0.25)' : '0 3px 10px rgba(0,0,0,0.12)',
-                        transform: isActive ? 'scale(1.12)' : 'scale(1)' }}>
-                      {cat.icon
-                        ? <span className="text-3xl leading-none">{cat.icon}</span>
-                        : <span className="text-white text-xl font-bold">{cat.name.charAt(0).toUpperCase()}</span>
-                      }
+                        transform: isActive ? 'scale(1.12)' : 'scale(1)',
+                      }}
+                    >
+                      {cat.icon ? (
+                        <span className="text-3xl leading-none">{cat.icon}</span>
+                      ) : (
+                        <span className="text-white text-xl font-bold">{cat.name.charAt(0).toUpperCase()}</span>
+                      )}
                     </div>
-                    <span className="text-xs font-semibold w-16 text-center leading-tight line-clamp-1"
-                      style={{ color: isActive ? cat.color : (isDark ? '#9ca3af' : '#6b7280') }}>
+                    <span
+                      className="text-xs font-semibold w-16 text-center leading-tight line-clamp-1"
+                      style={{ color: isActive ? cat.color : isDark ? '#9ca3af' : '#6b7280' }}
+                    >
                       {cat.name}
                     </span>
                   </button>
@@ -271,17 +511,29 @@ export default function PublicMenuPage() {
               })}
             </div>
           ) : (
-            <div className="scroll-hide flex gap-2 overflow-x-auto px-6 py-3"
-              style={{ scrollbarWidth: 'none' } as React.CSSProperties}>
+            <div
+              className="scroll-hide flex gap-2 overflow-x-auto px-6 py-3"
+              style={{ scrollbarWidth: 'none' } as React.CSSProperties}
+            >
               {categories.map(cat => {
                 const isActive = activeId === cat.id
                 return (
-                  <button key={cat.id}
-                    onClick={() => { setActiveId(cat.id); setShowItems(true) }}
+                  <button
+                    key={cat.id}
+                    onClick={() => {
+                      setActiveId(cat.id)
+                      setShowItems(true)
+                    }}
                     className="shrink-0 flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold transition-all active:scale-95"
-                    style={isActive
-                      ? { background: cat.color, color: '#fff', boxShadow: `0 4px 12px ${cat.color}50` }
-                      : { background: isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6', color: isDark ? 'rgba(255,255,255,0.5)' : '#6b7280' }}>
+                    style={
+                      isActive
+                        ? { background: cat.color, color: '#fff', boxShadow: `0 4px 12px ${cat.color}50` }
+                        : {
+                            background: isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6',
+                            color: isDark ? 'rgba(255,255,255,0.5)' : '#6b7280',
+                          }
+                    }
+                  >
                     {cat.icon && <span className="text-base leading-none">{cat.icon}</span>}
                     {cat.name}
                   </button>
@@ -295,8 +547,10 @@ export default function PublicMenuPage() {
       {/* ── Category items view ── */}
       {showItems && activeId && (
         <div className="w-full mt-4 px-4 pb-10 text-left">
-          <button onClick={() => setShowItems(false)}
-            className={`mb-4 ml-2 flex items-center gap-1.5 text-sm font-semibold transition-colors ${tpl.backBtn}`}>
+          <button
+            onClick={() => setShowItems(false)}
+            className={`mb-4 ml-2 flex items-center gap-1.5 text-sm font-semibold transition-colors ${tpl.backBtn}`}
+          >
             ← Back
           </button>
           {activeCat && (
@@ -314,19 +568,27 @@ export default function PublicMenuPage() {
           ) : tpl.itemLayout === 'list' ? (
             <div className="space-y-3">
               {activeItems.map(item => (
-                <div key={item.id} className={`flex gap-3 rounded-2xl border shadow-sm overflow-hidden ${tpl.cardBg} ${tpl.cardBorder}`}>
+                <div
+                  key={item.id}
+                  className={`flex gap-3 rounded-2xl border shadow-sm overflow-hidden ${tpl.cardBg} ${tpl.cardBorder}`}
+                >
                   <div className="w-20 h-20 shrink-0 bg-gray-100 overflow-hidden relative">
-                    {item.image_url
-                      ? <NextImage src={item.image_url} alt={item.name} fill className="object-cover" />
-                      : <div className="w-full h-full flex items-center justify-center"><UtensilsCrossed className="w-5 h-5 text-gray-200" /></div>
-                    }
+                    {item.image_url ? (
+                      <NextImage src={item.image_url} alt={item.name} fill className="object-cover" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <UtensilsCrossed className="w-5 h-5 text-gray-200" />
+                      </div>
+                    )}
                   </div>
                   <div className="flex-1 py-3 pr-3 flex flex-col gap-1">
                     <p className={`text-sm font-bold line-clamp-1 ${tpl.itemName}`}>{item.name}</p>
                     {showDescs && item.description && (
                       <p className="text-xs text-gray-400 line-clamp-2 leading-relaxed">{item.description}</p>
                     )}
-                    {showPrices && <p className={`text-sm font-extrabold mt-auto ${tpl.priceColor}`}>{formatPrice(item.price)}</p>}
+                    {showPrices && (
+                      <p className={`text-sm font-extrabold mt-auto ${tpl.priceColor}`}>{formatPrice(item.price)}</p>
+                    )}
                   </div>
                 </div>
               ))}
@@ -334,19 +596,30 @@ export default function PublicMenuPage() {
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
               {activeItems.map(item => (
-                <div key={item.id} className={`rounded-2xl border shadow-sm overflow-hidden flex flex-col ${tpl.cardBg} ${tpl.cardBorder}`}>
-                  <div className="relative w-full aspect-square" style={{ background: isDark ? 'rgba(255,255,255,0.05)' : '#f9fafb' }}>
-                    {item.image_url
-                      ? <NextImage src={item.image_url} alt={item.name} fill className="object-cover" />
-                      : <div className="absolute inset-0 flex items-center justify-center"><UtensilsCrossed className="w-5 h-5 text-gray-200" /></div>
-                    }
+                <div
+                  key={item.id}
+                  className={`rounded-2xl border shadow-sm overflow-hidden flex flex-col ${tpl.cardBg} ${tpl.cardBorder}`}
+                >
+                  <div
+                    className="relative w-full aspect-square"
+                    style={{ background: isDark ? 'rgba(255,255,255,0.05)' : '#f9fafb' }}
+                  >
+                    {item.image_url ? (
+                      <NextImage src={item.image_url} alt={item.name} fill className="object-cover" />
+                    ) : (
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <UtensilsCrossed className="w-5 h-5 text-gray-200" />
+                      </div>
+                    )}
                   </div>
                   <div className="p-2 flex-1 flex flex-col gap-1">
                     <p className={`text-xs font-bold line-clamp-2 leading-snug ${tpl.itemName}`}>{item.name}</p>
                     {showDescs && item.description && (
                       <p className="text-[10px] text-gray-400 line-clamp-1">{item.description}</p>
                     )}
-                    {showPrices && <p className={`text-xs font-extrabold ${tpl.priceColor}`}>{formatPrice(item.price)}</p>}
+                    {showPrices && (
+                      <p className={`text-xs font-extrabold ${tpl.priceColor}`}>{formatPrice(item.price)}</p>
+                    )}
                   </div>
                 </div>
               ))}
@@ -359,21 +632,31 @@ export default function PublicMenuPage() {
       {!showItems && (
         <>
           {events.length > 0 && (
-            <motion.div className="w-full mt-6 text-left"
-              initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1], delay: 0.62 }}>
+            <motion.div
+              className="w-full mt-6 text-left"
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1], delay: 0.62 }}
+            >
               <h2 className={`text-lg font-bold mb-3 px-6 ${tpl.sectionTitle}`}>Event &amp; Offers</h2>
-              <div className="scroll-hide flex gap-3 overflow-x-auto px-6 pb-2"
-                style={{ scrollbarWidth: 'none' } as React.CSSProperties}>
+              <div
+                className="scroll-hide flex gap-3 overflow-x-auto px-6 pb-2"
+                style={{ scrollbarWidth: 'none' } as React.CSSProperties}
+              >
                 {events.map((ev, idx) => (
-                  <motion.button key={ev.id} onClick={() => openStory(idx)}
+                  <motion.button
+                    key={ev.id}
+                    onClick={() => openStory(idx)}
                     initial={{ opacity: 0, y: 32, scale: 0.92 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1], delay: 0.62 + idx * 0.12 }}
-                    className="relative rounded-2xl overflow-hidden shadow-lg shrink-0 w-40 h-56 active:scale-95 transition-transform ring-2 ring-amber-400/60 ring-offset-2 ring-offset-transparent">
-                    {ev.image_url
-                      ? <NextImage src={ev.image_url} alt={ev.title} fill className="object-cover" />
-                      : <div className="absolute inset-0 bg-gradient-to-br from-amber-400 to-orange-500" />
-                    }
+                    className="relative rounded-2xl overflow-hidden shadow-lg shrink-0 w-40 h-56 active:scale-95 transition-transform ring-2 ring-amber-400/60 ring-offset-2 ring-offset-transparent"
+                  >
+                    {ev.image_url ? (
+                      <NextImage src={ev.image_url} alt={ev.title} fill className="object-cover" />
+                    ) : (
+                      <div className="absolute inset-0 bg-gradient-to-br from-amber-400 to-orange-500" />
+                    )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
                     <div className="absolute top-2 left-2 right-2 h-0.5 bg-white/30 rounded-full">
                       <div className="h-full bg-white rounded-full w-1/3" />
@@ -389,21 +672,37 @@ export default function PublicMenuPage() {
           )}
 
           {socialLinks.length > 0 && (
-            <motion.div className="w-full mt-6 pb-4 text-left"
-              initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1], delay: 0.86 }}>
-              <div className="scroll-hide flex gap-3 overflow-x-auto px-6 py-2"
-                style={{ scrollbarWidth: 'none' } as React.CSSProperties}>
+            <motion.div
+              className="w-full mt-6 pb-4 text-left"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1], delay: 0.86 }}
+            >
+              <div
+                className="scroll-hide flex gap-3 overflow-x-auto px-6 py-2"
+                style={{ scrollbarWidth: 'none' } as React.CSSProperties}
+              >
                 {socialLinks.map((s, idx) => (
-                  <motion.a key={s.key} href={buildHref(s.key, s.value)} target="_blank" rel="noopener noreferrer"
+                  <motion.a
+                    key={s.key}
+                    href={buildHref(s.key, s.value)}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     initial={{ opacity: 0, scale: 0.85 }}
                     animate={{ opacity: 1, scale: 1 }}
                     transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1], delay: 0.91 + idx * 0.09 }}
                     className="shrink-0 flex items-center gap-2.5 px-4 py-3 rounded-full border bg-white shadow-sm active:scale-95 transition-all"
-                    style={{ borderColor: s.borderColor }}>
-                    <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: s.iconBg }}>
+                    style={{ borderColor: s.borderColor }}
+                  >
+                    <div
+                      className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+                      style={{ backgroundColor: s.iconBg }}
+                    >
                       <span style={{ color: s.key === 'snapchat' ? '#111' : '#fff' }}>{s.icon}</span>
                     </div>
-                    <span className="text-base font-semibold whitespace-nowrap" style={{ color: s.textColor }}>{s.label}</span>
+                    <span className="text-base font-semibold whitespace-nowrap" style={{ color: s.textColor }}>
+                      {s.label}
+                    </span>
                   </motion.a>
                 ))}
               </div>
@@ -416,13 +715,16 @@ export default function PublicMenuPage() {
       )}
 
       {/* ── Story Viewer ── */}
-      {storyIdx !== null && events[storyIdx] && (() => {
-        const ev = events[storyIdx]
-        return (
-          <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black sm:bg-black/85 sm:backdrop-blur-lg"
-            style={{ animation: 'story-fadein 0.25s ease forwards' }}>
-
-            <style>{`
+      {storyIdx !== null &&
+        events[storyIdx] &&
+        (() => {
+          const ev = events[storyIdx]
+          return (
+            <div
+              className="fixed inset-0 z-[200] flex items-center justify-center bg-black sm:bg-black/85 sm:backdrop-blur-lg"
+              style={{ animation: 'story-fadein 0.25s ease forwards' }}
+            >
+              <style>{`
               @keyframes story-fadein    { from{opacity:0} to{opacity:1} }
               @keyframes story-progress  { from{transform:scaleX(0)} to{transform:scaleX(1)} }
               @keyframes story-slideup   { from{opacity:0;transform:translateY(40px)} to{opacity:1;transform:translateY(0)} }
@@ -431,83 +733,122 @@ export default function PublicMenuPage() {
               @keyframes story-count     { from{opacity:0} to{opacity:1} }
             `}</style>
 
-            {/* Backdrop click to close — desktop only */}
-            <div className="absolute inset-0 hidden sm:block" onClick={closeStory} />
+              {/* Backdrop click to close — desktop only */}
+              <div className="absolute inset-0 hidden sm:block" onClick={closeStory} />
 
-            {/* Prev arrow */}
-            <button onClick={goPrev}
-              className={`hidden sm:flex relative z-20 w-10 h-10 rounded-full bg-white/20 backdrop-blur-sm items-center justify-center active:scale-90 transition-transform mr-3 ${storyIdx === 0 ? 'invisible pointer-events-none' : ''}`}>
-              <ChevronLeft className="w-5 h-5 text-white" />
-            </button>
+              {/* Prev arrow */}
+              <button
+                onClick={goPrev}
+                className={`hidden sm:flex relative z-20 w-10 h-10 rounded-full bg-white/20 backdrop-blur-sm items-center justify-center active:scale-90 transition-transform mr-3 ${storyIdx === 0 ? 'invisible pointer-events-none' : ''}`}
+              >
+                <ChevronLeft className="w-5 h-5 text-white" />
+              </button>
 
-            {/* Story card — full screen mobile, portrait 9:16 desktop */}
-            <div className="relative w-full h-full sm:h-[90vh] sm:w-auto sm:aspect-[9/16] sm:rounded-2xl sm:shadow-2xl overflow-hidden bg-black z-10 flex-shrink-0"
-              style={ev.image_url ? { backgroundImage: `url("${ev.image_url}")`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}>
+              {/* Story card — full screen mobile, portrait 9:16 desktop */}
+              <div
+                className="relative w-full h-full sm:h-[90vh] sm:w-auto sm:aspect-[9/16] sm:rounded-2xl sm:shadow-2xl overflow-hidden bg-black z-10 flex-shrink-0"
+                style={
+                  ev.image_url
+                    ? {
+                        backgroundImage: `url("${ev.image_url}")`,
+                        backgroundSize: 'cover',
+                        backgroundPosition: 'center',
+                      }
+                    : undefined
+                }
+              >
+                {!ev.image_url && (
+                  <div className="absolute inset-0 bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500" />
+                )}
+                <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-transparent via-40% to-black/85" />
+                <div className="absolute inset-0 bg-black/10" />
 
-              {!ev.image_url && <div className="absolute inset-0 bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500" />}
-              <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-transparent via-40% to-black/85" />
-              <div className="absolute inset-0 bg-black/10" />
-
-              {/* Progress bars + close */}
-              <div className="absolute top-0 left-0 right-0 flex items-center gap-2 px-4 pt-4 z-10">
-                <div className="flex flex-1 gap-1.5">
-                  {events.map((_, i) => (
-                    <div key={i} className="flex-1 h-[3px] rounded-full bg-white/30 overflow-hidden">
-                      {i === storyIdx && (
-                        <div key={storyKey} className="h-full bg-white rounded-full origin-left"
-                          style={{ animation: 'story-progress 10s linear forwards' }} />
-                      )}
-                      {i < storyIdx && <div className="h-full bg-white rounded-full w-full" />}
-                    </div>
-                  ))}
-                </div>
-                <button onClick={closeStory}
-                  className="w-7 h-7 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center active:scale-90 transition-transform shrink-0">
-                  <X className="w-3.5 h-3.5 text-white" />
-                </button>
-              </div>
-
-              {/* Bottom content */}
-              <div className="absolute bottom-0 left-0 right-0 px-6 pb-10 z-10 space-y-3">
-                {ev.date_label && (
-                  <div key={`badge-${storyKey}`}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-400 text-black text-sm font-bold shadow-lg shadow-amber-400/30"
-                    style={{ animation: 'story-badge 0.55s cubic-bezier(0.34,1.56,0.64,1) 0.1s both' }}>
-                    <Calendar className="w-3.5 h-3.5" />
-                    {ev.date_label}
+                {/* Progress bars + close */}
+                <div className="absolute top-0 left-0 right-0 flex items-center gap-2 px-4 pt-4 z-10">
+                  <div className="flex flex-1 gap-1.5">
+                    {events.map((_, i) => (
+                      <div key={i} className="flex-1 h-[3px] rounded-full bg-white/30 overflow-hidden">
+                        {i === storyIdx && (
+                          <div
+                            key={storyKey}
+                            className="h-full bg-white rounded-full origin-left"
+                            style={{ animation: 'story-progress 10s linear forwards' }}
+                          />
+                        )}
+                        {i < storyIdx && <div className="h-full bg-white rounded-full w-full" />}
+                      </div>
+                    ))}
                   </div>
-                )}
-                <h2 key={`title-${storyKey}`} className="text-white font-black leading-[1.1]"
-                  style={{ fontSize: 'clamp(1.75rem, 5vw, 2.5rem)', textShadow: '0 2px 24px rgba(0,0,0,0.65)', animation: 'story-slideup 0.55s cubic-bezier(0.22,1,0.36,1) 0.22s both' }}>
-                  {ev.title}
-                </h2>
-                {ev.description && (
-                  <p key={`desc-${storyKey}`} className="text-white/90 leading-relaxed"
-                    style={{ fontSize: 'clamp(0.875rem, 2vw, 1rem)', textShadow: '0 1px 12px rgba(0,0,0,0.7)', animation: 'story-desc 0.6s ease 0.45s both' }}>
-                    {ev.description}
+                  <button
+                    onClick={closeStory}
+                    className="w-7 h-7 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center active:scale-90 transition-transform shrink-0"
+                  >
+                    <X className="w-3.5 h-3.5 text-white" />
+                  </button>
+                </div>
+
+                {/* Bottom content */}
+                <div className="absolute bottom-0 left-0 right-0 px-6 pb-10 z-10 space-y-3">
+                  {ev.date_label && (
+                    <div
+                      key={`badge-${storyKey}`}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-400 text-black text-sm font-bold shadow-lg shadow-amber-400/30"
+                      style={{ animation: 'story-badge 0.55s cubic-bezier(0.34,1.56,0.64,1) 0.1s both' }}
+                    >
+                      <Calendar className="w-3.5 h-3.5" />
+                      {ev.date_label}
+                    </div>
+                  )}
+                  <h2
+                    key={`title-${storyKey}`}
+                    className="text-white font-black leading-[1.1]"
+                    style={{
+                      fontSize: 'clamp(1.75rem, 5vw, 2.5rem)',
+                      textShadow: '0 2px 24px rgba(0,0,0,0.65)',
+                      animation: 'story-slideup 0.55s cubic-bezier(0.22,1,0.36,1) 0.22s both',
+                    }}
+                  >
+                    {ev.title}
+                  </h2>
+                  {ev.description && (
+                    <p
+                      key={`desc-${storyKey}`}
+                      className="text-white/90 leading-relaxed"
+                      style={{
+                        fontSize: 'clamp(0.875rem, 2vw, 1rem)',
+                        textShadow: '0 1px 12px rgba(0,0,0,0.7)',
+                        animation: 'story-desc 0.6s ease 0.45s both',
+                      }}
+                    >
+                      {ev.description}
+                    </p>
+                  )}
+                  <p
+                    key={`count-${storyKey}`}
+                    className="text-white/40 text-xs font-medium"
+                    style={{ animation: 'story-count 0.5s ease 0.65s both' }}
+                  >
+                    {storyIdx + 1} / {events.length}
                   </p>
-                )}
-                <p key={`count-${storyKey}`} className="text-white/40 text-xs font-medium"
-                  style={{ animation: 'story-count 0.5s ease 0.65s both' }}>
-                  {storyIdx + 1} / {events.length}
-                </p>
+                </div>
+
+                {/* Tap zones */}
+                <div className="absolute inset-0 flex z-20">
+                  <div className="w-1/3 h-full cursor-pointer" onClick={goPrev} />
+                  <div className="w-2/3 h-full cursor-pointer" onClick={goNext} />
+                </div>
               </div>
 
-              {/* Tap zones */}
-              <div className="absolute inset-0 flex z-20">
-                <div className="w-1/3 h-full cursor-pointer" onClick={goPrev} />
-                <div className="w-2/3 h-full cursor-pointer" onClick={goNext} />
-              </div>
+              {/* Next arrow */}
+              <button
+                onClick={goNext}
+                className={`hidden sm:flex relative z-20 w-10 h-10 rounded-full bg-white/20 backdrop-blur-sm items-center justify-center active:scale-90 transition-transform ml-3 ${storyIdx >= events.length - 1 ? 'invisible pointer-events-none' : ''}`}
+              >
+                <ChevronRight className="w-5 h-5 text-white" />
+              </button>
             </div>
-
-            {/* Next arrow */}
-            <button onClick={goNext}
-              className={`hidden sm:flex relative z-20 w-10 h-10 rounded-full bg-white/20 backdrop-blur-sm items-center justify-center active:scale-90 transition-transform ml-3 ${storyIdx >= events.length - 1 ? 'invisible pointer-events-none' : ''}`}>
-              <ChevronRight className="w-5 h-5 text-white" />
-            </button>
-          </div>
-        )
-      })()}
+          )
+        })()}
     </div>
   )
 }

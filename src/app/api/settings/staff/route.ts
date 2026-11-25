@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { requirePermission } from '@/lib/permissions/server'
 import { serverError } from '@/lib/api-auth'
-import { serviceClient } from '@/lib/supabase/service'
 import { logAuditServer } from '@/lib/logAudit.server'
+import { requirePermission } from '@/lib/permissions/server'
 import type { RestaurantSession } from '@/lib/session'
 import { staffIdsWithPin } from '@/lib/staffPin'
+import { serviceClient } from '@/lib/supabase/service'
 
 // Staff account mutations (create / edit / PIN reset / status / role assignment).
 // `pin` is still written to staff.pin: the trg_staff_hash_pin trigger
@@ -27,14 +27,14 @@ async function assertRoleInTenant(roleId: string | null | undefined, rid: string
 }
 
 interface StaffBody {
-  id?:      string
-  name?:    string
-  email?:   string | null
-  phone?:   string | null
-  role?:    string
-  pin?:     string
-  color?:   string
-  status?:  string
+  id?: string
+  name?: string
+  email?: string | null
+  phone?: string | null
+  role?: string
+  pin?: string
+  color?: string
+  status?: string
   role_id?: string | null
 }
 
@@ -57,8 +57,13 @@ export async function POST(req: NextRequest) {
       .from('staff')
       .insert({
         restaurant_id: session.rid,
-        name: b.name.trim(), email: b.email || null, phone: b.phone || null,
-        role: b.role, pin: b.pin, color: b.color, status: b.status ?? 'active',
+        name: b.name.trim(),
+        email: b.email || null,
+        phone: b.phone || null,
+        role: b.role,
+        pin: b.pin,
+        color: b.color,
+        status: b.status ?? 'active',
         role_id: b.role_id ?? null,
       })
       .select()
@@ -80,11 +85,11 @@ export async function PATCH(req: NextRequest) {
     if (!b.id) return NextResponse.json({ error: 'id is required.' }, { status: 400 })
 
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() }
-    if (b.name !== undefined)   patch.name   = b.name.trim()
-    if (b.email !== undefined)  patch.email  = b.email || null
-    if (b.phone !== undefined)  patch.phone  = b.phone || null
-    if (b.role !== undefined)   patch.role   = b.role
-    if (b.color !== undefined)  patch.color  = b.color
+    if (b.name !== undefined) patch.name = b.name.trim()
+    if (b.email !== undefined) patch.email = b.email || null
+    if (b.phone !== undefined) patch.phone = b.phone || null
+    if (b.role !== undefined) patch.role = b.role
+    if (b.color !== undefined) patch.color = b.color
     if (b.status !== undefined) patch.status = b.status
     if (b.pin !== undefined) {
       if (!PIN_RE.test(b.pin)) return NextResponse.json({ error: 'PIN must be 4–8 digits.' }, { status: 400 })
@@ -124,11 +129,7 @@ export async function DELETE(req: NextRequest) {
     const { id } = (await req.json()) as { id?: string }
     if (!id) return NextResponse.json({ error: 'id is required.' }, { status: 400 })
 
-    const { error: dbErr } = await serviceClient()
-      .from('staff')
-      .delete()
-      .eq('id', id)
-      .eq('restaurant_id', session.rid)
+    const { error: dbErr } = await serviceClient().from('staff').delete().eq('id', id).eq('restaurant_id', session.rid)
     if (dbErr) return serverError(dbErr)
 
     await logAuditServer(session, 'delete', { entity: 'staff' }, id)

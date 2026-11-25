@@ -1,16 +1,21 @@
 'use client'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
 
-interface RailCategory { id: string; name: string; color: string; icon: string | null }
+interface RailCategory {
+  id: string
+  name: string
+  color: string
+  icon: string | null
+}
 type Side = 'prev' | 'next'
 
 // How far past an end the guest must keep dragging (touch) or scrolling
 // (trackpad / shift+wheel) before we switch category. Merely reaching the
 // end — or a fling that runs into it — never switches.
-const PULL_PX  = 90
+const PULL_PX = 90
 const WHEEL_PX = 300
 // A pause this long between wheel events starts a new wheel gesture.
 const WHEEL_GAP_MS = 300
@@ -33,7 +38,14 @@ function scrollEdges(el: HTMLElement) {
  * on every category change.
  */
 export default function HorizontalItemRail<T extends { id: string }>({
-  items, prev, next, onPrev, onNext, accent, isDark, renderItem,
+  items,
+  prev,
+  next,
+  onPrev,
+  onNext,
+  accent,
+  isDark,
+  renderItem,
 }: {
   items: T[]
   prev: RailCategory | null
@@ -45,12 +57,24 @@ export default function HorizontalItemRail<T extends { id: string }>({
   renderItem: (item: T) => React.ReactNode
 }) {
   const { t, isRTL } = useLanguage()
-  const railRef  = useRef<HTMLDivElement>(null)
+  const railRef = useRef<HTMLDivElement>(null)
   const startRef = useRef<HTMLButtonElement>(null)
-  const endRef   = useRef<HTMLButtonElement>(null)
+  const endRef = useRef<HTMLButtonElement>(null)
   const firstRef = useRef<HTMLDivElement>(null)
-  const touch = useRef<{ x: number; y: number; lastX: number; axis: 'x' | 'y' | null; side: Side | null; originX: number; progress: number } | null>(null)
-  const wheel = useRef<{ last: number; sum: number; side: Side | null; timer?: ReturnType<typeof setTimeout> }>({ last: 0, sum: 0, side: null })
+  const touch = useRef<{
+    x: number
+    y: number
+    lastX: number
+    axis: 'x' | 'y' | null
+    side: Side | null
+    originX: number
+    progress: number
+  } | null>(null)
+  const wheel = useRef<{ last: number; sum: number; side: Side | null; timer?: ReturnType<typeof setTimeout> }>({
+    last: 0,
+    sum: 0,
+    side: null,
+  })
   const [edge, setEdge] = useState({ start: true, end: false })
 
   const readEdge = useCallback(() => {
@@ -61,9 +85,11 @@ export default function HorizontalItemRail<T extends { id: string }>({
 
   // Open on the first item with the "previous" card tucked just off-screen.
   useLayoutEffect(() => {
-    const rail = railRef.current, first = firstRef.current
+    const rail = railRef.current,
+      first = firstRef.current
     if (!rail || !first || !prev) return
-    const r = rail.getBoundingClientRect(), f = first.getBoundingClientRect()
+    const r = rail.getBoundingClientRect(),
+      f = first.getBoundingClientRect()
     const pad = parseFloat(getComputedStyle(rail).scrollPaddingInlineStart) || 0
     rail.scrollBy({ left: isRTL ? f.right - (r.right - pad) : f.left - (r.left + pad) })
   }, [prev, isRTL])
@@ -98,19 +124,22 @@ export default function HorizontalItemRail<T extends { id: string }>({
   const forwardOf = (d: number) => (isRTL ? -d : d)
 
   const onTouchStart = (e: React.TouchEvent) => {
-    const x = e.touches[0].clientX, y = e.touches[0].clientY
+    const x = e.touches[0].clientX,
+      y = e.touches[0].clientY
     touch.current = { x, y, lastX: x, axis: null, side: null, originX: x, progress: 0 }
   }
   const onTouchMove = (e: React.TouchEvent) => {
-    const g = touch.current, rail = railRef.current
+    const g = touch.current,
+      rail = railRef.current
     if (!g || !rail) return
-    const x = e.touches[0].clientX, y = e.touches[0].clientY
+    const x = e.touches[0].clientX,
+      y = e.touches[0].clientY
     if (!g.axis) {
       if (Math.abs(x - g.x) < 8 && Math.abs(y - g.y) < 8) return
       g.axis = Math.abs(x - g.x) > Math.abs(y - g.y) ? 'x' : 'y'
     }
     if (g.axis !== 'x') return
-    const push = forwardOf(g.lastX - x)   // > 0: finger pushing toward the end
+    const push = forwardOf(g.lastX - x) // > 0: finger pushing toward the end
     g.lastX = x
     if (!g.side) {
       // The pull only starts once the row can't scroll any further that way.
@@ -122,7 +151,11 @@ export default function HorizontalItemRail<T extends { id: string }>({
       return
     }
     const pulled = forwardOf(g.originX - x) * (g.side === 'next' ? 1 : -1)
-    if (pulled < -12) { setPull(g.side, 0); g.side = null; return }   // turned back: plain scrolling again
+    if (pulled < -12) {
+      setPull(g.side, 0)
+      g.side = null
+      return
+    } // turned back: plain scrolling again
     g.progress = pulled / PULL_PX
     setPull(g.side, g.progress)
   }
@@ -151,10 +184,18 @@ export default function HorizontalItemRail<T extends { id: string }>({
     const side = w.side
     if (!side) return
     clearTimeout(w.timer)
-    if (forward !== (side === 'next')) { setPull(side, 0); w.side = null; return }
+    if (forward !== (side === 'next')) {
+      setPull(side, 0)
+      w.side = null
+      return
+    }
     w.sum += Math.abs(d)
     setPull(side, w.sum / WHEEL_PX)
-    if (w.sum >= WHEEL_PX) { w.side = null; go(side); return }
+    if (w.sum >= WHEEL_PX) {
+      w.side = null
+      go(side)
+      return
+    }
     w.timer = setTimeout(() => setPull(side, 0), WHEEL_GAP_MS)
   }
 
@@ -165,14 +206,15 @@ export default function HorizontalItemRail<T extends { id: string }>({
     if (!rail) return
     rail.scrollBy({ left: dir * (isRTL ? -1 : 1) * rail.clientWidth * 0.7, behavior: 'smooth' })
   }
-  const BackIcon    = isRTL ? ChevronRight : ChevronLeft
-  const ForwardIcon = isRTL ? ChevronLeft  : ChevronRight
-  const arrowCls = 'hidden pointer-fine:flex absolute top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full items-center justify-center shadow-lg active:scale-90 transition-transform'
+  const BackIcon = isRTL ? ChevronRight : ChevronLeft
+  const ForwardIcon = isRTL ? ChevronLeft : ChevronRight
+  const arrowCls =
+    'hidden pointer-fine:flex absolute top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full items-center justify-center shadow-lg active:scale-90 transition-transform'
   const arrowStyle = { background: isDark ? 'rgba(20,24,34,0.85)' : 'rgba(255,255,255,0.95)', color: accent }
 
   const edgeCard = (cat: RailCategory, side: Side) => {
     const label = side === 'prev' ? t.gm_prev_category : t.gm_next_category
-    const Icon  = side === 'prev' ? BackIcon : ForwardIcon
+    const Icon = side === 'prev' ? BackIcon : ForwardIcon
     return (
       <button
         ref={side === 'prev' ? startRef : endRef}
@@ -182,31 +224,52 @@ export default function HorizontalItemRail<T extends { id: string }>({
         style={{ border: `2px dashed ${accent}66`, background: `${accent}0d` }}
       >
         {/* Pull feedback: tint + bar fill as the guest drags past the end */}
-        <span aria-hidden className="absolute inset-0 pointer-events-none transition-opacity duration-100"
-          style={{ background: accent, opacity: 'calc(var(--pull, 0) * 0.22)' }} />
-        <span className="relative w-12 h-12 rounded-full flex items-center justify-center shadow" style={{ background: cat.color }}>
-          {cat.icon
-            ? <span style={{ fontSize: '1.6rem', lineHeight: 1 }}>{cat.icon}</span>
-            : <span className="text-white text-lg font-bold">{cat.name.charAt(0).toUpperCase()}</span>}
+        <span
+          aria-hidden
+          className="absolute inset-0 pointer-events-none transition-opacity duration-100"
+          style={{ background: accent, opacity: 'calc(var(--pull, 0) * 0.22)' }}
+        />
+        <span
+          className="relative w-12 h-12 rounded-full flex items-center justify-center shadow"
+          style={{ background: cat.color }}
+        >
+          {cat.icon ? (
+            <span style={{ fontSize: '1.6rem', lineHeight: 1 }}>{cat.icon}</span>
+          ) : (
+            <span className="text-white text-lg font-bold">{cat.name.charAt(0).toUpperCase()}</span>
+          )}
         </span>
-        <span className="relative text-[10px] font-semibold uppercase tracking-wide" style={{ color: isDark ? 'rgba(255,255,255,0.45)' : '#9ca3af' }}>
+        <span
+          className="relative text-[10px] font-semibold uppercase tracking-wide"
+          style={{ color: isDark ? 'rgba(255,255,255,0.45)' : '#9ca3af' }}
+        >
           {label}
         </span>
-        <span className="relative text-xs font-bold text-center line-clamp-2 leading-tight" style={{ color: accent }}>{cat.name}</span>
+        <span className="relative text-xs font-bold text-center line-clamp-2 leading-tight" style={{ color: accent }}>
+          {cat.name}
+        </span>
         <Icon className="relative w-4 h-4 animate-pulse" style={{ color: accent }} />
-        <span aria-hidden className="absolute bottom-3 inset-x-4 h-1 rounded-full overflow-hidden pointer-events-none"
-          style={{ background: `${accent}26`, opacity: 'min(1, calc(var(--pull, 0) * 8))' }}>
-          <span className="block h-full rounded-full transition-[width] duration-100"
-            style={{ width: 'calc(var(--pull, 0) * 100%)', background: accent }} />
+        <span
+          aria-hidden
+          className="absolute bottom-3 inset-x-4 h-1 rounded-full overflow-hidden pointer-events-none"
+          style={{ background: `${accent}26`, opacity: 'min(1, calc(var(--pull, 0) * 8))' }}
+        >
+          <span
+            className="block h-full rounded-full transition-[width] duration-100"
+            style={{ width: 'calc(var(--pull, 0) * 100%)', background: accent }}
+          />
         </span>
       </button>
     )
   }
 
   return (
-    <motion.div className="relative -mx-4"
-      initial={{ opacity: 0, x: isRTL ? -32 : 32 }} animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>
+    <motion.div
+      className="relative -mx-4"
+      initial={{ opacity: 0, x: isRTL ? -32 : 32 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+    >
       <div
         ref={railRef}
         onScroll={readEdge}
@@ -220,19 +283,33 @@ export default function HorizontalItemRail<T extends { id: string }>({
       >
         {prev && edgeCard(prev, 'prev')}
         {items.map((item, i) => (
-          <div key={item.id} ref={i === 0 ? firstRef : undefined} className="snap-start shrink-0 w-[72%] sm:w-64 lg:w-72 flex">
+          <div
+            key={item.id}
+            ref={i === 0 ? firstRef : undefined}
+            className="snap-start shrink-0 w-[72%] sm:w-64 lg:w-72 flex"
+          >
             {renderItem(item)}
           </div>
         ))}
         {next && edgeCard(next, 'next')}
       </div>
       {(!edge.start || prev) && (
-        <button onClick={() => (edge.start ? onPrev() : step(-1))} aria-label={t.gm_prev_category} className={`${arrowCls} start-2`} style={arrowStyle}>
+        <button
+          onClick={() => (edge.start ? onPrev() : step(-1))}
+          aria-label={t.gm_prev_category}
+          className={`${arrowCls} start-2`}
+          style={arrowStyle}
+        >
           <BackIcon className="w-5 h-5" />
         </button>
       )}
       {(!edge.end || next) && (
-        <button onClick={() => (edge.end ? onNext() : step(1))} aria-label={t.gm_next_category} className={`${arrowCls} end-2`} style={arrowStyle}>
+        <button
+          onClick={() => (edge.end ? onNext() : step(1))}
+          aria-label={t.gm_next_category}
+          className={`${arrowCls} end-2`}
+          style={arrowStyle}
+        >
           <ForwardIcon className="w-5 h-5" />
         </button>
       )}

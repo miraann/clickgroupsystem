@@ -1,16 +1,16 @@
 'use client'
-import { FadeSwitch } from '@/components/ui/FadeSwitch'
-import { Skel } from '@/components/ui/Skel'
-import { useState, useRef, useEffect, useCallback } from 'react'
 import { motion, type Variants } from 'framer-motion'
 import { Store, Camera, Mail, Phone, MapPin, Globe, AlertCircle, Clock } from 'lucide-react'
-import { cn } from '@/lib/utils'
-import { createClient } from '@/lib/supabase/client'
-import { logAudit } from '@/lib/logAudit'
-import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { useState, useRef, useEffect, useCallback } from 'react'
+import { FadeSwitch } from '@/components/ui/FadeSwitch'
 import { SaveButton } from '@/components/ui/SaveButton'
+import { Skel } from '@/components/ui/Skel'
 import type { SaveState } from '@/hooks/useRestaurantSettings'
 import { storedFileUrl } from '@/lib/edition'
+import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { logAudit } from '@/lib/logAudit'
+import { createClient } from '@/lib/supabase/client'
+import { cn } from '@/lib/utils'
 
 // ── Social icons ────────────────────────────────────────────
 function WhatsAppIcon({ className }: { className?: string }) {
@@ -22,29 +22,39 @@ function WhatsAppIcon({ className }: { className?: string }) {
 }
 function InstagramIcon({ className }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/>
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+      <path d="M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37z" />
+      <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
     </svg>
   )
 }
 function FacebookIcon({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z"/>
+      <path d="M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z" />
     </svg>
   )
 }
 function TwitterXIcon({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
     </svg>
   )
 }
 function YoutubeIcon({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M22.54 6.42a2.78 2.78 0 00-1.95-1.96C18.88 4 12 4 12 4s-6.88 0-8.59.46a2.78 2.78 0 00-1.95 1.96A29 29 0 001 12a29 29 0 00.46 5.58A2.78 2.78 0 003.41 19.6C5.12 20.06 12 20.06 12 20.06s6.88 0 8.59-.46a2.78 2.78 0 001.95-1.95A29 29 0 0023 12a29 29 0 00-.46-5.58zM9.75 15.02V8.98L15.5 12l-5.75 3.02z"/>
+      <path d="M22.54 6.42a2.78 2.78 0 00-1.95-1.96C18.88 4 12 4 12 4s-6.88 0-8.59.46a2.78 2.78 0 00-1.95 1.96A29 29 0 001 12a29 29 0 00.46 5.58A2.78 2.78 0 003.41 19.6C5.12 20.06 12 20.06 12 20.06s6.88 0 8.59-.46a2.78 2.78 0 001.95-1.95A29 29 0 0023 12a29 29 0 00-.46-5.58zM9.75 15.02V8.98L15.5 12l-5.75 3.02z" />
     </svg>
   )
 }
@@ -66,15 +76,15 @@ function TikTokIcon({ className }: { className?: string }) {
 // ── Animation variants ───────────────────────────────────────
 const PAGE: Variants = {
   hidden: { opacity: 0, y: 20 },
-  show:   { opacity: 1, y: 0, transition: { duration: 0.22, ease: 'circOut' as const } },
+  show: { opacity: 1, y: 0, transition: { duration: 0.22, ease: 'circOut' as const } },
 }
 const FIELDS: Variants = {
   hidden: {},
-  show:   { transition: { staggerChildren: 0.03 } },
+  show: { transition: { staggerChildren: 0.03 } },
 }
 const FIELD_ITEM: Variants = {
   hidden: { opacity: 0, y: -6 },
-  show:   { opacity: 1, y: 0, transition: { duration: 0.2, ease: 'easeOut' as const } },
+  show: { opacity: 1, y: 0, transition: { duration: 0.2, ease: 'easeOut' as const } },
 }
 
 // ── Skeleton helpers ─────────────────────────────────────────
@@ -89,16 +99,39 @@ function SkeletonField() {
 
 // ── Types ────────────────────────────────────────────────────
 interface FormData {
-  name: string; email: string; phone: string; phone2: string
-  location: string; day_start_time: string; website: string; instagram: string
-  facebook: string; twitter: string; whatsapp: string
-  tiktok: string; youtube: string; snapchat: string; maps_url: string
+  name: string
+  email: string
+  phone: string
+  phone2: string
+  location: string
+  day_start_time: string
+  website: string
+  instagram: string
+  facebook: string
+  twitter: string
+  whatsapp: string
+  tiktok: string
+  youtube: string
+  snapchat: string
+  maps_url: string
 }
 
 const EMPTY_FORM: FormData = {
-  name: '', email: '', phone: '', phone2: '', location: '', day_start_time: '00:00',
-  website: '', instagram: '', facebook: '', twitter: '',
-  whatsapp: '', tiktok: '', youtube: '', snapchat: '', maps_url: '',
+  name: '',
+  email: '',
+  phone: '',
+  phone2: '',
+  location: '',
+  day_start_time: '00:00',
+  website: '',
+  instagram: '',
+  facebook: '',
+  twitter: '',
+  whatsapp: '',
+  tiktok: '',
+  youtube: '',
+  snapchat: '',
+  maps_url: '',
 }
 
 // ── Page ─────────────────────────────────────────────────────
@@ -131,7 +164,9 @@ export default function RestaurantInfoPage() {
       return
     }
     if (!data) {
-      setLoadError('No restaurant found. The seed insert in supabase-dev-policy.sql may not have run. Check the SQL editor for errors.')
+      setLoadError(
+        'No restaurant found. The seed insert in supabase-dev-policy.sql may not have run. Check the SQL editor for errors.',
+      )
       setLoading(false)
       return
     }
@@ -139,27 +174,29 @@ export default function RestaurantInfoPage() {
     const s = (data.settings as Record<string, string>) ?? {}
     setRestaurantId(data.id)
     setForm({
-      name:      data.name        ?? '',
-      email:     data.email       ?? '',
-      phone:     data.phone       ?? '',
-      phone2:    s.phone2         ?? '',
-      location:  data.address     ?? '',
+      name: data.name ?? '',
+      email: data.email ?? '',
+      phone: data.phone ?? '',
+      phone2: s.phone2 ?? '',
+      location: data.address ?? '',
       day_start_time: s.day_start_time ?? '00:00',
-      website:   s.website        ?? '',
-      instagram: s.instagram      ?? '',
-      facebook:  s.facebook       ?? '',
-      twitter:   s.twitter        ?? '',
-      whatsapp:  s.whatsapp       ?? '',
-      tiktok:    s.tiktok         ?? '',
-      youtube:   s.youtube        ?? '',
-      snapchat:  s.snapchat       ?? '',
-      maps_url:  s.maps_url       ?? '',
+      website: s.website ?? '',
+      instagram: s.instagram ?? '',
+      facebook: s.facebook ?? '',
+      twitter: s.twitter ?? '',
+      whatsapp: s.whatsapp ?? '',
+      tiktok: s.tiktok ?? '',
+      youtube: s.youtube ?? '',
+      snapchat: s.snapchat ?? '',
+      maps_url: s.maps_url ?? '',
     })
     if (data.logo_url) setLogoPreview(data.logo_url)
     setLoading(false)
   }, [supabase])
 
-  useEffect(() => { loadRestaurant() }, [loadRestaurant])
+  useEffect(() => {
+    loadRestaurant()
+  }, [loadRestaurant])
 
   // ── Logo file pick ───────────────────────────────────────
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -168,7 +205,7 @@ export default function RestaurantInfoPage() {
     setLogoError(null)
     setLogoFile(file)
     const reader = new FileReader()
-    reader.onload = (ev) => setLogoPreview(ev.target?.result as string)
+    reader.onload = ev => setLogoPreview(ev.target?.result as string)
     reader.readAsDataURL(file)
   }
 
@@ -211,26 +248,26 @@ export default function RestaurantInfoPage() {
 
     const mergedSettings = {
       ...((existing?.settings ?? {}) as Record<string, unknown>),
-      phone2:    form.phone2,
+      phone2: form.phone2,
       day_start_time: form.day_start_time,
-      website:   form.website,
+      website: form.website,
       instagram: form.instagram,
-      facebook:  form.facebook,
-      twitter:   form.twitter,
-      whatsapp:  form.whatsapp,
-      tiktok:    form.tiktok,
-      youtube:   form.youtube,
-      snapchat:  form.snapchat,
-      maps_url:  form.maps_url,
+      facebook: form.facebook,
+      twitter: form.twitter,
+      whatsapp: form.whatsapp,
+      tiktok: form.tiktok,
+      youtube: form.youtube,
+      snapchat: form.snapchat,
+      maps_url: form.maps_url,
     }
 
     const { error } = await supabase
       .from('restaurants')
       .update({
-        name:     form.name,
-        email:    form.email,
-        phone:    form.phone,
-        address:  form.location,
+        name: form.name,
+        email: form.email,
+        phone: form.phone,
+        address: form.location,
         ...(logo_url ? { logo_url } : {}),
         settings: mergedSettings,
         updated_at: new Date().toISOString(),
@@ -249,12 +286,16 @@ export default function RestaurantInfoPage() {
     }
   }
 
-  const set = (field: keyof FormData) =>
-    (e: React.ChangeEvent<HTMLInputElement>) =>
-      setForm(f => ({ ...f, [field]: e.target.value }))
+  const set = (field: keyof FormData) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setForm(f => ({ ...f, [field]: e.target.value }))
 
   const logoInitials = form.name
-    ? form.name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase()
+    ? form.name
+        .split(' ')
+        .slice(0, 2)
+        .map(w => w[0])
+        .join('')
+        .toUpperCase()
     : '??'
 
   // ── Load error ───────────────────────────────────────────
@@ -267,9 +308,14 @@ export default function RestaurantInfoPage() {
             <p className="text-sm font-semibold text-rose-400 mb-1">Database error</p>
             <p className="text-xs text-white/60 font-mono bg-white/5 px-2 py-1.5 rounded-lg mt-1">{loadError}</p>
             <p className="text-xs text-white/35 mt-2">
-              Check your Supabase project → <strong className="text-white/50">Table Editor</strong> → confirm <code className="px-1 rounded bg-white/8 text-amber-400 font-mono">restaurants</code> table exists and has a row.
+              Check your Supabase project → <strong className="text-white/50">Table Editor</strong> → confirm{' '}
+              <code className="px-1 rounded bg-white/8 text-amber-400 font-mono">restaurants</code> table exists and has
+              a row.
             </p>
-            <button onClick={loadRestaurant} className="mt-3 px-3 py-1.5 rounded-lg bg-white/8 text-xs text-white/60 hover:bg-white/12 transition-all active:scale-95">
+            <button
+              onClick={loadRestaurant}
+              className="mt-3 px-3 py-1.5 rounded-lg bg-white/8 text-xs text-white/60 hover:bg-white/12 transition-all active:scale-95"
+            >
               Retry
             </button>
           </div>
@@ -280,13 +326,7 @@ export default function RestaurantInfoPage() {
 
   // ── Form ─────────────────────────────────────────────────
   return (
-    <motion.div
-      className="space-y-6 pb-10"
-      variants={PAGE}
-      initial="hidden"
-      animate="show"
-    >
-
+    <motion.div className="space-y-6 pb-10" variants={PAGE} initial="hidden" animate="show">
       {/* Header — shell is instant, only save button crossfades */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -299,9 +339,7 @@ export default function RestaurantInfoPage() {
           </div>
         </div>
         <FadeSwitch id={loading ? 'skel-btn' : 'real-btn'}>
-          {loading
-            ? <Skel className="h-10 w-32 rounded-xl" />
-            : <SaveButton state={saveState} onClick={handleSave} />}
+          {loading ? <Skel className="h-10 w-32 rounded-xl" /> : <SaveButton state={saveState} onClick={handleSave} />}
         </FadeSwitch>
       </div>
 
@@ -321,9 +359,11 @@ export default function RestaurantInfoPage() {
             <div className="flex items-center gap-5">
               <div className="relative shrink-0">
                 <div className="w-24 h-24 rounded-2xl border-2 border-white/15 bg-gradient-to-br from-amber-400/20 to-orange-500/10 flex items-center justify-center text-3xl font-bold text-white overflow-hidden">
-                  {logoPreview
-                    ? <img src={logoPreview} alt="logo" className="w-full h-full object-cover" />
-                    : <span>{logoInitials}</span>}
+                  {logoPreview ? (
+                    <img src={logoPreview} alt="logo" className="w-full h-full object-cover" />
+                  ) : (
+                    <span>{logoInitials}</span>
+                  )}
                 </div>
                 <button
                   onClick={() => fileRef.current?.click()}
@@ -337,7 +377,11 @@ export default function RestaurantInfoPage() {
                 <p className="text-sm font-medium text-white/70">{t.ri_logo_label}</p>
                 <p className="text-xs text-white/30">{t.ri_logo_hint}</p>
                 {logoFile && !logoError && <p className="text-xs text-amber-400">{t.ri_logo_new}</p>}
-                {logoError && <p className="text-xs text-rose-400">{t.ri_logo_upload_failed}: {logoError}</p>}
+                {logoError && (
+                  <p className="text-xs text-rose-400">
+                    {t.ri_logo_upload_failed}: {logoError}
+                  </p>
+                )}
                 <button
                   onClick={() => fileRef.current?.click()}
                   className="mt-2 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs text-white/50 hover:bg-white/10 hover:text-white/70 transition-all active:scale-95"
@@ -355,29 +399,49 @@ export default function RestaurantInfoPage() {
         <FadeSwitch id={loading ? 'skel-basic' : 'real-basic'}>
           {loading ? (
             <div className="space-y-4">
-              {[0, 1, 2].map(i => <SkeletonField key={i} />)}
+              {[0, 1, 2].map(i => (
+                <SkeletonField key={i} />
+              ))}
             </div>
           ) : (
             <motion.div className="space-y-4" variants={FIELDS} initial="hidden" animate="show">
               <motion.div variants={FIELD_ITEM}>
                 <Field label={t.ri_name} required>
-                  <Input icon={<Store className="w-4 h-4" />} value={form.name} onChange={set('name')} placeholder="e.g. Spice Garden" />
+                  <Input
+                    icon={<Store className="w-4 h-4" />}
+                    value={form.name}
+                    onChange={set('name')}
+                    placeholder="e.g. Spice Garden"
+                  />
                 </Field>
               </motion.div>
               <motion.div variants={FIELD_ITEM}>
                 <Field label={t.ri_email}>
-                  <Input icon={<Mail className="w-4 h-4" />} value={form.email} onChange={set('email')} placeholder="info@restaurant.com" type="email" />
+                  <Input
+                    icon={<Mail className="w-4 h-4" />}
+                    value={form.email}
+                    onChange={set('email')}
+                    placeholder="info@restaurant.com"
+                    type="email"
+                  />
                 </Field>
               </motion.div>
               <motion.div variants={FIELD_ITEM}>
                 <Field label={t.ri_location}>
-                  <Input icon={<MapPin className="w-4 h-4" />} value={form.location} onChange={set('location')} placeholder="Street, City, Country" />
+                  <Input
+                    icon={<MapPin className="w-4 h-4" />}
+                    value={form.location}
+                    onChange={set('location')}
+                    placeholder="Street, City, Country"
+                  />
                 </Field>
               </motion.div>
               <motion.div variants={FIELD_ITEM}>
                 <Field label={t.ri_day_start} hint={t.ri_day_start_hint}>
                   <div className="relative">
-                    <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/30"><Clock className="w-4 h-4" /></div>
+                    <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/30">
+                      <Clock className="w-4 h-4" />
+                    </div>
                     <input
                       type="time"
                       value={form.day_start_time}
@@ -397,18 +461,32 @@ export default function RestaurantInfoPage() {
         <FadeSwitch id={loading ? 'skel-contact' : 'real-contact'}>
           {loading ? (
             <div className="space-y-4">
-              {[0, 1].map(i => <SkeletonField key={i} />)}
+              {[0, 1].map(i => (
+                <SkeletonField key={i} />
+              ))}
             </div>
           ) : (
             <motion.div className="space-y-4" variants={FIELDS} initial="hidden" animate="show">
               <motion.div variants={FIELD_ITEM}>
                 <Field label={t.ri_phone_primary}>
-                  <Input icon={<Phone className="w-4 h-4" />} value={form.phone} onChange={set('phone')} placeholder="+964 XXX XXX XXXX" type="tel" />
+                  <Input
+                    icon={<Phone className="w-4 h-4" />}
+                    value={form.phone}
+                    onChange={set('phone')}
+                    placeholder="+964 XXX XXX XXXX"
+                    type="tel"
+                  />
                 </Field>
               </motion.div>
               <motion.div variants={FIELD_ITEM}>
                 <Field label={t.ri_phone_secondary} hint={t.optional}>
-                  <Input icon={<Phone className="w-4 h-4" />} value={form.phone2} onChange={set('phone2')} placeholder="+964 XXX XXX XXXX" type="tel" />
+                  <Input
+                    icon={<Phone className="w-4 h-4" />}
+                    value={form.phone2}
+                    onChange={set('phone2')}
+                    placeholder="+964 XXX XXX XXXX"
+                    type="tel"
+                  />
                 </Field>
               </motion.div>
             </motion.div>
@@ -421,19 +499,93 @@ export default function RestaurantInfoPage() {
         <FadeSwitch id={loading ? 'skel-social' : 'real-social'}>
           {loading ? (
             <div className="space-y-3">
-              {[0, 1, 2, 3, 4].map(i => <Skel key={i} className="h-12 w-full rounded-xl" />)}
+              {[0, 1, 2, 3, 4].map(i => (
+                <Skel key={i} className="h-12 w-full rounded-xl" />
+              ))}
             </div>
           ) : (
             <motion.div className="space-y-3" variants={FIELDS} initial="hidden" animate="show">
-              <motion.div variants={FIELD_ITEM}><SocialField icon={<Globe className="w-4 h-4 text-white/40" />}           label={t.ri_website}       value={form.website}   onChange={set('website')}   placeholder="https://www.yourrestaurant.com" /></motion.div>
-              <motion.div variants={FIELD_ITEM}><SocialField icon={<InstagramIcon className="w-4 h-4 text-pink-400" />}   label="Instagram"          value={form.instagram} onChange={set('instagram')} placeholder="https://instagram.com/yourhandle" /></motion.div>
-              <motion.div variants={FIELD_ITEM}><SocialField icon={<FacebookIcon className="w-4 h-4 text-blue-400" />}    label="Facebook"           value={form.facebook}  onChange={set('facebook')}  placeholder="https://facebook.com/YourPage" /></motion.div>
-              <motion.div variants={FIELD_ITEM}><SocialField icon={<TwitterXIcon className="w-4 h-4 text-sky-400" />}     label="X (Twitter)"        value={form.twitter}   onChange={set('twitter')}   placeholder="https://x.com/yourhandle" /></motion.div>
-              <motion.div variants={FIELD_ITEM}><SocialField icon={<WhatsAppIcon className="w-4 h-4 text-emerald-400" />} label="WhatsApp"           value={form.whatsapp}  onChange={set('whatsapp')}  placeholder="+964 XXX XXX XXXX" /></motion.div>
-              <motion.div variants={FIELD_ITEM}><SocialField icon={<TikTokIcon className="w-4 h-4 text-white/60" />}      label="TikTok"             value={form.tiktok}    onChange={set('tiktok')}    placeholder="https://tiktok.com/@yourhandle" /></motion.div>
-              <motion.div variants={FIELD_ITEM}><SocialField icon={<YoutubeIcon className="w-4 h-4 text-rose-400" />}     label="YouTube"            value={form.youtube}   onChange={set('youtube')}   placeholder="https://youtube.com/@yourchannel" /></motion.div>
-              <motion.div variants={FIELD_ITEM}><SocialField icon={<SnapchatIcon className="w-4 h-4 text-yellow-400" />}  label="Snapchat"           value={form.snapchat}  onChange={set('snapchat')}  placeholder="https://snapchat.com/add/yourusername" /></motion.div>
-              <motion.div variants={FIELD_ITEM}><SocialField icon={<MapPin className="w-4 h-4 text-emerald-400" />}       label={t.ri_location_link} value={form.maps_url}  onChange={set('maps_url')}  placeholder="https://maps.google.com/..." /></motion.div>
+              <motion.div variants={FIELD_ITEM}>
+                <SocialField
+                  icon={<Globe className="w-4 h-4 text-white/40" />}
+                  label={t.ri_website}
+                  value={form.website}
+                  onChange={set('website')}
+                  placeholder="https://www.yourrestaurant.com"
+                />
+              </motion.div>
+              <motion.div variants={FIELD_ITEM}>
+                <SocialField
+                  icon={<InstagramIcon className="w-4 h-4 text-pink-400" />}
+                  label="Instagram"
+                  value={form.instagram}
+                  onChange={set('instagram')}
+                  placeholder="https://instagram.com/yourhandle"
+                />
+              </motion.div>
+              <motion.div variants={FIELD_ITEM}>
+                <SocialField
+                  icon={<FacebookIcon className="w-4 h-4 text-blue-400" />}
+                  label="Facebook"
+                  value={form.facebook}
+                  onChange={set('facebook')}
+                  placeholder="https://facebook.com/YourPage"
+                />
+              </motion.div>
+              <motion.div variants={FIELD_ITEM}>
+                <SocialField
+                  icon={<TwitterXIcon className="w-4 h-4 text-sky-400" />}
+                  label="X (Twitter)"
+                  value={form.twitter}
+                  onChange={set('twitter')}
+                  placeholder="https://x.com/yourhandle"
+                />
+              </motion.div>
+              <motion.div variants={FIELD_ITEM}>
+                <SocialField
+                  icon={<WhatsAppIcon className="w-4 h-4 text-emerald-400" />}
+                  label="WhatsApp"
+                  value={form.whatsapp}
+                  onChange={set('whatsapp')}
+                  placeholder="+964 XXX XXX XXXX"
+                />
+              </motion.div>
+              <motion.div variants={FIELD_ITEM}>
+                <SocialField
+                  icon={<TikTokIcon className="w-4 h-4 text-white/60" />}
+                  label="TikTok"
+                  value={form.tiktok}
+                  onChange={set('tiktok')}
+                  placeholder="https://tiktok.com/@yourhandle"
+                />
+              </motion.div>
+              <motion.div variants={FIELD_ITEM}>
+                <SocialField
+                  icon={<YoutubeIcon className="w-4 h-4 text-rose-400" />}
+                  label="YouTube"
+                  value={form.youtube}
+                  onChange={set('youtube')}
+                  placeholder="https://youtube.com/@yourchannel"
+                />
+              </motion.div>
+              <motion.div variants={FIELD_ITEM}>
+                <SocialField
+                  icon={<SnapchatIcon className="w-4 h-4 text-yellow-400" />}
+                  label="Snapchat"
+                  value={form.snapchat}
+                  onChange={set('snapchat')}
+                  placeholder="https://snapchat.com/add/yourusername"
+                />
+              </motion.div>
+              <motion.div variants={FIELD_ITEM}>
+                <SocialField
+                  icon={<MapPin className="w-4 h-4 text-emerald-400" />}
+                  label={t.ri_location_link}
+                  value={form.maps_url}
+                  onChange={set('maps_url')}
+                  placeholder="https://maps.google.com/..."
+                />
+              </motion.div>
             </motion.div>
           )}
         </FadeSwitch>
@@ -449,15 +601,21 @@ export default function RestaurantInfoPage() {
           <SaveButton state={saveState} onClick={handleSave} large />
         </motion.div>
       )}
-
     </motion.div>
   )
 }
 
 // ── Reusable sub-components ───────────────────────────────────
 
-
-function Section({ title, children, color = 'bg-white/8' }: { title: string; children: React.ReactNode; color?: string }) {
+function Section({
+  title,
+  children,
+  color = 'bg-white/8',
+}: {
+  title: string
+  children: React.ReactNode
+  color?: string
+}) {
   return (
     <div className="rounded-2xl border border-white/10 bg-white/3 backdrop-blur-xl overflow-hidden">
       <div className={cn('px-5 py-3.5 border-b border-white/10', color)}>
@@ -468,7 +626,17 @@ function Section({ title, children, color = 'bg-white/8' }: { title: string; chi
   )
 }
 
-function Field({ label, required, hint, children }: { label: string; required?: boolean; hint?: string; children: React.ReactNode }) {
+function Field({
+  label,
+  required,
+  hint,
+  children,
+}: {
+  label: string
+  required?: boolean
+  hint?: string
+  children: React.ReactNode
+}) {
   return (
     <div className="space-y-1.5">
       <div className="flex items-center gap-2">
@@ -481,35 +649,66 @@ function Field({ label, required, hint, children }: { label: string; required?: 
   )
 }
 
-function Input({ icon, value, onChange, placeholder, type = 'text' }: {
-  icon?: React.ReactNode; value: string
+function Input({
+  icon,
+  value,
+  onChange,
+  placeholder,
+  type = 'text',
+}: {
+  icon?: React.ReactNode
+  value: string
   onChange: React.ChangeEventHandler<HTMLInputElement>
-  placeholder?: string; type?: string
+  placeholder?: string
+  type?: string
 }) {
   return (
     <div className="relative">
       {icon && <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/30">{icon}</div>}
-      <input type={type} value={value} onChange={onChange} placeholder={placeholder}
+      <input
+        type={type}
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
         className={cn(
           'w-full h-11 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-white/20',
           'focus:outline-none focus:border-amber-500/50 focus:bg-white/8 transition-all',
-          icon ? 'pl-10 pr-4' : 'px-4'
-        )} />
+          icon ? 'pl-10 pr-4' : 'px-4',
+        )}
+      />
     </div>
   )
 }
 
-function SocialField({ icon, label, value, onChange, placeholder }: {
-  icon: React.ReactNode; label: string
-  value: string; onChange: React.ChangeEventHandler<HTMLInputElement>; placeholder: string
+function SocialField({
+  icon,
+  label,
+  value,
+  onChange,
+  placeholder,
+}: {
+  icon: React.ReactNode
+  label: string
+  value: string
+  onChange: React.ChangeEventHandler<HTMLInputElement>
+  placeholder: string
 }) {
   return (
     <div className="flex items-center gap-3 p-3 rounded-xl bg-white/3 border border-white/8 hover:border-white/12 transition-all">
-      <div className="w-8 h-8 rounded-lg bg-white/5 border border-white/8 flex items-center justify-center shrink-0">{icon}</div>
-      <div className="w-20 shrink-0"><p className="text-xs font-medium text-white/50">{label}</p></div>
+      <div className="w-8 h-8 rounded-lg bg-white/5 border border-white/8 flex items-center justify-center shrink-0">
+        {icon}
+      </div>
+      <div className="w-20 shrink-0">
+        <p className="text-xs font-medium text-white/50">{label}</p>
+      </div>
       <div className="flex items-center flex-1 min-w-0 gap-1">
-        <input type="text" value={value} onChange={onChange} placeholder={placeholder}
-          className="flex-1 min-w-0 bg-transparent text-sm text-white placeholder-white/20 focus:outline-none" />
+        <input
+          type="text"
+          value={value}
+          onChange={onChange}
+          placeholder={placeholder}
+          className="flex-1 min-w-0 bg-transparent text-sm text-white placeholder-white/20 focus:outline-none"
+        />
       </div>
       {value && <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />}
     </div>

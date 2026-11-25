@@ -1,36 +1,51 @@
 'use client'
-import type { Item, DbDiscount, DbSurcharge, DbPayMethod } from './types'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
+import type { Item, DbDiscount, DbSurcharge, DbPayMethod } from './types'
 
 interface Props {
-  open:             boolean
-  onCancel:         () => void
-  onConfirm:        () => void
-  tableNum:         string
-  guests:           number
-  items:            Item[]
-  total:            number
-  finalTotal:       number
-  appliedDiscount:  DbDiscount  | null
-  discountAmount:   number
+  open: boolean
+  onCancel: () => void
+  onConfirm: () => void
+  tableNum: string
+  guests: number
+  items: Item[]
+  total: number
+  finalTotal: number
+  appliedDiscount: DbDiscount | null
+  discountAmount: number
   appliedSurcharge: DbSurcharge | null
-  surchargeAmount:  number
-  tipAmount:        number
-  payMethods:       DbPayMethod[]
-  method:           string
-  enteredNum:       number
-  change:           number
-  selectedMember:   { name: string } | null
+  surchargeAmount: number
+  tipAmount: number
+  payMethods: DbPayMethod[]
+  method: string
+  enteredNum: number
+  change: number
+  selectedMember: { name: string } | null
   selectedCustomer: { name: string } | null
-  formatPrice:      (n: number) => string
+  formatPrice: (n: number) => string
 }
 
 export function ConfirmPayDialog({
-  open, onCancel, onConfirm,
-  tableNum, guests, items, total, finalTotal,
-  appliedDiscount, discountAmount, appliedSurcharge, surchargeAmount, tipAmount,
-  payMethods, method, enteredNum, change,
-  selectedMember, selectedCustomer, formatPrice,
+  open,
+  onCancel,
+  onConfirm,
+  tableNum,
+  guests,
+  items,
+  total,
+  finalTotal,
+  appliedDiscount,
+  discountAmount,
+  appliedSurcharge,
+  surchargeAmount,
+  tipAmount,
+  payMethods,
+  method,
+  enteredNum,
+  change,
+  selectedMember,
+  selectedCustomer,
+  formatPrice,
 }: Props) {
   const { t } = useLanguage()
   if (!open) return null
@@ -38,13 +53,15 @@ export function ConfirmPayDialog({
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
       <div className="w-full max-w-sm bg-[#0d1220] border border-white/15 rounded-2xl shadow-2xl overflow-hidden">
-
         {/* Header */}
         <div className="px-5 py-4 bg-amber-500/10 border-b border-amber-500/20">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs text-white/40 uppercase tracking-wider mb-0.5">{t.pay_confirm_title}</p>
-              <p className="text-base font-bold text-white">{isNaN(parseInt(tableNum)) ? tableNum : `${t.kds_table} ${tableNum}`}{guests > 0 ? ` · ${guests} ${t.pay_guests}` : ''}</p>
+              <p className="text-base font-bold text-white">
+                {isNaN(parseInt(tableNum)) ? tableNum : `${t.kds_table} ${tableNum}`}
+                {guests > 0 ? ` · ${guests} ${t.pay_guests}` : ''}
+              </p>
             </div>
             <div className="text-right">
               <p className="text-xs text-white/40 mb-0.5">{t.pay_total}</p>
@@ -58,7 +75,9 @@ export function ConfirmPayDialog({
           {items.map((item, i) => (
             <div key={i} className="flex items-center justify-between py-1.5 gap-3">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="w-5 h-5 rounded-md bg-amber-500/15 text-amber-400 text-[10px] font-bold flex items-center justify-center shrink-0">{item.qty}</span>
+                <span className="w-5 h-5 rounded-md bg-amber-500/15 text-amber-400 text-[10px] font-bold flex items-center justify-center shrink-0">
+                  {item.qty}
+                </span>
                 <span className="text-sm text-white/80 truncate">{item.name}</span>
               </div>
               <span className="text-sm text-white/60 tabular-nums shrink-0">{formatPrice(item.price * item.qty)}</span>

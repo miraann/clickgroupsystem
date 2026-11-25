@@ -1,9 +1,9 @@
 'use client'
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react'
-import { createClient } from '@/lib/supabase/client'
 import { useRestaurant } from '@/hooks/useRestaurant'
-import { hasPermission } from '@/lib/permissions/check'
 import { offlineDisablesPermission } from '@/lib/edition'
+import { hasPermission } from '@/lib/permissions/check'
+import { createClient } from '@/lib/supabase/client'
 
 type Permissions = Record<string, boolean>
 
@@ -41,17 +41,20 @@ export function PermissionsProvider({ children }: { children: React.ReactNode })
   restaurantRef.current = restaurant
 
   const [permissions, setPermissions] = useState<Permissions>({})
-  const [roleName, setRoleName]       = useState<string | null>(null)
-  const [staffName, setStaffName]     = useState<string | null>(null)
-  const [isOwner, setIsOwner]         = useState(false)
-  const [isPinStaff, setIsPinStaff]   = useState(false)
-  const [loading, setLoading]         = useState(true)
+  const [roleName, setRoleName] = useState<string | null>(null)
+  const [staffName, setStaffName] = useState<string | null>(null)
+  const [isOwner, setIsOwner] = useState(false)
+  const [isPinStaff, setIsPinStaff] = useState(false)
+  const [loading, setLoading] = useState(true)
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
       const restaurantId = localStorage.getItem('restaurant_id')
-      if (!restaurantId) { setLoading(false); return }
+      if (!restaurantId) {
+        setLoading(false)
+        return
+      }
 
       // ── Owner session (custom restaurant login — no Supabase Auth) ──
       // The restaurant-login page authenticates against restaurants.settings.password,
@@ -78,7 +81,11 @@ export function PermissionsProvider({ children }: { children: React.ReactNode })
       const staffId = localStorage.getItem('pos_staff_id')
       if (staffId) {
         let seeded: Permissions = {}
-        try { seeded = JSON.parse(localStorage.getItem('pos_role_permissions') ?? '{}') } catch { seeded = {} }
+        try {
+          seeded = JSON.parse(localStorage.getItem('pos_role_permissions') ?? '{}')
+        } catch {
+          seeded = {}
+        }
         setPermissions(seeded)
         setIsOwner(false)
         setIsPinStaff(true)
@@ -107,23 +114,28 @@ export function PermissionsProvider({ children }: { children: React.ReactNode })
               : null
             const livePerms = role?.permissions ?? {}
             setPermissions(livePerms)
-            setRoleName(role?.name ?? localStorage.getItem('pos_role_name') ?? localStorage.getItem('pos_staff_role') ?? null)
-            try { localStorage.setItem('pos_role_permissions', JSON.stringify(livePerms)) } catch {}
+            setRoleName(
+              role?.name ?? localStorage.getItem('pos_role_name') ?? localStorage.getItem('pos_staff_role') ?? null,
+            )
+            try {
+              localStorage.setItem('pos_role_permissions', JSON.stringify(livePerms))
+            } catch {}
           })
         return
       }
 
       // ── Supabase Auth user (owner or manager with a real auth session) ──
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) { setLoading(false); return }
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (!user) {
+        setLoading(false)
+        return
+      }
 
       let ownerId = restaurantRef.current?.owner_id ?? null
       if (ownerId == null) {
-        const { data } = await supabase
-          .from('restaurants')
-          .select('owner_id')
-          .eq('id', restaurantId)
-          .maybeSingle()
+        const { data } = await supabase.from('restaurants').select('owner_id').eq('id', restaurantId).maybeSingle()
         ownerId = (data?.owner_id as string | null) ?? null
       }
 
@@ -159,7 +171,9 @@ export function PermissionsProvider({ children }: { children: React.ReactNode })
     }
   }, [supabase])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    load()
+  }, [load])
 
   // Owner always passes. PIN staff must have the permission explicitly set to true.
   // Online-only features are off for everyone in the offline edition.
@@ -183,7 +197,9 @@ export function PermissionsProvider({ children }: { children: React.ReactNode })
   )
 
   return (
-    <PermissionsContext.Provider value={{ permissions, roleName, staffName, isOwner, isPinStaff, can, canAny, loading, reload: load }}>
+    <PermissionsContext.Provider
+      value={{ permissions, roleName, staffName, isOwner, isPinStaff, can, canAny, loading, reload: load }}
+    >
       {children}
     </PermissionsContext.Provider>
   )

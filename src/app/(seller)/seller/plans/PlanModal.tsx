@@ -1,9 +1,9 @@
 'use client'
-import { useState } from 'react'
 import { X, Package, Layers, Loader2, Save } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { useState } from 'react'
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch'
 import { MODULES, MODULE_CATEGORIES } from '@/lib/modules'
+import { cn } from '@/lib/utils'
 
 export interface Plan {
   id: string
@@ -20,23 +20,26 @@ export interface Plan {
 }
 
 export const PLAN_COLORS = [
-  { value: 'slate',   dot: 'bg-slate-400'   },
-  { value: 'indigo',  dot: 'bg-indigo-400'  },
-  { value: 'violet',  dot: 'bg-violet-400'  },
+  { value: 'slate', dot: 'bg-slate-400' },
+  { value: 'indigo', dot: 'bg-indigo-400' },
+  { value: 'violet', dot: 'bg-violet-400' },
   { value: 'emerald', dot: 'bg-emerald-400' },
-  { value: 'amber',   dot: 'bg-amber-400'   },
-  { value: 'rose',    dot: 'bg-rose-400'    },
-  { value: 'cyan',    dot: 'bg-cyan-400'    },
+  { value: 'amber', dot: 'bg-amber-400' },
+  { value: 'rose', dot: 'bg-rose-400' },
+  { value: 'cyan', dot: 'bg-cyan-400' },
 ]
 
 function initModules(existing?: Record<string, boolean>): Record<string, boolean> {
   const out: Record<string, boolean> = {}
-  for (const m of MODULES) out[m.key] = existing ? (existing[m.key] !== false) : true
+  for (const m of MODULES) out[m.key] = existing ? existing[m.key] !== false : true
   return out
 }
 
 function toSlug(v: string) {
-  return v.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '')
+  return v
+    .toLowerCase()
+    .replace(/\s+/g, '_')
+    .replace(/[^a-z0-9_]/g, '')
 }
 
 interface Props {
@@ -48,20 +51,20 @@ interface Props {
 export function PlanModal({ plan, onClose, onSaved }: Props) {
   const isEdit = !!plan
 
-  const [tab,     setTab]     = useState<'details' | 'modules'>('details')
-  const [saving,  setSaving]  = useState(false)
-  const [error,   setError]   = useState<string | null>(null)
+  const [tab, setTab] = useState<'details' | 'modules'>('details')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [modules, setModules] = useState<Record<string, boolean>>(initModules(plan?.modules))
 
   const [form, setForm] = useState({
-    name:           plan?.name           ?? '',
-    slug:           plan?.slug           ?? '',
-    price:          plan?.price?.toString() ?? '0',
+    name: plan?.name ?? '',
+    slug: plan?.slug ?? '',
+    price: plan?.price?.toString() ?? '0',
     billing_period: plan?.billing_period ?? 'monthly',
-    description:    plan?.description   ?? '',
-    color:          plan?.color          ?? 'indigo',
-    is_active:      plan?.is_active      ?? true,
-    sort_order:     plan?.sort_order?.toString() ?? '0',
+    description: plan?.description ?? '',
+    color: plan?.color ?? 'indigo',
+    is_active: plan?.is_active ?? true,
+    sort_order: plan?.sort_order?.toString() ?? '0',
   })
 
   const set = (k: string, v: string | boolean) => setForm(p => ({ ...p, [k]: v }))
@@ -77,20 +80,27 @@ export function PlanModal({ plan, onClose, onSaved }: Props) {
   const enabledCount = MODULES.filter(m => isOn(m.key)).length
 
   const handleSave = async () => {
-    if (!form.name.trim()) { setError('Plan name is required.'); return }
-    if (!form.slug.trim()) { setError('Slug is required.'); return }
-    setSaving(true); setError(null)
+    if (!form.name.trim()) {
+      setError('Plan name is required.')
+      return
+    }
+    if (!form.slug.trim()) {
+      setError('Slug is required.')
+      return
+    }
+    setSaving(true)
+    setError(null)
 
     const payload = {
-      name:           form.name.trim(),
-      slug:           form.slug.trim(),
-      price:          parseFloat(form.price) || 0,
+      name: form.name.trim(),
+      slug: form.slug.trim(),
+      price: parseFloat(form.price) || 0,
       billing_period: form.billing_period,
-      description:    form.description.trim() || null,
-      color:          form.color,
+      description: form.description.trim() || null,
+      color: form.color,
       modules,
-      is_active:      form.is_active,
-      sort_order:     parseInt(form.sort_order) || 0,
+      is_active: form.is_active,
+      sort_order: parseInt(form.sort_order) || 0,
     }
 
     const res = await fetch('/api/seller/plans', {
@@ -101,7 +111,10 @@ export function PlanModal({ plan, onClose, onSaved }: Props) {
     const data = await res.json().catch(() => ({}))
 
     setSaving(false)
-    if (!res.ok || !data.ok) { setError(data.error ?? 'Failed to save plan.'); return }
+    if (!res.ok || !data.ok) {
+      setError(data.error ?? 'Failed to save plan.')
+      return
+    }
     onSaved()
   }
 
@@ -118,23 +131,34 @@ export function PlanModal({ plan, onClose, onSaved }: Props) {
             <h2 className="text-lg font-bold text-white">{isEdit ? 'Edit Plan' : 'New Plan'}</h2>
             <p className="text-sm text-white/40 mt-0.5">{isEdit ? plan.name : 'Create a subscription plan'}</p>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/10 text-white/40 hover:text-white transition-all">
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-lg hover:bg-white/10 text-white/40 hover:text-white transition-all"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Tabs */}
         <div className="px-6 pt-4 shrink-0 flex gap-1">
-          {([
-            ['details', 'Details',                              Package],
-            ['modules', `Module Access (${enabledCount}/${MODULES.length})`, Layers],
-          ] as const).map(([t, label, Icon]) => (
-            <button key={t} onClick={() => setTab(t)}
-              className={cn('flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all',
+          {(
+            [
+              ['details', 'Details', Package],
+              ['modules', `Module Access (${enabledCount}/${MODULES.length})`, Layers],
+            ] as const
+          ).map(([t, label, Icon]) => (
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              className={cn(
+                'flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all',
                 tab === t
                   ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
-                  : 'text-white/40 hover:text-white/60 hover:bg-white/5')}>
-              <Icon className="w-3.5 h-3.5" />{label}
+                  : 'text-white/40 hover:text-white/60 hover:bg-white/5',
+              )}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              {label}
             </button>
           ))}
         </div>
@@ -169,7 +193,9 @@ export function PlanModal({ plan, onClose, onSaved }: Props) {
                 <div>
                   <label className="block text-xs font-medium text-white/50 mb-1.5">Price ($)</label>
                   <input
-                    type="number" min="0" step="0.01"
+                    type="number"
+                    min="0"
+                    step="0.01"
                     value={form.price}
                     onChange={e => set('price', e.target.value)}
                     className="w-full px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm text-white focus:outline-none focus:border-indigo-500/50 transition-all"
@@ -182,8 +208,12 @@ export function PlanModal({ plan, onClose, onSaved }: Props) {
                     onChange={e => set('billing_period', e.target.value)}
                     className="w-full px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm text-white focus:outline-none focus:border-indigo-500/50 transition-all appearance-none"
                   >
-                    <option value="monthly" className="bg-[#0d1526]">Monthly</option>
-                    <option value="yearly"  className="bg-[#0d1526]">Yearly</option>
+                    <option value="monthly" className="bg-[#0d1526]">
+                      Monthly
+                    </option>
+                    <option value="yearly" className="bg-[#0d1526]">
+                      Yearly
+                    </option>
                   </select>
                 </div>
               </div>
@@ -223,7 +253,8 @@ export function PlanModal({ plan, onClose, onSaved }: Props) {
                 <div>
                   <label className="block text-xs font-medium text-white/50 mb-1.5">Sort Order</label>
                   <input
-                    type="number" min="0"
+                    type="number"
+                    min="0"
                     value={form.sort_order}
                     onChange={e => set('sort_order', e.target.value)}
                     className="w-full px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm text-white focus:outline-none focus:border-indigo-500/50 transition-all"
@@ -272,16 +303,22 @@ export function PlanModal({ plan, onClose, onSaved }: Props) {
                     <p className="text-[10px] font-bold text-white/25 uppercase tracking-widest mb-2">{cat}</p>
                     <div className="space-y-1">
                       {catMods.map(mod => (
-                        <div key={mod.key}
+                        <div
+                          key={mod.key}
                           className={cn(
                             'flex items-center justify-between px-4 py-3 rounded-xl border transition-all',
                             isOn(mod.key) ? 'bg-white/4 border-white/8' : 'bg-white/2 border-white/5 opacity-60',
-                          )}>
+                          )}
+                        >
                           <div className="min-w-0 mr-3">
                             <p className="text-sm font-medium text-white">{mod.label}</p>
                             <p className="text-xs text-white/35 mt-0.5">{mod.description}</p>
                           </div>
-                          <ToggleSwitch on={isOn(mod.key)} onChange={() => toggleModule(mod.key)} activeColor="bg-indigo-500" />
+                          <ToggleSwitch
+                            on={isOn(mod.key)}
+                            onChange={() => toggleModule(mod.key)}
+                            activeColor="bg-indigo-500"
+                          />
                         </div>
                       ))}
                     </div>
@@ -292,18 +329,25 @@ export function PlanModal({ plan, onClose, onSaved }: Props) {
           )}
 
           {error && (
-            <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-xl px-4 py-2.5">{error}</p>
+            <p className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-xl px-4 py-2.5">
+              {error}
+            </p>
           )}
         </div>
 
         {/* Footer */}
         <div className="p-6 border-t border-white/10 flex gap-3 shrink-0">
-          <button onClick={onClose}
-            className="flex-1 px-4 py-2.5 rounded-xl border border-white/10 text-sm text-white/60 hover:bg-white/5 transition-all">
+          <button
+            onClick={onClose}
+            className="flex-1 px-4 py-2.5 rounded-xl border border-white/10 text-sm text-white/60 hover:bg-white/5 transition-all"
+          >
             Cancel
           </button>
-          <button onClick={handleSave} disabled={saving || !form.name.trim()}
-            className="flex-1 px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-medium text-white transition-all shadow-lg shadow-indigo-500/25 flex items-center justify-center gap-2">
+          <button
+            onClick={handleSave}
+            disabled={saving || !form.name.trim()}
+            className="flex-1 px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-medium text-white transition-all shadow-lg shadow-indigo-500/25 flex items-center justify-center gap-2"
+          >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             {saving ? 'Saving…' : isEdit ? 'Save Changes' : 'Create Plan'}
           </button>

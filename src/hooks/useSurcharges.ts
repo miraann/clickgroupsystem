@@ -43,6 +43,6 @@ export function useSurcharges(restaurantId: string | null) {
   return useSWR<SurchargesData>(
     restaurantId ? `surcharges-${restaurantId}` : null,
     () => fetchSurcharges(restaurantId!),
-    { revalidateOnFocus: false, dedupingInterval: 60_000, keepPreviousData: true }
+    { revalidateOnFocus: false, dedupingInterval: 60_000, keepPreviousData: true },
   )
 }

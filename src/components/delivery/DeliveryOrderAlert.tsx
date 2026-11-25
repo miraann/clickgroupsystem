@@ -1,6 +1,6 @@
 'use client'
-import { playFallbackChime } from '@/lib/chime'
 import { useEffect, useRef } from 'react'
+import { playFallbackChime } from '@/lib/chime'
 import { createClient } from '@/lib/supabase/client'
 
 /**
@@ -18,12 +18,17 @@ export default function DeliveryOrderAlert({ restaurantId }: { restaurantId: str
     const audio = new Audio('/sounds/order-alert.mp3')
     audio.loop = false
     audio.preload = 'auto'
-    audio.addEventListener('error', () => { mp3FailedRef.current = true })
+    audio.addEventListener('error', () => {
+      mp3FailedRef.current = true
+    })
     audioRef.current = audio
   }, [])
 
   const playAlertSound = () => {
-    if (mp3FailedRef.current || !audioRef.current) { playFallbackChime(); return }
+    if (mp3FailedRef.current || !audioRef.current) {
+      playFallbackChime()
+      return
+    }
     audioRef.current.currentTime = 0
     audioRef.current.play().catch(() => playFallbackChime())
   }
@@ -46,7 +51,9 @@ export default function DeliveryOrderAlert({ restaurantId }: { restaurantId: str
       )
       .subscribe()
 
-    return () => { supabase.removeChannel(channel) }
+    return () => {
+      supabase.removeChannel(channel)
+    }
   }, [restaurantId])
 
   return null

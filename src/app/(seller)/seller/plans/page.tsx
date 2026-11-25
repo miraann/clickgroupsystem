@@ -1,30 +1,30 @@
 'use client'
+import { motion } from 'framer-motion'
+import { Plus, Edit2, Trash2, CheckCircle2, Loader2, Package2 } from 'lucide-react'
 import { useState, useEffect, useCallback } from 'react'
 import { MODULES, MODULE_CATEGORIES } from '@/lib/modules'
-import { Plus, Edit2, Trash2, CheckCircle2, Loader2, Package2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { motion } from 'framer-motion'
 import { PlanModal, PLAN_COLORS } from './PlanModal'
 import type { Plan } from './PlanModal'
 
 const DOT: Record<string, string> = Object.fromEntries(PLAN_COLORS.map(c => [c.value, c.dot]))
 const BORDER: Record<string, string> = {
-  slate:   'border-slate-500/30',
-  indigo:  'border-indigo-500/30',
-  violet:  'border-violet-500/30',
+  slate: 'border-slate-500/30',
+  indigo: 'border-indigo-500/30',
+  violet: 'border-violet-500/30',
   emerald: 'border-emerald-500/30',
-  amber:   'border-amber-500/30',
-  rose:    'border-rose-500/30',
-  cyan:    'border-cyan-500/30',
+  amber: 'border-amber-500/30',
+  rose: 'border-rose-500/30',
+  cyan: 'border-cyan-500/30',
 }
 const TITLE: Record<string, string> = {
-  slate:   'text-slate-200',
-  indigo:  'text-indigo-200',
-  violet:  'text-violet-200',
+  slate: 'text-slate-200',
+  indigo: 'text-indigo-200',
+  violet: 'text-violet-200',
   emerald: 'text-emerald-200',
-  amber:   'text-amber-200',
-  rose:    'text-rose-200',
-  cyan:    'text-cyan-200',
+  amber: 'text-amber-200',
+  rose: 'text-rose-200',
+  cyan: 'text-cyan-200',
 }
 
 function modOn(modules: Record<string, boolean>, key: string) {
@@ -32,9 +32,9 @@ function modOn(modules: Record<string, boolean>, key: string) {
 }
 
 export default function PlansPage() {
-  const [plans,     setPlans]     = useState<Plan[]>([])
-  const [loading,   setLoading]   = useState(true)
-  const [editPlan,  setEditPlan]  = useState<Plan | null>(null)
+  const [plans, setPlans] = useState<Plan[]>([])
+  const [loading, setLoading] = useState(true)
+  const [editPlan, setEditPlan] = useState<Plan | null>(null)
   const [showModal, setShowModal] = useState(false)
 
   const load = useCallback(async () => {
@@ -49,11 +49,22 @@ export default function PlansPage() {
     setLoading(false)
   }, [])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    load()
+  }, [load])
 
-  const openAdd  = ()           => { setEditPlan(null); setShowModal(true) }
-  const openEdit = (p: Plan)    => { setEditPlan(p);    setShowModal(true) }
-  const onSaved  = ()           => { setShowModal(false); load() }
+  const openAdd = () => {
+    setEditPlan(null)
+    setShowModal(true)
+  }
+  const openEdit = (p: Plan) => {
+    setEditPlan(p)
+    setShowModal(true)
+  }
+  const onSaved = () => {
+    setShowModal(false)
+    load()
+  }
 
   const handleDelete = async (plan: Plan) => {
     if (!confirm(`Delete plan "${plan.name}"? This cannot be undone.`)) return
@@ -77,7 +88,8 @@ export default function PlansPage() {
           onClick={openAdd}
           className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white text-sm font-medium transition-all shadow-lg shadow-indigo-500/25"
         >
-          <Plus className="w-4 h-4" />Add Plan
+          <Plus className="w-4 h-4" />
+          Add Plan
         </button>
       </div>
 
@@ -99,15 +111,16 @@ export default function PlansPage() {
             onClick={openAdd}
             className="mt-5 flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-sm font-medium hover:bg-indigo-500/30 transition-all"
           >
-            <Plus className="w-4 h-4" />Create Plan
+            <Plus className="w-4 h-4" />
+            Create Plan
           </button>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-5">
           {plans.map((plan, i) => {
-            const color       = plan.color ?? 'indigo'
+            const color = plan.color ?? 'indigo'
             const enabledMods = MODULES.filter(m => modOn(plan.modules, m.key))
-            const pct         = Math.round((enabledMods.length / MODULES.length) * 100)
+            const pct = Math.round((enabledMods.length / MODULES.length) * 100)
 
             return (
               <motion.div
@@ -129,12 +142,12 @@ export default function PlansPage() {
                         {plan.name}
                       </h3>
                     </div>
-                    <span className={cn(
-                      'shrink-0 text-xs px-2 py-0.5 rounded-full font-medium',
-                      plan.is_active
-                        ? 'bg-emerald-500/20 text-emerald-400'
-                        : 'bg-white/8 text-white/35',
-                    )}>
+                    <span
+                      className={cn(
+                        'shrink-0 text-xs px-2 py-0.5 rounded-full font-medium',
+                        plan.is_active ? 'bg-emerald-500/20 text-emerald-400' : 'bg-white/8 text-white/35',
+                      )}
+                    >
                       {plan.is_active ? 'Active' : 'Inactive'}
                     </span>
                   </div>
@@ -173,8 +186,8 @@ export default function PlansPage() {
                   <div className="space-y-2">
                     {MODULE_CATEGORIES.map(cat => {
                       const catMods = MODULES.filter(m => m.category === cat)
-                      const on      = catMods.filter(m =>  modOn(plan.modules, m.key))
-                      const off     = catMods.filter(m => !modOn(plan.modules, m.key))
+                      const on = catMods.filter(m => modOn(plan.modules, m.key))
+                      const off = catMods.filter(m => !modOn(plan.modules, m.key))
                       return (
                         <div key={cat} className="flex gap-2">
                           <span className="text-[9px] font-bold text-white/20 uppercase tracking-wide w-[68px] shrink-0 pt-0.5">
@@ -182,15 +195,19 @@ export default function PlansPage() {
                           </span>
                           <div className="flex flex-wrap gap-1">
                             {on.map(m => (
-                              <span key={m.key}
-                                className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-white/8 text-white/55">
+                              <span
+                                key={m.key}
+                                className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-white/8 text-white/55"
+                              >
                                 <CheckCircle2 className="w-2.5 h-2.5 text-emerald-400 shrink-0" />
                                 {m.label}
                               </span>
                             ))}
                             {off.map(m => (
-                              <span key={m.key}
-                                className="inline-flex items-center text-[10px] px-1.5 py-0.5 rounded bg-white/3 text-white/20 line-through">
+                              <span
+                                key={m.key}
+                                className="inline-flex items-center text-[10px] px-1.5 py-0.5 rounded bg-white/3 text-white/20 line-through"
+                              >
                                 {m.label}
                               </span>
                             ))}
@@ -207,13 +224,15 @@ export default function PlansPage() {
                     onClick={() => openEdit(plan)}
                     className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-medium text-white/55 hover:text-white hover:bg-white/8 transition-all border border-transparent hover:border-white/10"
                   >
-                    <Edit2 className="w-3.5 h-3.5" />Edit
+                    <Edit2 className="w-3.5 h-3.5" />
+                    Edit
                   </button>
                   <button
                     onClick={() => handleDelete(plan)}
                     className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-medium text-white/35 hover:text-rose-400 hover:bg-rose-500/10 transition-all border border-transparent hover:border-rose-500/20"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />Delete
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Delete
                   </button>
                 </div>
               </motion.div>
@@ -222,13 +241,7 @@ export default function PlansPage() {
         </div>
       )}
 
-      {showModal && (
-        <PlanModal
-          plan={editPlan}
-          onClose={() => setShowModal(false)}
-          onSaved={onSaved}
-        />
-      )}
+      {showModal && <PlanModal plan={editPlan} onClose={() => setShowModal(false)} onSaved={onSaved} />}
     </div>
   )
 }

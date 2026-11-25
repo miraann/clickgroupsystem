@@ -11,11 +11,13 @@ interface Props {
 
 export default function LocationPickerMap({ flyToLat, flyToLng, onMove, height = 200 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const mapRef       = useRef<import('leaflet').Map | null>(null)
-  const markerRef    = useRef<import('leaflet').Marker | null>(null)
-  const onMoveRef    = useRef(onMove)
+  const mapRef = useRef<import('leaflet').Map | null>(null)
+  const markerRef = useRef<import('leaflet').Marker | null>(null)
+  const onMoveRef = useRef(onMove)
 
-  useEffect(() => { onMoveRef.current = onMove }, [onMove])
+  useEffect(() => {
+    onMoveRef.current = onMove
+  }, [onMove])
 
   // Init map — use a `cancelled` closure flag so the async import
   // doesn't try to create a map after cleanup (React StrictMode double-invoke)
@@ -37,8 +39,8 @@ export default function LocationPickerMap({ flyToLat, flyToLng, onMove, height =
       delete (L.Icon.Default.prototype as any)._getIconUrl
       L.Icon.Default.mergeOptions({
         iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
-        iconUrl:       'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-        shadowUrl:     'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+        iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+        shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
       })
 
       const map = L.map(containerRef.current, {
@@ -78,11 +80,11 @@ export default function LocationPickerMap({ flyToLat, flyToLng, onMove, height =
       cancelled = true
       if (mapRef.current) {
         mapRef.current.remove()
-        mapRef.current  = null
+        mapRef.current = null
         markerRef.current = null
       }
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Fly to GPS coords whenever parent updates flyToLat/flyToLng

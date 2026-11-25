@@ -1,7 +1,7 @@
 'use client'
-import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
 import { Monitor, Eye, EyeOff, Loader2, ArrowRight } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { useState, useEffect } from 'react'
 import { useWakeLock } from '@/hooks/useWakeLock'
 
 // One-time pairing screen for the CFD (Customer Facing Display) app.
@@ -13,12 +13,12 @@ const SLUG_KEY = 'cfd_slug'
 export default function CFDPairing() {
   const router = useRouter()
 
-  const [ready,    setReady]    = useState(false)
-  const [email,    setEmail]    = useState('')
+  const [ready, setReady] = useState(false)
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [showPwd,  setShowPwd]  = useState(false)
-  const [loading,  setLoading]  = useState(false)
-  const [error,    setError]    = useState<string | null>(null)
+  const [showPwd, setShowPwd] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   // Keep the tablet awake on the pairing screen too (unless turned off later).
   useWakeLock(true)
@@ -87,7 +87,6 @@ export default function CFDPairing() {
   return (
     <div className="min-h-screen bg-[#022658] flex items-center justify-center px-6">
       <div className="w-full max-w-sm">
-
         {/* Icon + title */}
         <div className="text-center mb-8">
           <div className="w-16 h-16 rounded-2xl bg-blue-500/15 border border-blue-500/25 flex items-center justify-center mx-auto mb-4 shadow-xl shadow-blue-500/10">
@@ -157,9 +156,7 @@ export default function CFDPairing() {
           </button>
         </form>
 
-        <p className="text-center text-white/15 text-xs mt-5">
-          Uses the restaurant login — no staff PIN needed
-        </p>
+        <p className="text-center text-white/15 text-xs mt-5">Uses the restaurant login — no staff PIN needed</p>
       </div>
     </div>
   )

@@ -1,1 +1,3 @@
-export default function SettingsLoading() { return null }
+export default function SettingsLoading() {
+  return null
+}

@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
 import { requireRestaurant } from '@/lib/api-auth'
-import { rateLimit } from '@/lib/rate-limit'
 import { IS_OFFLINE_EDITION } from '@/lib/edition'
 import { listWindowsPrinters } from '@/lib/printDispatch.server'
+import { rateLimit } from '@/lib/rate-limit'
 
 export const runtime = 'nodejs'
 
@@ -21,12 +21,12 @@ export async function GET(req: Request) {
     const port = p.port.toUpperCase()
     const network = port.startsWith('IP_') || /^\d+\.\d+\.\d+\.\d+/.test(port)
     return {
-      id:              `sys-${p.name.replace(/[^a-z0-9]/gi, '-')}`,
-      name:            p.name,
+      id: `sys-${p.name.replace(/[^a-z0-9]/gi, '-')}`,
+      name: p.name,
       connection_type: network ? 'network' : 'usb',
       // Network ones are saved as IP printers, so give the bare address.
-      address:         network ? p.port.replace(/^IP_/i, '').replace(/_\d+$/, '') : p.port,
-      status:          p.ready ? 'online' : 'offline',
+      address: network ? p.port.replace(/^IP_/i, '').replace(/_\d+$/, '') : p.port,
+      status: p.ready ? 'online' : 'offline',
     }
   })
   return NextResponse.json({ devices })

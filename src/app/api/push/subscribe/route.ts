@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
-import { serviceClient } from '@/lib/supabase/service'
 import { requireRestaurant, getRestaurantSession, serverError } from '@/lib/api-auth'
+import { serviceClient } from '@/lib/supabase/service'
 
 export async function POST(req: Request) {
   try {
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
         .from('push_subscriptions')
         .upsert(
           { restaurant_id, endpoint: body.fcm_token, type: 'fcm', subscription: null, ...staff },
-          { onConflict: 'endpoint' }
+          { onConflict: 'endpoint' },
         )
       if (error) return serverError(error)
     } else if (body.subscription) {
@@ -38,7 +38,7 @@ export async function POST(req: Request) {
         .from('push_subscriptions')
         .upsert(
           { restaurant_id, endpoint, type: 'web', subscription: body.subscription, ...staff },
-          { onConflict: 'endpoint' }
+          { onConflict: 'endpoint' },
         )
       if (error) return serverError(error)
     } else {
@@ -62,11 +62,7 @@ export async function DELETE(req: Request) {
     const supabase = serviceClient()
     // Scope the delete to the caller's restaurant so one tenant can't drop
     // another tenant's device registrations by guessing endpoints.
-    await supabase
-      .from('push_subscriptions')
-      .delete()
-      .eq('endpoint', endpoint)
-      .eq('restaurant_id', session.rid)
+    await supabase.from('push_subscriptions').delete().eq('endpoint', endpoint).eq('restaurant_id', session.rid)
     return NextResponse.json({ ok: true })
   } catch {
     return NextResponse.json({ error: 'Invalid request' }, { status: 400 })

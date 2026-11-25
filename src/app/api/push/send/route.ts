@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import webpush from 'web-push'
-import { serviceClient } from '@/lib/supabase/service'
-import { rateLimit } from '@/lib/rate-limit'
 import { getRestaurantSession } from '@/lib/api-auth'
+import { rateLimit } from '@/lib/rate-limit'
+import { serviceClient } from '@/lib/supabase/service'
 
 // ── VAPID (browser web push) ──────────────────────────────────────
 function initVapid() {
@@ -15,9 +15,9 @@ function initVapid() {
 
 // ── FCM v1 via service account JWT ───────────────────────────────
 interface ServiceAccount {
-  project_id:   string
+  project_id: string
   client_email: string
-  private_key:  string
+  private_key: string
 }
 
 function pemToArrayBuffer(pem: string): ArrayBuffer {
@@ -40,15 +40,19 @@ let fcmAuth: { token: string; expiresAt: number } | null = null
 async function getFcmAccessToken(sa: ServiceAccount): Promise<string> {
   if (fcmAuth && fcmAuth.expiresAt > Date.now() + 60_000) return fcmAuth.token
   const iat = Math.floor(Date.now() / 1000)
-  const header  = toBase64Url(Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })))
-  const payload = toBase64Url(Buffer.from(JSON.stringify({
-    iss:   sa.client_email,
-    sub:   sa.client_email,
-    aud:   'https://oauth2.googleapis.com/token',
-    scope: 'https://www.googleapis.com/auth/firebase.messaging',
-    iat,
-    exp:   iat + 3600,
-  })))
+  const header = toBase64Url(Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })))
+  const payload = toBase64Url(
+    Buffer.from(
+      JSON.stringify({
+        iss: sa.client_email,
+        sub: sa.client_email,
+        aud: 'https://oauth2.googleapis.com/token',
+        scope: 'https://www.googleapis.com/auth/firebase.messaging',
+        iat,
+        exp: iat + 3600,
+      }),
+    ),
+  )
 
   const signingInput = `${header}.${payload}`
   const key = await crypto.subtle.importKey(
@@ -66,10 +70,10 @@ async function getFcmAccessToken(sa: ServiceAccount): Promise<string> {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-      assertion:  jwt,
+      assertion: jwt,
     }),
   })
-  const data = await res.json() as { access_token?: string; expires_in?: number }
+  const data = (await res.json()) as { access_token?: string; expires_in?: number }
   if (!res.ok || !data.access_token) throw new Error(`FCM OAuth failed: HTTP ${res.status}`)
   fcmAuth = { token: data.access_token, expiresAt: Date.now() + (data.expires_in ?? 3600) * 1000 }
   return fcmAuth.token
@@ -94,8 +98,12 @@ function isDeadToken(status: number, err: FcmErrorBody | null): boolean {
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
 async function sendFcmV1(
-  sa: ServiceAccount, accessToken: string, fcmToken: string,
-  title: string, body: string, data: Record<string, string>,
+  sa: ServiceAccount,
+  accessToken: string,
+  fcmToken: string,
+  title: string,
+  body: string,
+  data: Record<string, string>,
 ): Promise<SendResult> {
   const payload = JSON.stringify({
     message: {
@@ -134,21 +142,27 @@ async function sendFcmV1(
       res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'Content-Type':  'application/json',
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
         },
         body: payload,
       })
     } catch (e) {
-      if (attempt === 0) { await sleep(500); continue }
+      if (attempt === 0) {
+        await sleep(500)
+        continue
+      }
       console.error('[push] FCM network error', e)
       return 'failed'
     }
     if (res.ok) return 'sent'
 
-    const err = await res.json().catch(() => null) as FcmErrorBody | null
+    const err = (await res.json().catch(() => null)) as FcmErrorBody | null
     if (isDeadToken(res.status, err)) return 'stale'
-    if ((res.status === 429 || res.status >= 500) && attempt === 0) { await sleep(1000); continue }
+    if ((res.status === 429 || res.status >= 500) && attempt === 0) {
+      await sleep(1000)
+      continue
+    }
     console.error('[push] FCM send failed', res.status, err?.error?.message)
     return 'failed'
   }
@@ -159,23 +173,35 @@ async function sendFcmV1(
 export type NotifType = 'delivery' | 'waiter' | 'guest'
 
 const NOTIF_META: Record<NotifType, { title: string; body: string; url: string }> = {
-  delivery: { title: '🚚 New Delivery Order',  body: 'A new delivery order has been received.',       url: '/dashboard/delivery-orders' },
-  waiter:   { title: '🔔 Waiter Call',          body: 'A guest is requesting assistance at a table.',  url: '/dashboard'                 },
-  guest:    { title: '📱 Guest Menu Order',     body: 'A new order arrived from the QR code menu.',    url: '/dashboard/pending-orders'  },
+  delivery: {
+    title: '🚚 New Delivery Order',
+    body: 'A new delivery order has been received.',
+    url: '/dashboard/delivery-orders',
+  },
+  waiter: { title: '🔔 Waiter Call', body: 'A guest is requesting assistance at a table.', url: '/dashboard' },
+  guest: {
+    title: '📱 Guest Menu Order',
+    body: 'A new order arrived from the QR code menu.',
+    url: '/dashboard/pending-orders',
+  },
 }
 
 // The audit_logs row each public event writes (guest_place_delivery_order,
 // pos_send_to_kitchen, fn_waiter_call_audit) — proof the event just happened.
 const EVENT_ACTION: Record<NotifType, string> = {
   delivery: 'delivery_order',
-  waiter:   'waiter_call',
-  guest:    'guest_order',
+  waiter: 'waiter_call',
+  guest: 'guest_order',
 }
 
-const ICON  = '/logo/android/launchericon-192x192.png'
+const ICON = '/logo/android/launchericon-192x192.png'
 const BADGE = '/logo/android/launchericon-96x96.png'
 
-const clampText = (s: string) => s.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 140)
+const clampText = (s: string) =>
+  s
+    .replace(/[\r\n\t]+/g, ' ')
+    .trim()
+    .slice(0, 140)
 
 // ── Route handler ─────────────────────────────────────────────────
 export async function POST(req: NextRequest) {
@@ -185,7 +211,13 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const { restaurant_id, type, body: customBody, title: customTitle, staff_id } = await req.json() as {
+    const {
+      restaurant_id,
+      type,
+      body: customBody,
+      title: customTitle,
+      staff_id,
+    } = (await req.json()) as {
       restaurant_id: string
       type: NotifType
       body?: string
@@ -282,10 +314,14 @@ export async function POST(req: NextRequest) {
     }
 
     await Promise.allSettled(
-      subs.map(async (row) => {
+      subs.map(async row => {
         if (row.type === 'fcm') {
           if (!fcm) return
-          const result = await sendFcmV1(fcm.sa, fcm.accessToken, row.endpoint, title, body, { url, type, restaurant_id })
+          const result = await sendFcmV1(fcm.sa, fcm.accessToken, row.endpoint, title, body, {
+            url,
+            type,
+            restaurant_id,
+          })
           if (result === 'sent') sent++
           else if (result === 'stale') staleEndpoints.push(row.endpoint)
         } else {

@@ -8,13 +8,14 @@
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import {
-  verifyRestaurantToken, RESTAURANT_COOKIE, type RestaurantSession,
-  verifySellerToken, SELLER_COOKIE,
+  verifyRestaurantToken,
+  RESTAURANT_COOKIE,
+  type RestaurantSession,
+  verifySellerToken,
+  SELLER_COOKIE,
 } from '@/lib/session'
 
-export type Guard<T> =
-  | { session: T; error: null }
-  | { session: null; error: NextResponse }
+export type Guard<T> = { session: T; error: null } | { session: null; error: NextResponse }
 
 /**
  * Require a valid restaurant session (owner or staff). When `restaurantId` is

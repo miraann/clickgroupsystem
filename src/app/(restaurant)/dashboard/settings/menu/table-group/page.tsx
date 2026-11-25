@@ -1,11 +1,11 @@
 ﻿'use client'
-import { useState } from 'react'
-import { cn } from '@/lib/utils'
-import { useLanguage } from '@/lib/i18n/LanguageContext'
-import { Plus, Pencil, Trash2, Layers, X, Loader2, AlertCircle } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
-import { useTableGroups, type CachedTableGroup } from '@/hooks/useTableGroups'
 import { motion, type Variants } from 'framer-motion'
+import { Plus, Pencil, Trash2, Layers, X, Loader2, AlertCircle } from 'lucide-react'
+import { useState } from 'react'
+import { useTableGroups, type CachedTableGroup } from '@/hooks/useTableGroups'
+import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { createClient } from '@/lib/supabase/client'
+import { cn } from '@/lib/utils'
 
 type TableGroup = CachedTableGroup
 
@@ -24,8 +24,8 @@ const EMPTY_FORM = { name: '', color: '#f59e0b' }
 
 const PAGE: Variants = {
   hidden: { opacity: 0, y: 20 },
-  show:   { opacity: 1, y: 0,  transition: { duration: 0.55, ease: 'circOut' as const } },
-  exit:   { opacity: 0, y: -10, transition: { duration: 0.3 } },
+  show: { opacity: 1, y: 0, transition: { duration: 0.55, ease: 'circOut' as const } },
+  exit: { opacity: 0, y: -10, transition: { duration: 0.3 } },
 }
 
 export default function TableGroupPage() {
@@ -33,18 +33,18 @@ export default function TableGroupPage() {
   const supabase = createClient()
 
   const [restaurantId] = useState<string | null>(() =>
-    typeof window !== 'undefined' ? localStorage.getItem('restaurant_id') : null
+    typeof window !== 'undefined' ? localStorage.getItem('restaurant_id') : null,
   )
 
   const { data: swrGroups, error: swrError, mutate } = useTableGroups(restaurantId)
   const groups = swrGroups ?? []
   const error = swrError ? (swrError as Error).message : null
 
-  const [modalOpen, setModalOpen]       = useState(false)
-  const [editId, setEditId]             = useState<string | null>(null)
-  const [form, setForm]                 = useState(EMPTY_FORM)
-  const [saving, setSaving]             = useState(false)
-  const [deleteId, setDeleteId]         = useState<string | null>(null)
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editId, setEditId] = useState<string | null>(null)
+  const [form, setForm] = useState(EMPTY_FORM)
+  const [saving, setSaving] = useState(false)
+  const [deleteId, setDeleteId] = useState<string | null>(null)
 
   // ── Open add/edit ──────────────────────────────────────────
   const openAdd = () => {
@@ -69,7 +69,11 @@ export default function TableGroupPage() {
         .from('table_groups')
         .update({ name: form.name, color: form.color })
         .eq('id', editId)
-      if (!error) mutate(groups.map(g => g.id === editId ? { ...g, name: form.name, color: form.color } : g), false)
+      if (!error)
+        mutate(
+          groups.map(g => (g.id === editId ? { ...g, name: form.name, color: form.color } : g)),
+          false,
+        )
     } else {
       const nextOrder = groups.length > 0 ? Math.max(...groups.map(g => g.sort_order)) + 1 : 0
       const { data, error } = await supabase
@@ -88,25 +92,35 @@ export default function TableGroupPage() {
   const handleDelete = async (id: string) => {
     if (deleteId !== id) {
       setDeleteId(id)
-      setTimeout(() => setDeleteId(d => d === id ? null : d), 3000)
+      setTimeout(() => setDeleteId(d => (d === id ? null : d)), 3000)
       return
     }
     const { error } = await supabase.from('table_groups').delete().eq('id', id)
-    if (!error) mutate(groups.filter(g => g.id !== id), false)
+    if (!error)
+      mutate(
+        groups.filter(g => g.id !== id),
+        false,
+      )
     setDeleteId(null)
   }
 
   // ── Render ─────────────────────────────────────────────────
-  if (error) return (
-    <div className="flex items-start gap-3 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 max-w-md">
-      <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
-      <div>
-        <p className="text-sm text-rose-400 font-semibold">Failed to load</p>
-        <p className="text-xs text-white/40 mt-1 font-mono">{error}</p>
-        <button onClick={() => mutate()} className="mt-2 px-3 py-1.5 rounded-lg bg-white/8 text-xs text-white/50 hover:bg-white/12 active:scale-95 transition-all">Retry</button>
+  if (error)
+    return (
+      <div className="flex items-start gap-3 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 max-w-md">
+        <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+        <div>
+          <p className="text-sm text-rose-400 font-semibold">Failed to load</p>
+          <p className="text-xs text-white/40 mt-1 font-mono">{error}</p>
+          <button
+            onClick={() => mutate()}
+            className="mt-2 px-3 py-1.5 rounded-lg bg-white/8 text-xs text-white/50 hover:bg-white/12 active:scale-95 transition-all"
+          >
+            Retry
+          </button>
+        </div>
       </div>
-    </div>
-  )
+    )
 
   return (
     <motion.div key="menu-table-group-page" variants={PAGE} initial="hidden" animate="show" exit="exit">
@@ -119,13 +133,17 @@ export default function TableGroupPage() {
           <h1 className="text-lg font-semibold text-white">{t.tg_title}</h1>
           <p className="text-xs text-white/40">{t.tg_subtitle}</p>
         </div>
-        <span className="ml-1 px-2 py-0.5 rounded-full bg-white/8 text-xs text-white/50 font-medium">{groups.length}</span>
+        <span className="ml-1 px-2 py-0.5 rounded-full bg-white/8 text-xs text-white/50 font-medium">
+          {groups.length}
+        </span>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5">
         {/* Add-new card */}
-        <button onClick={openAdd}
-          className="min-h-[132px] rounded-xl border-2 border-dashed border-white/15 hover:border-amber-500/40 hover:bg-amber-500/[0.04] flex flex-col items-center justify-center gap-2 text-white/40 hover:text-amber-400 transition-all active:scale-95">
+        <button
+          onClick={openAdd}
+          className="min-h-[132px] rounded-xl border-2 border-dashed border-white/15 hover:border-amber-500/40 hover:bg-amber-500/[0.04] flex flex-col items-center justify-center gap-2 text-white/40 hover:text-amber-400 transition-all active:scale-95"
+        >
           <span className="w-9 h-9 rounded-full bg-white/5 flex items-center justify-center">
             <Plus className="w-4 h-4" />
           </span>
@@ -134,9 +152,14 @@ export default function TableGroupPage() {
         {groups.map(g => {
           const armed = deleteId === g.id
           return (
-            <div key={g.id} className="flex flex-col items-center rounded-xl border bg-white/5 border-white/10 px-2.5 py-2.5 text-center hover:border-white/20 transition-colors">
-              <div className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
-                style={{ backgroundColor: g.color + '22', border: `1.5px solid ${g.color}55` }}>
+            <div
+              key={g.id}
+              className="flex flex-col items-center rounded-xl border bg-white/5 border-white/10 px-2.5 py-2.5 text-center hover:border-white/20 transition-colors"
+            >
+              <div
+                className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
+                style={{ backgroundColor: g.color + '22', border: `1.5px solid ${g.color}55` }}
+              >
                 <Layers className="w-5 h-5" style={{ color: g.color }} />
               </div>
               <p className="mt-1.5 w-full text-sm font-bold text-white line-clamp-1">{g.name}</p>
@@ -145,9 +168,13 @@ export default function TableGroupPage() {
 
               <div className="flex items-start justify-center gap-2 card-actions">
                 <div className="flex flex-col items-center gap-1">
-                  <button onClick={() => handleDelete(g.id)}
-                    className={cn('w-8 h-8 rounded-lg flex items-center justify-center transition-all active:scale-95',
-                      armed ? 'bg-rose-500/90 text-white' : 'bg-rose-500/15 text-rose-400 hover:bg-rose-500/25')}>
+                  <button
+                    onClick={() => handleDelete(g.id)}
+                    className={cn(
+                      'w-8 h-8 rounded-lg flex items-center justify-center transition-all active:scale-95',
+                      armed ? 'bg-rose-500/90 text-white' : 'bg-rose-500/15 text-rose-400 hover:bg-rose-500/25',
+                    )}
+                  >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                   <span className={cn('text-[9px] font-medium', armed ? 'text-rose-400' : 'text-white/40')}>
@@ -155,8 +182,10 @@ export default function TableGroupPage() {
                   </span>
                 </div>
                 <div className="flex flex-col items-center gap-1">
-                  <button onClick={() => openEdit(g)}
-                    className="w-8 h-8 rounded-lg bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 flex items-center justify-center transition-all active:scale-95">
+                  <button
+                    onClick={() => openEdit(g)}
+                    className="w-8 h-8 rounded-lg bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 flex items-center justify-center transition-all active:scale-95"
+                  >
                     <Pencil className="w-3.5 h-3.5" />
                   </button>
                   <span className="text-[9px] font-medium text-white/40">{t.edit}</span>
@@ -176,7 +205,10 @@ export default function TableGroupPage() {
           <div className="w-full max-w-md bg-[#0d1220]/95 backdrop-blur-2xl border border-white/15 rounded-3xl p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-5">
               <h2 className="text-base font-semibold text-white">{editId ? t.edit : t.tg_add}</h2>
-              <button onClick={() => setModalOpen(false)} className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/50 hover:text-white transition-all active:scale-95">
+              <button
+                onClick={() => setModalOpen(false)}
+                className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/50 hover:text-white transition-all active:scale-95"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -202,7 +234,7 @@ export default function TableGroupPage() {
                       onClick={() => setForm(f => ({ ...f, color: c.value }))}
                       className={cn(
                         'w-8 h-8 rounded-full transition-all active:scale-95',
-                        form.color === c.value ? 'ring-2 ring-white ring-offset-2 ring-offset-[#0d1220] scale-110' : ''
+                        form.color === c.value ? 'ring-2 ring-white ring-offset-2 ring-offset-[#0d1220] scale-110' : '',
                       )}
                       style={{ backgroundColor: c.value }}
                       title={c.label}
@@ -213,7 +245,10 @@ export default function TableGroupPage() {
             </div>
 
             <div className="flex gap-3 mt-6">
-              <button onClick={() => setModalOpen(false)} className="flex-1 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/60 text-sm font-medium transition-all active:scale-95">
+              <button
+                onClick={() => setModalOpen(false)}
+                className="flex-1 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/60 text-sm font-medium transition-all active:scale-95"
+              >
                 {t.cancel}
               </button>
               <button

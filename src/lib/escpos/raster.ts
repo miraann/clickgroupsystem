@@ -7,7 +7,12 @@ import { KURDISH_FONT_B64 } from './fonts/embedded'
 
 // Packs a 1-byte-per-pixel greyscale buffer into 1-bit-per-pixel MSB-first
 // rows, as GS v 0 expects. Used for the logo bitmap (sharp raw greyscale output).
-export function packMonochrome(data: Buffer | Uint8Array, widthPx: number, heightPx: number, threshold = 128): Uint8Array {
+export function packMonochrome(
+  data: Buffer | Uint8Array,
+  widthPx: number,
+  heightPx: number,
+  threshold = 128,
+): Uint8Array {
   const bytesPerRow = Math.ceil(widthPx / 8)
   const packed = new Uint8Array(bytesPerRow * heightPx)
   for (let y = 0; y < heightPx; y++) {
@@ -23,7 +28,12 @@ export function packMonochrome(data: Buffer | Uint8Array, widthPx: number, heigh
 // Same, but for a 4-byte-per-pixel RGBA buffer (canvas getImageData output) —
 // used for the Kurdish text bitmap. Text is drawn pure black on white, so the
 // red channel alone is a valid greyscale proxy.
-export function packMonochromeRgba(data: Uint8ClampedArray | Uint8Array, widthPx: number, heightPx: number, threshold = 128): Uint8Array {
+export function packMonochromeRgba(
+  data: Uint8ClampedArray | Uint8Array,
+  widthPx: number,
+  heightPx: number,
+  threshold = 128,
+): Uint8Array {
   const bytesPerRow = Math.ceil(widthPx / 8)
   const packed = new Uint8Array(bytesPerRow * heightPx)
   for (let y = 0; y < heightPx; y++) {
@@ -42,10 +52,10 @@ export function packMonochromeRgba(data: Uint8ClampedArray | Uint8Array, widthPx
 // documented print-area values for those two roll sizes; the rest extrapolate
 // the same ~margin ratio for the newer presets in Settings → Device → Printers.
 export function printableWidthPx(paperWidthMm: number): number {
-  if (paperWidthMm <= 48)  return 288
-  if (paperWidthMm <= 58)  return 384
-  if (paperWidthMm <= 72)  return 512
-  if (paperWidthMm <= 80)  return 576
+  if (paperWidthMm <= 48) return 288
+  if (paperWidthMm <= 58) return 384
+  if (paperWidthMm <= 72) return 512
+  if (paperWidthMm <= 80) return 576
   if (paperWidthMm <= 104) return 768
   return 832
 }

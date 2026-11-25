@@ -1,6 +1,6 @@
 'use client'
-import { useState } from 'react'
 import { motion } from 'framer-motion'
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 
 const listVariants = {
@@ -9,7 +9,7 @@ const listVariants = {
 }
 
 const itemVariants = {
-  hidden:  { opacity: 0, y: -10 },
+  hidden: { opacity: 0, y: -10 },
   visible: { opacity: 1, y: 0, transition: { duration: 0.28, ease: 'circOut' as const } },
 }
 
@@ -39,13 +39,7 @@ export function AnimatedList({
   )
 }
 
-export function AnimatedItem({
-  children,
-  className,
-}: {
-  children: ReactNode
-  className?: string
-}) {
+export function AnimatedItem({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <motion.div variants={itemVariants} className={className}>
       {children}

@@ -1,20 +1,20 @@
 'use client'
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { Eye, EyeOff, Loader2, ArrowLeft } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useState } from 'react'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
 
 export default function RestaurantLoginPage() {
   const router = useRouter()
   const { t } = useLanguage()
 
-  const [email,    setEmail]    = useState('')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [showPwd,  setShowPwd]  = useState(false)
-  const [loading,  setLoading]  = useState(false)
-  const [error,    setError]    = useState<string | null>(null)
+  const [showPwd, setShowPwd] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   // Carried through to the PIN screen (?next=/dashboard/…). The Delivery APK
   // boots here with ?next=/dashboard/delivery-orders on first launch; only
@@ -33,9 +33,9 @@ export default function RestaurantLoginPage() {
     setError(null)
 
     const res = await fetch('/api/restaurant/login', {
-      method:  'POST',
+      method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ email: email.trim(), password: password.trim() }),
+      body: JSON.stringify({ email: email.trim(), password: password.trim() }),
     })
 
     if (res.ok) {
@@ -48,11 +48,19 @@ export default function RestaurantLoginPage() {
 
       const { restaurant } = data
       // Permanently bind this restaurant to the device (survives app restarts)
-      localStorage.setItem('restaurant_id',   restaurant.id)
+      localStorage.setItem('restaurant_id', restaurant.id)
       localStorage.setItem('restaurant_name', restaurant.name)
       localStorage.setItem('restaurant_slug', restaurant.menu_slug ?? '')
       // Clear any stale staff session — owner must enter PIN each session
-      const posKeys = ['pos_staff_id', 'pos_staff_name', 'pos_staff_role', 'pos_staff_color', 'pos_role_permissions', 'pos_role_name', 'owner_session']
+      const posKeys = [
+        'pos_staff_id',
+        'pos_staff_name',
+        'pos_staff_role',
+        'pos_staff_color',
+        'pos_role_permissions',
+        'pos_role_name',
+        'owner_session',
+      ]
       posKeys.forEach(k => localStorage.removeItem(k))
       sessionStorage.removeItem('pos_session_active')
       router.push(`/pos/${restaurant.menu_slug}/login${pinQuery()}`)
@@ -67,17 +75,30 @@ export default function RestaurantLoginPage() {
     <div className="min-h-screen bg-[#022658] flex items-center justify-center px-4 relative overflow-hidden">
       {/* Ambient background — matches the POS PIN login page */}
       <div className="fixed inset-0 pointer-events-none">
-        <div className="absolute top-[-10%] left-[-5%] w-[500px] h-[500px] bg-amber-600/8 rounded-full blur-3xl animate-pulse" style={{ animationDuration: '5s' }} />
-        <div className="absolute bottom-[-10%] right-[-5%] w-[600px] h-[600px] bg-indigo-600/8 rounded-full blur-3xl animate-pulse" style={{ animationDuration: '7s' }} />
-        <div className="absolute inset-0 opacity-[0.025]" style={{
-          backgroundImage: 'linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)',
-          backgroundSize: '60px 60px',
-        }} />
+        <div
+          className="absolute top-[-10%] left-[-5%] w-[500px] h-[500px] bg-amber-600/8 rounded-full blur-3xl animate-pulse"
+          style={{ animationDuration: '5s' }}
+        />
+        <div
+          className="absolute bottom-[-10%] right-[-5%] w-[600px] h-[600px] bg-indigo-600/8 rounded-full blur-3xl animate-pulse"
+          style={{ animationDuration: '7s' }}
+        />
+        <div
+          className="absolute inset-0 opacity-[0.025]"
+          style={{
+            backgroundImage:
+              'linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)',
+            backgroundSize: '60px 60px',
+          }}
+        />
       </div>
 
       <div className="relative w-full max-w-sm">
         {/* Back link */}
-        <Link href="/" className="inline-flex items-center gap-1.5 text-white/35 hover:text-white/70 text-sm mb-8 transition-colors">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 text-white/35 hover:text-white/70 text-sm mb-8 transition-colors"
+        >
           <ArrowLeft className="w-4 h-4" />
           {t.rl_back}
         </Link>
@@ -85,7 +106,14 @@ export default function RestaurantLoginPage() {
         {/* Logo */}
         <div className="text-center mb-8">
           <div className="w-20 h-20 rounded-2xl bg-white p-2.5 flex items-center justify-center mx-auto mb-4 shadow-2xl shadow-[#f5c518]/20 ring-1 ring-white/15">
-            <Image src="/logo/logo.png" alt="ClickGroup" width={64} height={64} className="w-full h-full object-contain" priority />
+            <Image
+              src="/logo/logo.png"
+              alt="ClickGroup"
+              width={64}
+              height={64}
+              className="w-full h-full object-contain"
+              priority
+            />
           </div>
           <h1 className="text-2xl font-black text-white">{t.rl_title}</h1>
           <p className="text-white/45 text-sm mt-1">{t.rl_subtitle}</p>
@@ -153,9 +181,7 @@ export default function RestaurantLoginPage() {
           </button>
         </form>
 
-        <p className="text-center text-white/20 text-xs mt-6">
-          {t.rl_footer}
-        </p>
+        <p className="text-center text-white/20 text-xs mt-6">{t.rl_footer}</p>
       </div>
     </div>
   )

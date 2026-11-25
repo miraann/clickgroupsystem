@@ -1,58 +1,63 @@
 'use client'
-import { FadeSwitch } from '@/components/ui/FadeSwitch'
-import { Skel, SkelSection } from '@/components/ui/Skel'
-import { Wine, Coffee, Tag, Layers, Clock, ShieldCheck } from 'lucide-react'
-import { cn } from '@/lib/utils'
-import { useLanguage } from '@/lib/i18n/LanguageContext'
-import { useRestaurantSettings } from '@/hooks/useRestaurantSettings'
-import { SaveButton } from '@/components/ui/SaveButton'
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch'
-import { SettingsSection } from '@/components/ui/SettingsSection'
 import { motion, type Variants } from 'framer-motion'
+import { Wine, Coffee, Tag, Layers, Clock, ShieldCheck } from 'lucide-react'
+import { FadeSwitch } from '@/components/ui/FadeSwitch'
+import { SaveButton } from '@/components/ui/SaveButton'
+import { SettingsSection } from '@/components/ui/SettingsSection'
+import { Skel, SkelSection } from '@/components/ui/Skel'
+import { ToggleSwitch } from '@/components/ui/ToggleSwitch'
+import { useRestaurantSettings } from '@/hooks/useRestaurantSettings'
+import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { cn } from '@/lib/utils'
 
 const PAGE: Variants = {
   hidden: { opacity: 0, y: 20 },
-  show:   { opacity: 1, y: 0, transition: { duration: 0.22, ease: 'circOut' as const } },
+  show: { opacity: 1, y: 0, transition: { duration: 0.22, ease: 'circOut' as const } },
 }
 const FIELD_ITEM: Variants = {
   hidden: { opacity: 0, y: -10 },
-  show:   { opacity: 1, y: 0, transition: { duration: 0.55, ease: 'circOut' as const } },
+  show: { opacity: 1, y: 0, transition: { duration: 0.55, ease: 'circOut' as const } },
 }
 
 interface BarSettings {
-  bar_enabled:            boolean
-  age_verification:       boolean
-  happy_hour_enabled:     boolean
-  happy_hour_start:       string
-  happy_hour_end:         string
-  happy_hour_discount:    number
+  bar_enabled: boolean
+  age_verification: boolean
+  happy_hour_enabled: boolean
+  happy_hour_start: string
+  happy_hour_end: string
+  happy_hour_discount: number
   tab_auto_close_enabled: boolean
   tab_auto_close_minutes: number
-  bar_note:               string
+  bar_note: string
 }
 
 const DEFAULTS: BarSettings = {
-  bar_enabled:            true,
-  age_verification:       false,
-  happy_hour_enabled:     false,
-  happy_hour_start:       '17:00',
-  happy_hour_end:         '19:00',
-  happy_hour_discount:    20,
+  bar_enabled: true,
+  age_verification: false,
+  happy_hour_enabled: false,
+  happy_hour_start: '17:00',
+  happy_hour_end: '19:00',
+  happy_hour_discount: 20,
   tab_auto_close_enabled: false,
   tab_auto_close_minutes: 120,
-  bar_note:               '',
+  bar_note: '',
 }
 
 const TOGGLE = 'bg-violet-500'
 
 export default function CoffeeBarPage() {
   const { t } = useLanguage()
-  const { settings: cfg, setSettings: setCfg, loading, saveState, save, autoSave } =
-    useRestaurantSettings<BarSettings>(DEFAULTS, 'settings.bar')
+  const {
+    settings: cfg,
+    setSettings: setCfg,
+    loading,
+    saveState,
+    save,
+    autoSave,
+  } = useRestaurantSettings<BarSettings>(DEFAULTS, 'settings.bar')
 
   return (
     <motion.div variants={PAGE} initial="hidden" animate="show" className="space-y-6 max-w-2xl">
-
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -72,13 +77,19 @@ export default function CoffeeBarPage() {
       {/* ── General ── */}
       <motion.div variants={FIELD_ITEM}>
         <FadeSwitch id={loading ? 'skel-general' : 'general'}>
-          {loading ? <SkelSection lines={2} /> : (
+          {loading ? (
+            <SkelSection lines={2} />
+          ) : (
             <SettingsSection title={t.bar_general} icon={<Wine className="w-4 h-4 text-violet-400" />}>
               <div className="space-y-5">
-
                 <div className="flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center transition-colors', cfg.bar_enabled ? 'bg-violet-500/20' : 'bg-white/5')}>
+                    <div
+                      className={cn(
+                        'w-9 h-9 rounded-xl flex items-center justify-center transition-colors',
+                        cfg.bar_enabled ? 'bg-violet-500/20' : 'bg-white/5',
+                      )}
+                    >
                       <Wine className={cn('w-5 h-5', cfg.bar_enabled ? 'text-violet-400' : 'text-white/30')} />
                     </div>
                     <div>
@@ -86,24 +97,38 @@ export default function CoffeeBarPage() {
                       <p className="text-xs text-white/40">{t.bar_enabled_desc}</p>
                     </div>
                   </div>
-                  <ToggleSwitch activeColor={TOGGLE} on={cfg.bar_enabled} onChange={v => autoSave({ bar_enabled: v })} />
+                  <ToggleSwitch
+                    activeColor={TOGGLE}
+                    on={cfg.bar_enabled}
+                    onChange={v => autoSave({ bar_enabled: v })}
+                  />
                 </div>
 
                 <div className="border-t border-white/6" />
 
                 <div className="flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center transition-colors', cfg.age_verification ? 'bg-violet-500/20' : 'bg-white/5')}>
-                      <ShieldCheck className={cn('w-5 h-5', cfg.age_verification ? 'text-violet-400' : 'text-white/30')} />
+                    <div
+                      className={cn(
+                        'w-9 h-9 rounded-xl flex items-center justify-center transition-colors',
+                        cfg.age_verification ? 'bg-violet-500/20' : 'bg-white/5',
+                      )}
+                    >
+                      <ShieldCheck
+                        className={cn('w-5 h-5', cfg.age_verification ? 'text-violet-400' : 'text-white/30')}
+                      />
                     </div>
                     <div>
                       <p className="text-sm font-semibold text-white">{t.bar_age_verify}</p>
                       <p className="text-xs text-white/40">{t.bar_age_verify_desc}</p>
                     </div>
                   </div>
-                  <ToggleSwitch activeColor={TOGGLE} on={cfg.age_verification} onChange={v => autoSave({ age_verification: v })} />
+                  <ToggleSwitch
+                    activeColor={TOGGLE}
+                    on={cfg.age_verification}
+                    onChange={v => autoSave({ age_verification: v })}
+                  />
                 </div>
-
               </div>
             </SettingsSection>
           )}
@@ -113,13 +138,19 @@ export default function CoffeeBarPage() {
       {/* ── Happy Hour ── */}
       <motion.div variants={FIELD_ITEM}>
         <FadeSwitch id={loading ? 'skel-happy' : 'happy'}>
-          {loading ? <SkelSection lines={3} /> : (
+          {loading ? (
+            <SkelSection lines={3} />
+          ) : (
             <SettingsSection title={t.bar_happy_hour} icon={<Tag className="w-4 h-4 text-violet-400" />}>
               <div className="space-y-5">
-
                 <div className="flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center transition-colors', cfg.happy_hour_enabled ? 'bg-violet-500/20' : 'bg-white/5')}>
+                    <div
+                      className={cn(
+                        'w-9 h-9 rounded-xl flex items-center justify-center transition-colors',
+                        cfg.happy_hour_enabled ? 'bg-violet-500/20' : 'bg-white/5',
+                      )}
+                    >
                       <Tag className={cn('w-5 h-5', cfg.happy_hour_enabled ? 'text-violet-400' : 'text-white/30')} />
                     </div>
                     <div>
@@ -127,7 +158,11 @@ export default function CoffeeBarPage() {
                       <p className="text-xs text-white/40">{t.bar_happy_desc}</p>
                     </div>
                   </div>
-                  <ToggleSwitch activeColor={TOGGLE} on={cfg.happy_hour_enabled} onChange={v => autoSave({ happy_hour_enabled: v })} />
+                  <ToggleSwitch
+                    activeColor={TOGGLE}
+                    on={cfg.happy_hour_enabled}
+                    onChange={v => autoSave({ happy_hour_enabled: v })}
+                  />
                 </div>
 
                 {cfg.happy_hour_enabled && (
@@ -156,7 +191,9 @@ export default function CoffeeBarPage() {
                         {t.bar_discount_pct}
                       </label>
                       <input
-                        type="number" min={1} max={100}
+                        type="number"
+                        min={1}
+                        max={100}
                         value={cfg.happy_hour_discount}
                         onChange={e => setCfg(c => ({ ...c, happy_hour_discount: Number(e.target.value) }))}
                         className="w-full px-4 py-3 rounded-2xl text-sm text-white bg-white/7 border border-white/10 focus:border-violet-500/50 outline-none transition-all"
@@ -165,7 +202,6 @@ export default function CoffeeBarPage() {
                     </div>
                   </>
                 )}
-
               </div>
             </SettingsSection>
           )}
@@ -175,21 +211,33 @@ export default function CoffeeBarPage() {
       {/* ── Tab Auto-close ── */}
       <motion.div variants={FIELD_ITEM}>
         <FadeSwitch id={loading ? 'skel-tab' : 'tab'}>
-          {loading ? <SkelSection lines={2} /> : (
+          {loading ? (
+            <SkelSection lines={2} />
+          ) : (
             <SettingsSection title={t.bar_tab} icon={<Layers className="w-4 h-4 text-violet-400" />}>
               <div className="space-y-5">
-
                 <div className="flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center transition-colors', cfg.tab_auto_close_enabled ? 'bg-violet-500/20' : 'bg-white/5')}>
-                      <Clock className={cn('w-5 h-5', cfg.tab_auto_close_enabled ? 'text-violet-400' : 'text-white/30')} />
+                    <div
+                      className={cn(
+                        'w-9 h-9 rounded-xl flex items-center justify-center transition-colors',
+                        cfg.tab_auto_close_enabled ? 'bg-violet-500/20' : 'bg-white/5',
+                      )}
+                    >
+                      <Clock
+                        className={cn('w-5 h-5', cfg.tab_auto_close_enabled ? 'text-violet-400' : 'text-white/30')}
+                      />
                     </div>
                     <div>
                       <p className="text-sm font-semibold text-white">{t.bar_auto_close}</p>
                       <p className="text-xs text-white/40">{t.bar_auto_close_desc}</p>
                     </div>
                   </div>
-                  <ToggleSwitch activeColor={TOGGLE} on={cfg.tab_auto_close_enabled} onChange={v => autoSave({ tab_auto_close_enabled: v })} />
+                  <ToggleSwitch
+                    activeColor={TOGGLE}
+                    on={cfg.tab_auto_close_enabled}
+                    onChange={v => autoSave({ tab_auto_close_enabled: v })}
+                  />
                 </div>
 
                 {cfg.tab_auto_close_enabled && (
@@ -200,7 +248,9 @@ export default function CoffeeBarPage() {
                         <Clock className="w-3.5 h-3.5" /> {t.bar_auto_close_after}
                       </label>
                       <input
-                        type="number" min={15} max={480}
+                        type="number"
+                        min={15}
+                        max={480}
                         value={cfg.tab_auto_close_minutes}
                         onChange={e => setCfg(c => ({ ...c, tab_auto_close_minutes: Number(e.target.value) }))}
                         className="w-full px-4 py-3 rounded-2xl text-sm text-white bg-white/7 border border-white/10 focus:border-violet-500/50 outline-none transition-all"
@@ -209,7 +259,6 @@ export default function CoffeeBarPage() {
                     </div>
                   </>
                 )}
-
               </div>
             </SettingsSection>
           )}
@@ -219,7 +268,9 @@ export default function CoffeeBarPage() {
       {/* ── Bar Note ── */}
       <motion.div variants={FIELD_ITEM}>
         <FadeSwitch id={loading ? 'skel-note' : 'note'}>
-          {loading ? <SkelSection lines={2} /> : (
+          {loading ? (
+            <SkelSection lines={2} />
+          ) : (
             <SettingsSection title={t.bar_staff_note} icon={<Coffee className="w-4 h-4 text-violet-400" />}>
               <div className="space-y-1.5">
                 <label className="text-[11px] font-semibold text-white/40 uppercase tracking-wider">
@@ -249,7 +300,6 @@ export default function CoffeeBarPage() {
           </div>
         </div>
       </motion.div>
-
     </motion.div>
   )
 }

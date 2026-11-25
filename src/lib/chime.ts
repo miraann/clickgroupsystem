@@ -13,7 +13,7 @@ export function playFallbackChime() {
     const ctx = new Ctx()
 
     const playTone = (freq: number, startAt: number, duration: number) => {
-      const osc  = ctx.createOscillator()
+      const osc = ctx.createOscillator()
       const gain = ctx.createGain()
       osc.type = 'sine'
       osc.frequency.setValueAtTime(freq, ctx.currentTime + startAt)
@@ -27,10 +27,14 @@ export function playFallbackChime() {
     }
 
     // Two-note "ding-dong" chime
-    playTone(880, 0,    0.25)
+    playTone(880, 0, 0.25)
     playTone(659, 0.22, 0.35)
 
     // Free the context once the chime has finished playing
-    setTimeout(() => { ctx.close().catch(() => {}) }, 900)
-  } catch { /* Web Audio unsupported — silently skip, popup + vibration still fire */ }
+    setTimeout(() => {
+      ctx.close().catch(() => {})
+    }, 900)
+  } catch {
+    /* Web Audio unsupported — silently skip, popup + vibration still fire */
+  }
 }

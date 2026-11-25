@@ -40,7 +40,7 @@ export async function browserPrint(bytes: Uint8Array): Promise<void> {
     if (lastError.includes('Access denied') || lastError.includes('Access Denied')) {
       throw new Error(
         'Windows printer driver (usbprint.sys) is blocking direct USB access.\n' +
-        'Use the orange "Print" button instead — it prints through the normal Windows driver and works perfectly.'
+          'Use the orange "Print" button instead — it prints through the normal Windows driver and works perfectly.',
       )
     }
     throw e
@@ -49,7 +49,8 @@ export async function browserPrint(bytes: Uint8Array): Promise<void> {
   try {
     if (dev.configuration === null) await dev.selectConfiguration(1)
 
-    let ifaceNum = -1, epNum = -1
+    let ifaceNum = -1,
+      epNum = -1
     outer: for (const iface of dev.configuration.interfaces) {
       for (const alt of iface.alternates) {
         for (const ep of alt.endpoints) {
@@ -73,6 +74,10 @@ export async function browserPrint(bytes: Uint8Array): Promise<void> {
       await dev.releaseInterface(ifaceNum)
     }
   } finally {
-    try { await dev.close() } catch { /* ignore */ }
+    try {
+      await dev.close()
+    } catch {
+      /* ignore */
+    }
   }
 }

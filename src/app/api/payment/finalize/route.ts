@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
-import { rateLimit } from '@/lib/rate-limit'
 import { requireRestaurant, serverError } from '@/lib/api-auth'
 import { discountOn, surchargeOn, billTotal, orderSubtotal } from '@/lib/money'
+import { rateLimit } from '@/lib/rate-limit'
+import { createClient } from '@/lib/supabase/server'
 
 export const runtime = 'nodejs'
 
@@ -11,22 +11,22 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Too many requests' }, { status: 429 })
   }
   try {
-    const body = await req.json() as {
-      orderId:         string
-      restaurantId:    string
-      discountId?:     string | null
-      surchargeId?:    string | null
-      tipAmount?:      number
+    const body = (await req.json()) as {
+      orderId: string
+      restaurantId: string
+      discountId?: string | null
+      surchargeId?: string | null
+      tipAmount?: number
       paymentMethodId: string
-      amountPaid:      number   // cash tendered; 0 = exact
-      note?:           string | null
-      customerId?:     string | null
-      customerName?:   string | null
-      customerPhone?:  string | null
-      tableNum:        string   // display only (e.g. "5" or "Takeout")
-      guests:          number
-      staffId?:        string | null  // PIN staff auth
-      isOwner?:        boolean        // owner session auth
+      amountPaid: number // cash tendered; 0 = exact
+      note?: string | null
+      customerId?: string | null
+      customerName?: string | null
+      customerPhone?: string | null
+      tableNum: string // display only (e.g. "5" or "Takeout")
+      guests: number
+      staffId?: string | null // PIN staff auth
+      isOwner?: boolean // owner session auth
     }
 
     // Auth: require a valid signed restaurant session bound to this restaurant.
@@ -41,30 +41,27 @@ export async function POST(req: NextRequest) {
     // one at a time (this is the bulk of the old checkout latency). Conditional
     // lookups resolve to { data: null } when their id wasn't supplied.
     const nullRow = Promise.resolve({ data: null, error: null })
-    const [
-      staffRes,
-      itemsRes,
-      discountRes,
-      surchargeRes,
-      payMethodRes,
-      orderRes,
-      invSettingsRes,
-    ] = await Promise.all([
+    const [staffRes, itemsRes, discountRes, surchargeRes, payMethodRes, orderRes, invSettingsRes] = await Promise.all([
       body.staffId
-        ? supabase.from('staff').select('id, name')
+        ? supabase
+            .from('staff')
+            .select('id, name')
             .eq('id', body.staffId)
             .eq('restaurant_id', session.rid)
             .eq('status', 'active')
             .maybeSingle()
         : nullRow,
 
-      supabase.from('order_items')
+      supabase
+        .from('order_items')
         .select('item_name, item_price, qty')
         .eq('order_id', body.orderId)
         .neq('status', 'void'),
 
       body.discountId
-        ? supabase.from('discounts').select('type, value, min_order')
+        ? supabase
+            .from('discounts')
+            .select('type, value, min_order')
             .eq('id', body.discountId)
             .eq('restaurant_id', body.restaurantId)
             .eq('active', true)
@@ -72,26 +69,26 @@ export async function POST(req: NextRequest) {
         : nullRow,
 
       body.surchargeId
-        ? supabase.from('surcharges').select('type, value')
+        ? supabase
+            .from('surcharges')
+            .select('type, value')
             .eq('id', body.surchargeId)
             .eq('restaurant_id', body.restaurantId)
             .eq('active', true)
             .maybeSingle()
         : nullRow,
 
-      supabase.from('payment_methods').select('name')
+      supabase
+        .from('payment_methods')
+        .select('name')
         .eq('id', body.paymentMethodId)
         .eq('restaurant_id', body.restaurantId)
         .eq('active', true)
         .maybeSingle(),
 
-      supabase.from('orders').select('order_num')
-        .eq('id', body.orderId)
-        .maybeSingle(),
+      supabase.from('orders').select('order_num').eq('id', body.orderId).maybeSingle(),
 
-      supabase.from('invoice_number_settings').select('*')
-        .eq('restaurant_id', body.restaurantId)
-        .maybeSingle(),
+      supabase.from('invoice_number_settings').select('*').eq('restaurant_id', body.restaurantId).maybeSingle(),
     ])
 
     // ── 2. Validate + compute the server-verified total ───────────────────────
@@ -143,18 +140,18 @@ export async function POST(req: NextRequest) {
     }
 
     const pinStaffName = (staffRes.data as { name?: string } | null)?.name ?? null
-    const amountPaid   = (body.amountPaid ?? 0) > 0 ? body.amountPaid : finalTotal
+    const amountPaid = (body.amountPaid ?? 0) > 0 ? body.amountPaid : finalTotal
     const changeAmount = Math.max(0, amountPaid - finalTotal)
-    const now          = new Date().toISOString()
-    const cashier      = pinStaffName ?? (session.role === 'owner' ? 'SuperAdmin' : 'Staff')
-    const orderNum     = (orderRes.data as { order_num?: string } | null)?.order_num ?? ''
+    const now = new Date().toISOString()
+    const cashier = pinStaffName ?? (session.role === 'owner' ? 'SuperAdmin' : 'Staff')
+    const orderNum = (orderRes.data as { order_num?: string } | null)?.order_num ?? ''
 
     // Invoice number, derived from the settings row we already read above
     const invSettings = invSettingsRes.data as Record<string, unknown> | null
     const invNum = invSettings
       ? ((invSettings.current_num as number) ?? (invSettings.start_num as number) ?? 1001)
       : 1001
-    const invPrefix  = (invSettings?.prefix as string) ?? 'INV-'
+    const invPrefix = (invSettings?.prefix as string) ?? 'INV-'
     const invoiceNum = `${invPrefix}${invNum}`
 
     // ── 3. Mark the order paid — the one write that must succeed ──────────────
@@ -168,13 +165,13 @@ export async function POST(req: NextRequest) {
     const { data: updatedOrder, error: orderErr } = await supabase
       .from('orders')
       .update({
-        status:         'paid',
-        total:          finalTotal,
+        status: 'paid',
+        total: finalTotal,
         payment_method: payMethod.name,
-        amount_paid:    amountPaid,
-        change_amount:  changeAmount,
-        note:           body.note ?? null,
-        updated_at:     now,
+        amount_paid: amountPaid,
+        change_amount: changeAmount,
+        note: body.note ?? null,
+        updated_at: now,
       })
       .eq('id', body.orderId)
       .eq('status', 'active')
@@ -209,18 +206,18 @@ export async function POST(req: NextRequest) {
       }
 
       return NextResponse.json({
-        ok:                true,
-        finalTotal:        existingInvoice.total,
+        ok: true,
+        finalTotal: existingInvoice.total,
         subtotal,
         discountAmount,
         surchargeAmount,
-        tipAmount:         existingInvoice.tip_amount ?? tipAmount,
-        invoiceNum:        existingInvoice.invoice_num,
-        orderNum:          existingInvoice.order_num,
-        amountPaid:        existingInvoice.amount_paid,
-        changeAmount:      existingInvoice.change_amount,
+        tipAmount: existingInvoice.tip_amount ?? tipAmount,
+        invoiceNum: existingInvoice.invoice_num,
+        orderNum: existingInvoice.order_num,
+        amountPaid: existingInvoice.amount_paid,
+        changeAmount: existingInvoice.change_amount,
         paymentMethodName: existingInvoice.payment_method,
-        cashier:           existingInvoice.cashier,
+        cashier: existingInvoice.cashier,
       })
     }
 
@@ -229,29 +226,29 @@ export async function POST(req: NextRequest) {
     // key on status); table status, the invoice-number bump and the invoice row
     // don't depend on one another, so they all go out in parallel.
     const invoiceItems = orderItems.map(i => ({
-      name:  i.item_name ?? '',
+      name: i.item_name ?? '',
       price: i.item_price,
-      qty:   i.qty,
+      qty: i.qty,
     }))
 
     const invoicePayload = {
-      restaurant_id:  body.restaurantId,
-      order_id:       body.orderId,
-      invoice_num:    invoiceNum,
-      order_num:      orderNum,
-      table_num:      body.tableNum,
-      guests:         body.guests,
+      restaurant_id: body.restaurantId,
+      order_id: body.orderId,
+      invoice_num: invoiceNum,
+      order_num: orderNum,
+      table_num: body.tableNum,
+      guests: body.guests,
       cashier,
       payment_method: payMethod.name,
-      items:          invoiceItems,
+      items: invoiceItems,
       subtotal,
-      discount:       discountAmount,
-      tip_amount:     tipAmount,
-      total:          finalTotal,
-      amount_paid:    amountPaid,
-      change_amount:  changeAmount,
-      customer_id:    body.customerId    ?? null,
-      customer_name:  body.customerName  ?? null,
+      discount: discountAmount,
+      tip_amount: tipAmount,
+      total: finalTotal,
+      amount_paid: amountPaid,
+      change_amount: changeAmount,
+      customer_id: body.customerId ?? null,
+      customer_name: body.customerName ?? null,
       customer_phone: body.customerPhone ?? null,
     }
 
@@ -261,29 +258,31 @@ export async function POST(req: NextRequest) {
       // Mark table dirty (needs cleaning) — skip for takeout/delivery
       isNaN(tableSeq)
         ? nullRow
-        : supabase.from('tables')
+        : supabase
+            .from('tables')
             .update({ status: 'dirty', updated_at: now })
             .eq('restaurant_id', body.restaurantId)
             .eq('seq', tableSeq),
 
       // Generate the next invoice number atomically (or seed the row)
       invSettings
-        ? supabase.from('invoice_number_settings')
+        ? supabase
+            .from('invoice_number_settings')
             .update({ current_num: invNum + 1, updated_at: now })
             .eq('restaurant_id', body.restaurantId)
         : supabase.from('invoice_number_settings').insert({
             restaurant_id: body.restaurantId,
-            prefix:        'INV-',
-            start_num:     1001,
-            current_num:   1002,
-            reset_period:  'never',
+            prefix: 'INV-',
+            start_num: 1001,
+            current_num: 1002,
+            reset_period: 'never',
           }),
 
       // Inventory deduction — atomic, row-locked, server-side only.
       // (Notifications for low/out-of-stock/rapid-depletion fire automatically
       // via the trg_inventory_stock_notify trigger on inventory_items.)
       supabase.rpc('fn_deduct_inventory_for_order', {
-        p_order_id:      body.orderId,
+        p_order_id: body.orderId,
         p_restaurant_id: body.restaurantId,
       }),
 
@@ -298,26 +297,26 @@ export async function POST(req: NextRequest) {
     if (invErr1) {
       // Retry without optional customer/tip fields in case a column doesn't exist yet
       const { error: invErr2 } = await supabase.from('invoices').insert({
-        restaurant_id:  body.restaurantId,
-        order_id:       body.orderId,
-        invoice_num:    invoiceNum,
-        order_num:      orderNum,
-        table_num:      body.tableNum,
-        guests:         body.guests,
+        restaurant_id: body.restaurantId,
+        order_id: body.orderId,
+        invoice_num: invoiceNum,
+        order_num: orderNum,
+        table_num: body.tableNum,
+        guests: body.guests,
         cashier,
         payment_method: payMethod.name,
-        items:          invoiceItems,
+        items: invoiceItems,
         subtotal,
-        discount:       discountAmount,
-        total:          finalTotal,
-        amount_paid:    amountPaid,
-        change_amount:  changeAmount,
+        discount: discountAmount,
+        total: finalTotal,
+        amount_paid: amountPaid,
+        change_amount: changeAmount,
       })
       if (invErr2) console.error('[Invoice save failed]', invErr2.message)
     }
 
     return NextResponse.json({
-      ok:                true,
+      ok: true,
       finalTotal,
       subtotal,
       discountAmount,
@@ -330,7 +329,6 @@ export async function POST(req: NextRequest) {
       paymentMethodName: payMethod.name,
       cashier,
     })
-
   } catch (err: unknown) {
     return serverError(err)
   }

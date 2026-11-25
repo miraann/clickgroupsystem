@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { requirePermission } from '@/lib/permissions/server'
 import { serverError } from '@/lib/api-auth'
-import { serviceClient } from '@/lib/supabase/service'
 import { logAuditServer } from '@/lib/logAudit.server'
+import { requirePermission } from '@/lib/permissions/server'
+import { serviceClient } from '@/lib/supabase/service'
 
 // Role editor mutations. Guarded server-side because every staff member of a
 // restaurant shares one Supabase auth identity, so RLS can't stop a cashier from

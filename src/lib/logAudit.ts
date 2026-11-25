@@ -34,7 +34,10 @@ export type AuditAction =
   | 'waiter_call'
   | 'delivery_order'
 
-interface LogOverrides { staffName?: string; staffRole?: string }
+interface LogOverrides {
+  staffName?: string
+  staffRole?: string
+}
 
 export function logAudit(
   restaurantId: string,
@@ -45,22 +48,27 @@ export function logAudit(
 ) {
   if (typeof window === 'undefined') return
 
-  const staffId   = localStorage.getItem('pos_staff_id')
-  const staffName = overrides?.staffName
-    ?? localStorage.getItem('pos_staff_name')
-    ?? (localStorage.getItem('owner_session') === 'true' ? 'Owner' : null)
-  const staffRole = overrides?.staffRole
-    ?? localStorage.getItem('pos_staff_role')
-    ?? (localStorage.getItem('owner_session') === 'true' ? 'owner' : null)
+  const staffId = localStorage.getItem('pos_staff_id')
+  const staffName =
+    overrides?.staffName ??
+    localStorage.getItem('pos_staff_name') ??
+    (localStorage.getItem('owner_session') === 'true' ? 'Owner' : null)
+  const staffRole =
+    overrides?.staffRole ??
+    localStorage.getItem('pos_staff_role') ??
+    (localStorage.getItem('owner_session') === 'true' ? 'owner' : null)
 
   const supabase = createClient()
-  supabase.from('audit_logs').insert({
-    restaurant_id: restaurantId,
-    staff_id:      staffId,
-    staff_name:    staffName,
-    staff_role:    staffRole,
-    action,
-    entity_id:     entityId ?? null,
-    metadata,
-  }).then(() => {}) // fire-and-forget — never block user actions
+  supabase
+    .from('audit_logs')
+    .insert({
+      restaurant_id: restaurantId,
+      staff_id: staffId,
+      staff_name: staffName,
+      staff_role: staffRole,
+      action,
+      entity_id: entityId ?? null,
+      metadata,
+    })
+    .then(() => {}) // fire-and-forget — never block user actions
 }

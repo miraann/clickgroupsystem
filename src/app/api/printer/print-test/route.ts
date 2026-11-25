@@ -1,23 +1,29 @@
-import { fmtDate } from '@/lib/format'
-import { NextResponse } from 'next/server'
+import { spawnSync } from 'child_process'
 import { createWriteStream } from 'fs'
+import { writeFileSync, unlinkSync } from 'fs'
+import * as net from 'net'
+import { tmpdir, platform } from 'os'
+import { join } from 'path'
+import { NextResponse } from 'next/server'
+import { fmtDate } from '@/lib/format'
 import { rateLimit } from '@/lib/rate-limit'
 import { requireAuth } from '@/lib/supabase/api-guard'
-import { writeFileSync, unlinkSync } from 'fs'
-import { spawnSync } from 'child_process'
-import { join } from 'path'
-import { tmpdir, platform } from 'os'
-import * as net from 'net'
 
 // Same allow-list as devices/usb-paths — never write outside a real device node.
 const SAFE_DEVICE_PATH = /^\/dev\/(usb\/lp\d{1,2}|ttyUSB\d{1,2}|ttyACM\d{1,2})$/
 
 // ── ESC/POS helpers ────────────────────────────────────────────
-const ESC = 0x1B, GS = 0x1D, LF = 0x0A
+const ESC = 0x1b,
+  GS = 0x1d,
+  LF = 0x0a
 const enc = new TextEncoder()
 
-function line(s: string): number[] { return [...enc.encode(s + '\n')] }
-function feed(n = 1): number[]     { return Array(n).fill(LF) }
+function line(s: string): number[] {
+  return [...enc.encode(s + '\n')]
+}
+function feed(n = 1): number[] {
+  return Array(n).fill(LF)
+}
 
 function padRow(left: string, right: string, cols: number): string {
   const gap = cols - left.length - right.length
@@ -26,34 +32,40 @@ function padRow(left: string, right: string, cols: number): string {
 
 function buildInvoiceBytes(printerName: string, paperWidth: number): Buffer {
   const cols = paperWidth >= 80 ? 42 : paperWidth >= 58 ? 32 : 24
-  const div  = '='.repeat(cols)
+  const div = '='.repeat(cols)
   const thin = '-'.repeat(cols)
-  const now  = new Date()
+  const now = new Date()
   const dateStr = fmtDate(now)
   const timeStr = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 
   const items = [
-    { name: 'Grilled Chicken',  qty: 2, price: 12.50 },
-    { name: 'Caesar Salad',     qty: 1, price:  8.00 },
-    { name: 'Fresh Lemonade',   qty: 3, price:  3.50 },
-    { name: 'Chocolate Cake',   qty: 1, price:  6.00 },
+    { name: 'Grilled Chicken', qty: 2, price: 12.5 },
+    { name: 'Caesar Salad', qty: 1, price: 8.0 },
+    { name: 'Fresh Lemonade', qty: 3, price: 3.5 },
+    { name: 'Chocolate Cake', qty: 1, price: 6.0 },
   ]
   const subtotal = items.reduce((s, i) => s + i.qty * i.price, 0)
-  const discount = 5.00
-  const tax      = (subtotal - discount) * 0.10
-  const total    = subtotal - discount + tax
+  const discount = 5.0
+  const tax = (subtotal - discount) * 0.1
+  const total = subtotal - discount + tax
   const tendered = Math.ceil(total / 5) * 5
 
   const CMD = {
-    init:  [ESC, 0x40],  cut:    [GS, 0x56, 0x42, 0x10],
-    center:[ESC, 0x61, 0x01], left:[ESC, 0x61, 0x00],
-    bold:  [ESC, 0x45, 0x01], boldOff:[ESC, 0x45, 0x00],
-    dbl:   [ESC, 0x21, 0x30], dblH:  [ESC, 0x21, 0x10], norm:[ESC, 0x21, 0x00],
+    init: [ESC, 0x40],
+    cut: [GS, 0x56, 0x42, 0x10],
+    center: [ESC, 0x61, 0x01],
+    left: [ESC, 0x61, 0x00],
+    bold: [ESC, 0x45, 0x01],
+    boldOff: [ESC, 0x45, 0x00],
+    dbl: [ESC, 0x21, 0x30],
+    dblH: [ESC, 0x21, 0x10],
+    norm: [ESC, 0x21, 0x00],
   }
 
   const b: number[] = [
     ...CMD.init,
-    ...CMD.center, ...CMD.dbl,
+    ...CMD.center,
+    ...CMD.dbl,
     ...line('ClickGroup POS'),
     ...CMD.norm,
     ...line('123 Main Street, City'),
@@ -65,7 +77,9 @@ function buildInvoiceBytes(printerName: string, paperWidth: number): Buffer {
     ...line(`Table   : 05    Cashier: Admin`),
     ...line(`Printer : ${printerName}`),
     ...line(thin),
-    ...CMD.bold, ...line(padRow('ITEM', 'TOTAL', cols)), ...CMD.boldOff,
+    ...CMD.bold,
+    ...line(padRow('ITEM', 'TOTAL', cols)),
+    ...CMD.boldOff,
     ...line(thin),
   ]
   for (const item of items) {
@@ -74,15 +88,19 @@ function buildInvoiceBytes(printerName: string, paperWidth: number): Buffer {
   }
   b.push(
     ...line(thin),
-    ...line(padRow('Subtotal',         `$${subtotal.toFixed(2)}`, cols)),
+    ...line(padRow('Subtotal', `$${subtotal.toFixed(2)}`, cols)),
     ...line(padRow('Discount (promo)', `-$${discount.toFixed(2)}`, cols)),
-    ...line(padRow('Tax (10%)',        `$${tax.toFixed(2)}`, cols)),
+    ...line(padRow('Tax (10%)', `$${tax.toFixed(2)}`, cols)),
     ...line(div),
-    ...CMD.bold, ...CMD.dblH, ...line(padRow('TOTAL', `$${total.toFixed(2)}`, cols)), ...CMD.norm, ...CMD.boldOff,
+    ...CMD.bold,
+    ...CMD.dblH,
+    ...line(padRow('TOTAL', `$${total.toFixed(2)}`, cols)),
+    ...CMD.norm,
+    ...CMD.boldOff,
     ...line(thin),
-    ...line(padRow('Payment',  'Cash', cols)),
+    ...line(padRow('Payment', 'Cash', cols)),
     ...line(padRow('Tendered', `$${tendered.toFixed(2)}`, cols)),
-    ...line(padRow('Change',   `$${(tendered - total).toFixed(2)}`, cols)),
+    ...line(padRow('Change', `$${(tendered - total).toFixed(2)}`, cols)),
     ...line(div),
     ...CMD.center,
     ...line('Thank you for your visit!'),
@@ -151,10 +169,10 @@ $m::FreeHGlobal($pb);$m::FreeHGlobal($di);$m::FreeHGlobal($dn);$m::FreeHGlobal($
 Write-Host "PRINTED:$w bytes to $pn"
 `.trim()
 
-    const r = spawnSync('powershell.exe',
-      ['-NonInteractive', '-NoProfile', '-Command', ps],
-      { timeout: 15000, windowsHide: true }
-    )
+    const r = spawnSync('powershell.exe', ['-NonInteractive', '-NoProfile', '-Command', ps], {
+      timeout: 15000,
+      windowsHide: true,
+    })
 
     const stderr = r.stderr?.toString() ?? ''
     const stdout = r.stdout?.toString() ?? ''
@@ -162,7 +180,9 @@ Write-Host "PRINTED:$w bytes to $pn"
       throw new Error(stderr || stdout || 'PowerShell print failed')
     }
   } finally {
-    try { unlinkSync(tmp) } catch {}
+    try {
+      unlinkSync(tmp)
+    } catch {}
   }
 }
 
@@ -179,8 +199,8 @@ function printNetwork(ip: string, port: number, data: Buffer): Promise<void> {
       else resolve()
     }
     sock.setTimeout(10000)
-    sock.on('error',   (e) => finish(e))
-    sock.on('timeout', ()  => finish(new Error('Connection timed out after 10 s')))
+    sock.on('error', e => finish(e))
+    sock.on('timeout', () => finish(new Error('Connection timed out after 10 s')))
     sock.connect(port, ip, () => {
       sock.write(data, err => {
         if (err) return finish(err)
@@ -223,7 +243,7 @@ export async function POST(req: Request) {
   try {
     const isWindows = platform() === 'win32'
     const isComPort = /^COM\d+$/i.test(path)
-    const isLinux   = path.startsWith('/dev/')
+    const isLinux = path.startsWith('/dev/')
 
     if (isLinux) {
       if (!SAFE_DEVICE_PATH.test(path)) {

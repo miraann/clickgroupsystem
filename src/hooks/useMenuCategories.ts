@@ -27,8 +27,8 @@ export function useMenuCategories(restaurantId: string | null) {
     () => fetchMenuCategories(restaurantId!),
     {
       revalidateOnFocus: false,
-      dedupingInterval: 60_000,   // 1 min — categories change rarely mid-session
+      dedupingInterval: 60_000, // 1 min — categories change rarely mid-session
       keepPreviousData: true,
-    }
+    },
   )
 }

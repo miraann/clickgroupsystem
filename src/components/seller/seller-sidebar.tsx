@@ -1,7 +1,4 @@
 'use client'
-import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
-import { cn } from '@/lib/utils'
 import {
   LayoutDashboard,
   Store,
@@ -14,20 +11,23 @@ import {
   ChevronRight,
   Package2,
 } from 'lucide-react'
+import Link from 'next/link'
+import { usePathname, useRouter } from 'next/navigation'
+import { cn } from '@/lib/utils'
 
 const navItems = [
-  { label: 'Dashboard',     icon: LayoutDashboard, href: '/seller' },
-  { label: 'Restaurants',   icon: Store,           href: '/seller/restaurants' },
-  { label: 'Plans',         icon: Package2,        href: '/seller/plans' },
-  { label: 'Subscriptions', icon: CreditCard,      href: '/seller/subscriptions' },
-  { label: 'Analytics',     icon: BarChart3,       href: '/seller/analytics' },
-  { label: 'Users',         icon: Users,           href: '/seller/users' },
-  { label: 'Settings',      icon: Settings,        href: '/seller/settings' },
+  { label: 'Dashboard', icon: LayoutDashboard, href: '/seller' },
+  { label: 'Restaurants', icon: Store, href: '/seller/restaurants' },
+  { label: 'Plans', icon: Package2, href: '/seller/plans' },
+  { label: 'Subscriptions', icon: CreditCard, href: '/seller/subscriptions' },
+  { label: 'Analytics', icon: BarChart3, href: '/seller/analytics' },
+  { label: 'Users', icon: Users, href: '/seller/users' },
+  { label: 'Settings', icon: Settings, href: '/seller/settings' },
 ]
 
 export function SellerSidebar() {
   const pathname = usePathname()
-  const router   = useRouter()
+  const router = useRouter()
 
   function handleLogout() {
     localStorage.removeItem('seller_session')
@@ -53,7 +53,7 @@ export function SellerSidebar() {
 
         {/* Nav */}
         <nav className="flex-1 space-y-1">
-          {navItems.map((item) => {
+          {navItems.map(item => {
             const active = pathname === item.href
             return (
               <Link
@@ -63,13 +63,16 @@ export function SellerSidebar() {
                   'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 group',
                   active
                     ? 'bg-indigo-500/20 text-white border border-indigo-500/30 shadow-lg shadow-indigo-500/10'
-                    : 'text-white/50 hover:text-white hover:bg-white/5'
+                    : 'text-white/50 hover:text-white hover:bg-white/5',
                 )}
               >
-                <item.icon className={cn(
-                  'w-4.5 h-4.5 transition-colors',
-                  active ? 'text-indigo-400' : 'text-white/40 group-hover:text-white/70'
-                )} size={18} />
+                <item.icon
+                  className={cn(
+                    'w-4.5 h-4.5 transition-colors',
+                    active ? 'text-indigo-400' : 'text-white/40 group-hover:text-white/70',
+                  )}
+                  size={18}
+                />
                 <span className="flex-1">{item.label}</span>
                 {active && <ChevronRight className="w-3.5 h-3.5 text-indigo-400/60" />}
               </Link>

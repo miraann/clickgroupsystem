@@ -1,6 +1,6 @@
 'use client'
-import { useEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
+import { useEffect, useRef } from 'react'
 
 // Soft fade on route change. It animates the same wrapper instead of re-keying
 // it by pathname, so nested layouts (settings, menu) keep their state and are

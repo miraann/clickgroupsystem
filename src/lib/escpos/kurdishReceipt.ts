@@ -2,35 +2,35 @@
 // in receipt.ts, but rendered to raster bitmaps (kurdishRender.ts) instead of
 // raw text bytes, since most thermal printers have no Arabic font ROM.
 import { escpos, concat } from './commands'
-import { printableWidthPx } from './raster'
-import { renderKurdishBlock, KuLine } from './kurdishRender'
 import { KU, kuTableLabel } from './kurdish'
+import { renderKurdishBlock, KuLine } from './kurdishRender'
+import { printableWidthPx } from './raster'
 import type { ReceiptPayload } from './receipt'
 
 export async function buildKurdishReceiptBytes(d: ReceiptPayload): Promise<Uint8Array> {
   const widthPx = printableWidthPx(d.paperWidth)
   const decimals = d.decimalPlaces ?? 0
-  const fmt = (n: number) => `${n.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}${d.currencySymbol ? ' ' + d.currencySymbol : ''}`
+  const fmt = (n: number) =>
+    `${n.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}${d.currencySymbol ? ' ' + d.currencySymbol : ''}`
   const tableLabel = kuTableLabel(d.tableNum, d.guests)
 
   const bodyA: KuLine[] = [
     { t: 'center', text: d.restaurantName.toUpperCase(), size: 'wide' },
-    ...(d.phone   ? [{ t: 'center', text: d.phone }   as KuLine] : []),
+    ...(d.phone ? [{ t: 'center', text: d.phone } as KuLine] : []),
     ...(d.address ? [{ t: 'center', text: d.address } as KuLine] : []),
     { t: 'rule' },
 
-    { t: 'row', first: d.dateStr,  second: KU.invoiceNo },
-    { t: 'row', first: d.timeStr,  second: d.invoiceNum },
+    { t: 'row', first: d.dateStr, second: KU.invoiceNo },
+    { t: 'row', first: d.timeStr, second: d.invoiceNum },
     { t: 'row', first: KU.employee, second: d.cashier },
     { t: 'rule' },
 
     { t: 'right', text: tableLabel },
     { t: 'rule' },
 
-    ...(d.showWarning && d.warningMsg?.trim() ? [
-      { t: 'center', text: d.warningMsg.trim() } as KuLine,
-      { t: 'rule' } as KuLine,
-    ] : []),
+    ...(d.showWarning && d.warningMsg?.trim()
+      ? [{ t: 'center', text: d.warningMsg.trim() } as KuLine, { t: 'rule' } as KuLine]
+      : []),
 
     { t: 'center', text: KU.paymentMethod },
     { t: 'center', text: d.paymentMethod },
@@ -40,16 +40,16 @@ export async function buildKurdishReceiptBytes(d: ReceiptPayload): Promise<Uint8
     { t: 'rule' },
     ...d.items.map(item => ({
       t: 'item' as const,
-      left:  fmt(item.price * item.qty),
-      mid:   String(item.qty),
+      left: fmt(item.price * item.qty),
+      mid: String(item.qty),
       right: item.name,
     })),
     { t: 'rule' },
 
     { t: 'row', first: KU.subtotal, second: fmt(d.subtotal) },
-    ...(d.discount  > 0    ? [{ t: 'row', first: KU.discount,  second: `-${fmt(d.discount)}`    } as KuLine] : []),
-    ...(d.surcharge > 0    ? [{ t: 'row', first: KU.surcharge, second: `+${fmt(d.surcharge)}`   } as KuLine] : []),
-    ...((d.tip ?? 0) > 0   ? [{ t: 'row', first: KU.tip,       second: `+${fmt(d.tip ?? 0)}`    } as KuLine] : []),
+    ...(d.discount > 0 ? [{ t: 'row', first: KU.discount, second: `-${fmt(d.discount)}` } as KuLine] : []),
+    ...(d.surcharge > 0 ? [{ t: 'row', first: KU.surcharge, second: `+${fmt(d.surcharge)}` } as KuLine] : []),
+    ...((d.tip ?? 0) > 0 ? [{ t: 'row', first: KU.tip, second: `+${fmt(d.tip ?? 0)}` } as KuLine] : []),
     { t: 'row', first: KU.total, second: fmt(d.total) },
 
     { t: 'rule', heavy: true },
@@ -58,11 +58,7 @@ export async function buildKurdishReceiptBytes(d: ReceiptPayload): Promise<Uint8
   ]
 
   if (d.mode === 'payment') {
-    bodyA.push(
-      { t: 'blank' },
-      { t: 'center', text: KU.paid },
-      { t: 'center', text: `${d.dateStr}  ${d.timeStr}` },
-    )
+    bodyA.push({ t: 'blank' }, { t: 'center', text: KU.paid }, { t: 'center', text: `${d.dateStr}  ${d.timeStr}` })
   }
   bodyA.push({ t: 'rule', heavy: true })
 
@@ -86,10 +82,7 @@ export async function buildKurdishReceiptBytes(d: ReceiptPayload): Promise<Uint8
   }
 
   if (d.note?.trim()) {
-    bodyB.push(
-      { t: 'center', text: d.note.trim() },
-      { t: 'rule' },
-    )
+    bodyB.push({ t: 'center', text: d.note.trim() }, { t: 'rule' })
   }
 
   if (d.mode !== 'payment') {

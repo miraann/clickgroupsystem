@@ -6,11 +6,20 @@
 const pg = require('pg')
 
 const EVERY_MS = 60 * 1000
-const BATCH    = 400
+const BATCH = 400
 const CHECK_IN_MS = 6 * 60 * 60 * 1000
 
 // Parents before children, matching the cloud's insert order.
-const TABLES = ['customers', 'members', 'orders', 'order_items', 'invoices', 'pay_later', 'pay_later_payments', 'expenses']
+const TABLES = [
+  'customers',
+  'members',
+  'orders',
+  'order_items',
+  'invoices',
+  'pay_later',
+  'pay_later_payments',
+  'expenses',
+]
 
 function createUploader({ cfg, pool, control, log = console.log }) {
   let timer = null
@@ -31,7 +40,8 @@ function createUploader({ cfg, pool, control, log = console.log }) {
   async function uploadOnce() {
     if (!(await control.syncEnabled())) return 0
     const cloud = await control.getState('cloud')
-    const { rows: keys } = await pool.query(`
+    const { rows: keys } = await pool.query(
+      `
       with pending as (
         select tbl, row_id, max(id) as last_id, min(id) as first_id from cg_offline.outbox group by tbl, row_id
       )
@@ -42,7 +52,9 @@ function createUploader({ cfg, pool, control, log = console.log }) {
                select 1 from public.order_items i join public.orders o on o.id = i.order_id
                 where i.id = p.row_id and o.status = 'active'))
        order by p.first_id
-       limit $1`, [BATCH])
+       limit $1`,
+      [BATCH],
+    )
     // Nothing to send: still ask now and then, which brings any renewal code
     // (an expired PC makes no sales, so it would never hear of one).
     if (!keys.length && Date.now() - lastContact < CHECK_IN_MS) return 0
@@ -51,7 +63,10 @@ function createUploader({ cfg, pool, control, log = console.log }) {
     for (const t of TABLES) {
       const ids = keys.filter(k => k.tbl === t).map(k => k.row_id)
       if (!ids.length) continue
-      const { rows } = await pool.query(`select to_jsonb(x) as r from public.${pg.escapeIdentifier(t)} x where id = any($1::uuid[])`, [ids])
+      const { rows } = await pool.query(
+        `select to_jsonb(x) as r from public.${pg.escapeIdentifier(t)} x where id = any($1::uuid[])`,
+        [ids],
+      )
       const found = new Set(rows.map(r => r.r.id))
       // Gone here (deleted since it was queued) means delete it there too.
       changes[t] = { rows: rows.map(r => r.r), deleted: ids.filter(id => !found.has(id)) }
@@ -69,7 +84,11 @@ function createUploader({ cfg, pool, control, log = console.log }) {
 
     // Clear only what was sent; changes made meanwhile stay queued.
     for (const k of keys) {
-      await pool.query('delete from cg_offline.outbox where tbl = $1 and row_id = $2 and id <= $3', [k.tbl, k.row_id, k.last_id])
+      await pool.query('delete from cg_offline.outbox where tbl = $1 and row_id = $2 and id <= $3', [
+        k.tbl,
+        k.row_id,
+        k.last_id,
+      ])
     }
     if (body?.serverTime) await control.trustCloudTime(body.serverTime)
     // A renewal the seller made online arrives by itself.
@@ -92,7 +111,9 @@ function createUploader({ cfg, pool, control, log = console.log }) {
       }
       lastLoggedError = null
     } catch (e) {
-      const offline = /fetch failed|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|timeout|aborted/i.test(`${e.message} ${e.cause?.code ?? ''}`)
+      const offline = /fetch failed|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|timeout|aborted/i.test(
+        `${e.message} ${e.cause?.code ?? ''}`,
+      )
       const message = offline ? 'No internet connection' : e.message
       // A PC without internet is normal: log the change of state, not every minute.
       if (message !== lastLoggedError) log(`[upload] waiting: ${message}`)
@@ -110,7 +131,10 @@ function createUploader({ cfg, pool, control, log = console.log }) {
       timer = setInterval(round, EVERY_MS)
       timer.unref?.()
     },
-    stop() { clearInterval(timer); timer = null },
+    stop() {
+      clearInterval(timer)
+      timer = null
+    },
     runNow: round,
     pendingCount,
   }

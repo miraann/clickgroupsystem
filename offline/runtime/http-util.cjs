@@ -6,7 +6,11 @@ function readBody(req, limit = 25 * 1024 * 1024) {
     let size = 0
     req.on('data', c => {
       size += c.length
-      if (size > limit) { reject(Object.assign(new Error('payload too large'), { status: 413 })); req.destroy(); return }
+      if (size > limit) {
+        reject(Object.assign(new Error('payload too large'), { status: 413 }))
+        req.destroy()
+        return
+      }
       chunks.push(c)
     })
     req.on('end', () => resolve(Buffer.concat(chunks)))
@@ -17,7 +21,11 @@ function readBody(req, limit = 25 * 1024 * 1024) {
 async function readJson(req, limit) {
   const buf = await readBody(req, limit)
   if (!buf.length) return {}
-  try { return JSON.parse(buf.toString('utf8')) } catch { return {} }
+  try {
+    return JSON.parse(buf.toString('utf8'))
+  } catch {
+    return {}
+  }
 }
 
 function sendJson(res, status, body, headers = {}) {

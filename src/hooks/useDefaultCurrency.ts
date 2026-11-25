@@ -16,7 +16,9 @@ function makeCurrency(symbol: string, decimalPlaces: number): DefaultCurrency {
       amount.toLocaleString('en-US', {
         minimumFractionDigits: decimalPlaces,
         maximumFractionDigits: decimalPlaces,
-      }) + ' ' + symbol,
+      }) +
+      ' ' +
+      symbol,
   }
 }
 
@@ -38,9 +40,9 @@ async function fetchDefaultCurrency(): Promise<DefaultCurrency> {
 export function useDefaultCurrency(): DefaultCurrency {
   const { data } = useSWR<DefaultCurrency>('default-currency', fetchDefaultCurrency, {
     revalidateOnFocus: false,
-    dedupingInterval:  300_000, // 5 min — currency rarely changes
-    keepPreviousData:  true,
-    fallbackData:      FALLBACK,
+    dedupingInterval: 300_000, // 5 min — currency rarely changes
+    keepPreviousData: true,
+    fallbackData: FALLBACK,
   })
   return data ?? FALLBACK
 }

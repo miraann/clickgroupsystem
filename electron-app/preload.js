@@ -7,12 +7,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   scanNetwork: () => ipcRenderer.invoke('scan-network'),
 
   // Send raw ESC/POS bytes to a network printer (TCP)
-  printBytes: (base64Bytes, ip, port) =>
-    ipcRenderer.invoke('print-bytes', { base64Bytes, ip, port }),
+  printBytes: (base64Bytes, ip, port) => ipcRenderer.invoke('print-bytes', { base64Bytes, ip, port }),
 
   // Test TCP connectivity to a printer IP:port
-  testConnection: (ip, port) =>
-    ipcRenderer.invoke('test-connection', { ip, port }),
+  testConnection: (ip, port) => ipcRenderer.invoke('test-connection', { ip, port }),
 
   // Enumerate OS-installed printers (USB + network) via WMI — Windows only
   scanUsb: () => ipcRenderer.invoke('scan-usb'),
@@ -24,11 +22,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // In-app updates (electron-updater) — driven by Settings → Advanced
   updates: {
     getVersion: () => ipcRenderer.invoke('updates:getVersion'),
-    check:      () => ipcRenderer.invoke('updates:check'),
-    download:   () => ipcRenderer.invoke('updates:download'),
-    install:    () => ipcRenderer.invoke('updates:install'),
+    check: () => ipcRenderer.invoke('updates:check'),
+    download: () => ipcRenderer.invoke('updates:download'),
+    install: () => ipcRenderer.invoke('updates:install'),
     // Returns a disposer so the renderer can detach on unmount.
-    onEvent: (cb) => {
+    onEvent: cb => {
       const handler = (_e, data) => cb(data)
       ipcRenderer.on('updates:event', handler)
       return () => ipcRenderer.removeListener('updates:event', handler)

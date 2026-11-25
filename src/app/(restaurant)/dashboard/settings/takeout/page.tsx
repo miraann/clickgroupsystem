@@ -1,22 +1,22 @@
 'use client'
-import { FadeSwitch } from '@/components/ui/FadeSwitch'
-import { Skel } from '@/components/ui/Skel'
 import { motion, type Variants } from 'framer-motion'
 import { ShoppingBag, Clock, Package, ToggleLeft, ToggleRight } from 'lucide-react'
-import { cn } from '@/lib/utils'
-import { useLanguage } from '@/lib/i18n/LanguageContext'
-import { useRestaurantSettings } from '@/hooks/useRestaurantSettings'
+import { FadeSwitch } from '@/components/ui/FadeSwitch'
 import { SaveButton } from '@/components/ui/SaveButton'
+import { Skel } from '@/components/ui/Skel'
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch'
+import { useRestaurantSettings } from '@/hooks/useRestaurantSettings'
+import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { cn } from '@/lib/utils'
 
 interface TakeoutSettings {
-  takeout_enabled:     boolean
+  takeout_enabled: boolean
   show_takeout_button: boolean
   estimated_prep_time: number
 }
 
 const DEFAULTS: TakeoutSettings = {
-  takeout_enabled:     true,
+  takeout_enabled: true,
   show_takeout_button: true,
   estimated_prep_time: 15,
 }
@@ -24,15 +24,15 @@ const DEFAULTS: TakeoutSettings = {
 // ── Animation variants ───────────────────────────────────────
 const PAGE: Variants = {
   hidden: { opacity: 0, y: 20 },
-  show:   { opacity: 1, y: 0, transition: { duration: 0.22, ease: 'circOut' as const } },
+  show: { opacity: 1, y: 0, transition: { duration: 0.22, ease: 'circOut' as const } },
 }
 const FIELDS: Variants = {
   hidden: {},
-  show:   { transition: { staggerChildren: 0.28 } },
+  show: { transition: { staggerChildren: 0.28 } },
 }
 const FIELD_ITEM: Variants = {
   hidden: { opacity: 0, y: -10 },
-  show:   { opacity: 1, y: 0, transition: { duration: 0.55, ease: 'circOut' as const } },
+  show: { opacity: 1, y: 0, transition: { duration: 0.55, ease: 'circOut' as const } },
 }
 
 // ── Skeleton helpers ─────────────────────────────────────────
@@ -50,12 +50,13 @@ function SkelSection({ lines = 2 }: { lines?: number }) {
 
 export default function TakeoutSettingsPage() {
   const { t } = useLanguage()
-  const { settings, setSettings, loading, saveState, save, autoSave } =
-    useRestaurantSettings<TakeoutSettings>(DEFAULTS, 'settings.takeout')
+  const { settings, setSettings, loading, saveState, save, autoSave } = useRestaurantSettings<TakeoutSettings>(
+    DEFAULTS,
+    'settings.takeout',
+  )
 
   return (
     <motion.div className="space-y-6" variants={PAGE} initial="hidden" animate="show">
-
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -68,9 +69,7 @@ export default function TakeoutSettingsPage() {
           </div>
         </div>
         <FadeSwitch id={loading ? 'skel-btn' : 'real-btn'}>
-          {loading
-            ? <Skel className="h-10 w-32 rounded-xl" />
-            : <SaveButton state={saveState} onClick={save} />}
+          {loading ? <Skel className="h-10 w-32 rounded-xl" /> : <SaveButton state={saveState} onClick={save} />}
         </FadeSwitch>
       </div>
 
@@ -84,17 +83,22 @@ export default function TakeoutSettingsPage() {
           </div>
         ) : (
           <motion.div className="space-y-6" variants={FIELDS} initial="hidden" animate="show">
-
             {/* Toggles */}
             <motion.div variants={FIELD_ITEM}>
               <div className="rounded-2xl border border-white/8 bg-white/3 p-5 space-y-4">
-
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center transition-colors', settings.takeout_enabled ? 'bg-amber-500/20' : 'bg-white/5')}>
-                      {settings.takeout_enabled
-                        ? <ToggleRight className="w-5 h-5 text-amber-400" />
-                        : <ToggleLeft  className="w-5 h-5 text-white/30" />}
+                    <div
+                      className={cn(
+                        'w-9 h-9 rounded-xl flex items-center justify-center transition-colors',
+                        settings.takeout_enabled ? 'bg-amber-500/20' : 'bg-white/5',
+                      )}
+                    >
+                      {settings.takeout_enabled ? (
+                        <ToggleRight className="w-5 h-5 text-amber-400" />
+                      ) : (
+                        <ToggleLeft className="w-5 h-5 text-white/30" />
+                      )}
                     </div>
                     <div>
                       <p className="text-sm font-semibold text-white">{t.to_enabled}</p>
@@ -108,17 +112,27 @@ export default function TakeoutSettingsPage() {
 
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center transition-colors', settings.show_takeout_button ? 'bg-amber-500/20' : 'bg-white/5')}>
-                      {settings.show_takeout_button
-                        ? <ToggleRight className="w-5 h-5 text-amber-400" />
-                        : <ToggleLeft  className="w-5 h-5 text-white/30" />}
+                    <div
+                      className={cn(
+                        'w-9 h-9 rounded-xl flex items-center justify-center transition-colors',
+                        settings.show_takeout_button ? 'bg-amber-500/20' : 'bg-white/5',
+                      )}
+                    >
+                      {settings.show_takeout_button ? (
+                        <ToggleRight className="w-5 h-5 text-amber-400" />
+                      ) : (
+                        <ToggleLeft className="w-5 h-5 text-white/30" />
+                      )}
                     </div>
                     <div>
                       <p className="text-sm font-semibold text-white">{t.to_button}</p>
                       <p className="text-xs text-white/40">{t.to_button_desc}</p>
                     </div>
                   </div>
-                  <ToggleSwitch on={settings.show_takeout_button} onChange={v => autoSave({ show_takeout_button: v })} />
+                  <ToggleSwitch
+                    on={settings.show_takeout_button}
+                    onChange={v => autoSave({ show_takeout_button: v })}
+                  />
                 </div>
               </div>
             </motion.div>
@@ -154,11 +168,9 @@ export default function TakeoutSettingsPage() {
                 </div>
               </div>
             </motion.div>
-
           </motion.div>
         )}
       </FadeSwitch>
-
     </motion.div>
   )
 }

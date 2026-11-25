@@ -15,7 +15,9 @@ export function timingSafeEqualStr(a: string, b: string): boolean {
 }
 
 function toHex(buf: Uint8Array): string {
-  return Array.from(buf).map(b => b.toString(16).padStart(2, '0')).join('')
+  return Array.from(buf)
+    .map(b => b.toString(16).padStart(2, '0'))
+    .join('')
 }
 
 function fromHex(hex: string): Uint8Array {
@@ -28,7 +30,8 @@ async function pbkdf2(password: string, salt: Uint8Array): Promise<Uint8Array> {
   const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits'])
   const bits = await crypto.subtle.deriveBits(
     { name: 'PBKDF2', salt: Uint8Array.from(salt), iterations: 100_000, hash: 'SHA-256' },
-    key, 256,
+    key,
+    256,
   )
   return new Uint8Array(bits)
 }

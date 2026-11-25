@@ -28,9 +28,9 @@ export interface Payment {
 }
 
 export const STATUS_CFG = {
-  pending: { label: 'Pending', color: 'text-rose-400 bg-rose-500/15 border-rose-500/30',          icon: AlertCircle  },
-  partial: { label: 'Partial', color: 'text-amber-400 bg-amber-500/15 border-amber-500/30',       icon: Clock        },
-  paid:    { label: 'Paid',    color: 'text-emerald-400 bg-emerald-500/15 border-emerald-500/30', icon: CheckCircle2 },
+  pending: { label: 'Pending', color: 'text-rose-400 bg-rose-500/15 border-rose-500/30', icon: AlertCircle },
+  partial: { label: 'Partial', color: 'text-amber-400 bg-amber-500/15 border-amber-500/30', icon: Clock },
+  paid: { label: 'Paid', color: 'text-emerald-400 bg-emerald-500/15 border-emerald-500/30', icon: CheckCircle2 },
 }
 
 export const PAY_METHODS = ['Cash', 'Card', 'Bank Transfer', 'Online', 'Other']

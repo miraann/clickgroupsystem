@@ -17,17 +17,17 @@ const LANG_ORDER: Lang[] = ['ku', 'ar', 'en']
 export default function MenuLanguageSwitcher({
   isDark = false,
   accent = '#f59e0b',
-}: { isDark?: boolean; accent?: string }) {
+}: {
+  isDark?: boolean
+  accent?: string
+}) {
   const { lang, setLang, langMeta } = useLanguage()
 
   const containerBg = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)'
-  const idleText    = isDark ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.5)'
+  const idleText = isDark ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.5)'
 
   return (
-    <div
-      className="mt-3 inline-flex items-center gap-1 rounded-full p-1"
-      style={{ background: containerBg }}
-    >
+    <div className="mt-3 inline-flex items-center gap-1 rounded-full p-1" style={{ background: containerBg }}>
       {LANG_ORDER.map(code => {
         const active = lang === code
         return (

@@ -1,6 +1,6 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
+import { useEffect, useRef, useState } from 'react'
 
 // Thin top-of-screen progress bar while a route change is loading, so every
 // tap gets instant feedback (like a native app) instead of a frozen screen.
@@ -89,7 +89,9 @@ export default function NavProgress() {
   }, [])
 
   // The new screen is on — complete the bar even if its payload is still streaming.
-  useEffect(() => { finishRef.current() }, [pathname])
+  useEffect(() => {
+    finishRef.current()
+  }, [pathname])
 
   if (phase === 'idle') return null
   return (

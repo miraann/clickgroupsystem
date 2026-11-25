@@ -1,11 +1,4 @@
 ﻿'use client'
-import { useState } from 'react'
-import { cn } from '@/lib/utils'
-import { useLanguage } from '@/lib/i18n/LanguageContext'
-import { Plus, Pencil, Trash2, Tag, X, Loader2, AlertCircle, GripVertical, ToggleLeft, ToggleRight } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
-import { logAudit } from '@/lib/logAudit'
-import { useMenuCategories, type CachedCategory } from '@/hooks/useMenuCategories'
 import {
   DndContext,
   closestCenter,
@@ -15,14 +8,16 @@ import {
   useSensors,
   DragEndEvent,
 } from '@dnd-kit/core'
-import {
-  SortableContext,
-  rectSortingStrategy,
-  useSortable,
-  arrayMove,
-} from '@dnd-kit/sortable'
+import { SortableContext, rectSortingStrategy, useSortable, arrayMove } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { motion, type Variants } from 'framer-motion'
+import { Plus, Pencil, Trash2, Tag, X, Loader2, AlertCircle, GripVertical, ToggleLeft, ToggleRight } from 'lucide-react'
+import { useState } from 'react'
+import { useMenuCategories, type CachedCategory } from '@/hooks/useMenuCategories'
+import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { logAudit } from '@/lib/logAudit'
+import { createClient } from '@/lib/supabase/client'
+import { cn } from '@/lib/utils'
 
 type Category = CachedCategory
 
@@ -42,10 +37,38 @@ const COLOR_PRESETS = [
 ]
 
 const EMOJI_PRESETS = [
-  '🍕','🍔','🍣','🍜','🥩','🍗','🌮','🥗',
-  '🍱','🍛','🥘','🍝','🍤','🦞','🍦','🎂',
-  '🥤','☕','🍺','🧃','🍷','🥂','🧁','🍩',
-  '🥪','🌯','🥙','🫔','🥞','🧇','🥓','🍟',
+  '🍕',
+  '🍔',
+  '🍣',
+  '🍜',
+  '🥩',
+  '🍗',
+  '🌮',
+  '🥗',
+  '🍱',
+  '🍛',
+  '🥘',
+  '🍝',
+  '🍤',
+  '🦞',
+  '🍦',
+  '🎂',
+  '🥤',
+  '☕',
+  '🍺',
+  '🧃',
+  '🍷',
+  '🥂',
+  '🧁',
+  '🍩',
+  '🥪',
+  '🌯',
+  '🥙',
+  '🫔',
+  '🥞',
+  '🧇',
+  '🥓',
+  '🍟',
 ]
 
 const EMPTY_FORM = { name: '', color: 'linear-gradient(160deg,#c2185b,#7b0033)', icon: '', active: true }
@@ -54,9 +77,17 @@ function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) =>
   return (
     <button
       onClick={() => onChange(!value)}
-      className={cn('w-10 h-6 rounded-full transition-all duration-200 relative active:scale-95', value ? 'bg-amber-500' : 'bg-white/10')}
+      className={cn(
+        'w-10 h-6 rounded-full transition-all duration-200 relative active:scale-95',
+        value ? 'bg-amber-500' : 'bg-white/10',
+      )}
     >
-      <div className={cn('absolute top-1 w-4 h-4 rounded-full bg-white transition-all duration-200 shadow', value ? 'left-5' : 'left-1')} />
+      <div
+        className={cn(
+          'absolute top-1 w-4 h-4 rounded-full bg-white transition-all duration-200 shadow',
+          value ? 'left-5' : 'left-1',
+        )}
+      />
     </button>
   )
 }
@@ -102,8 +133,10 @@ function SortableCard({
         <GripVertical className="w-3.5 h-3.5" />
       </button>
 
-      <div className="w-11 h-11 rounded-xl border border-white/10 flex items-center justify-center text-xl shrink-0"
-        style={{ background: c.color }}>
+      <div
+        className="w-11 h-11 rounded-xl border border-white/10 flex items-center justify-center text-xl shrink-0"
+        style={{ background: c.color }}
+      >
         {c.icon || <span className="text-sm font-bold text-white/80">{c.name.charAt(0).toUpperCase()}</span>}
       </div>
       <p className="mt-1.5 w-full text-sm font-bold text-white line-clamp-1">{c.name}</p>
@@ -114,9 +147,13 @@ function SortableCard({
       {/* Actions */}
       <div className="flex items-start justify-center gap-2 card-actions">
         <div className="flex flex-col items-center gap-1">
-          <button onClick={() => onDelete(c.id)}
-            className={cn('w-8 h-8 rounded-lg flex items-center justify-center transition-all active:scale-95',
-              armed ? 'bg-rose-500/90 text-white' : 'bg-rose-500/15 text-rose-400 hover:bg-rose-500/25')}>
+          <button
+            onClick={() => onDelete(c.id)}
+            className={cn(
+              'w-8 h-8 rounded-lg flex items-center justify-center transition-all active:scale-95',
+              armed ? 'bg-rose-500/90 text-white' : 'bg-rose-500/15 text-rose-400 hover:bg-rose-500/25',
+            )}
+          >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
           <span className={cn('text-[9px] font-medium', armed ? 'text-rose-400' : 'text-white/40')}>
@@ -124,16 +161,24 @@ function SortableCard({
           </span>
         </div>
         <div className="flex flex-col items-center gap-1">
-          <button onClick={() => onToggle(c)}
-            className={cn('w-8 h-8 rounded-lg flex items-center justify-center transition-all active:scale-95',
-              c.active ? 'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25' : 'bg-white/5 text-white/30 hover:bg-white/10')}>
+          <button
+            onClick={() => onToggle(c)}
+            className={cn(
+              'w-8 h-8 rounded-lg flex items-center justify-center transition-all active:scale-95',
+              c.active
+                ? 'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25'
+                : 'bg-white/5 text-white/30 hover:bg-white/10',
+            )}
+          >
             {c.active ? <ToggleRight className="w-4 h-4" /> : <ToggleLeft className="w-4 h-4" />}
           </button>
           <span className="text-[9px] font-medium text-white/40">{t.dev_active}</span>
         </div>
         <div className="flex flex-col items-center gap-1">
-          <button onClick={() => onEdit(c)}
-            className="w-8 h-8 rounded-lg bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 flex items-center justify-center transition-all active:scale-95">
+          <button
+            onClick={() => onEdit(c)}
+            className="w-8 h-8 rounded-lg bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 flex items-center justify-center transition-all active:scale-95"
+          >
             <Pencil className="w-3.5 h-3.5" />
           </button>
           <span className="text-[9px] font-medium text-white/40">{t.edit}</span>
@@ -145,8 +190,8 @@ function SortableCard({
 
 const PAGE: Variants = {
   hidden: { opacity: 0, y: 20 },
-  show:   { opacity: 1, y: 0,  transition: { duration: 0.55, ease: 'circOut' as const } },
-  exit:   { opacity: 0, y: -10, transition: { duration: 0.3 } },
+  show: { opacity: 1, y: 0, transition: { duration: 0.55, ease: 'circOut' as const } },
+  exit: { opacity: 0, y: -10, transition: { duration: 0.3 } },
 }
 
 export default function CategoryPage() {
@@ -154,22 +199,22 @@ export default function CategoryPage() {
   const supabase = createClient()
 
   const [restaurantId] = useState<string | null>(() =>
-    typeof window !== 'undefined' ? localStorage.getItem('restaurant_id') : null
+    typeof window !== 'undefined' ? localStorage.getItem('restaurant_id') : null,
   )
 
   const { data: swrCategories, error: swrError, mutate } = useMenuCategories(restaurantId)
   const categories = swrCategories ?? []
   const error = swrError ? (swrError as Error).message : null
 
-  const [modalOpen, setModalOpen]       = useState(false)
-  const [editId, setEditId]             = useState<string | null>(null)
-  const [form, setForm]                 = useState(EMPTY_FORM)
-  const [saving, setSaving]             = useState(false)
-  const [deleteId, setDeleteId]         = useState<string | null>(null)
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editId, setEditId] = useState<string | null>(null)
+  const [form, setForm] = useState(EMPTY_FORM)
+  const [saving, setSaving] = useState(false)
+  const [deleteId, setDeleteId] = useState<string | null>(null)
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(TouchSensor,   { activationConstraint: { delay: 150, tolerance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 5 } }),
   )
 
   // ── Drag end ───────────────────────────────────────────────
@@ -184,13 +229,20 @@ export default function CategoryPage() {
 
     await Promise.all(
       reordered.map(c =>
-        supabase.from('menu_categories').update({ sort_order: c.sort_order, updated_at: new Date().toISOString() }).eq('id', c.id)
-      )
+        supabase
+          .from('menu_categories')
+          .update({ sort_order: c.sort_order, updated_at: new Date().toISOString() })
+          .eq('id', c.id),
+      ),
     )
   }
 
   // ── Open add/edit ──────────────────────────────────────────
-  const openAdd = () => { setEditId(null); setForm(EMPTY_FORM); setModalOpen(true) }
+  const openAdd = () => {
+    setEditId(null)
+    setForm(EMPTY_FORM)
+    setModalOpen(true)
+  }
   const openEdit = (c: Category) => {
     setEditId(c.id)
     setForm({ name: c.name, color: c.color, icon: c.icon ?? '', active: c.active })
@@ -208,12 +260,25 @@ export default function CategoryPage() {
         .from('menu_categories')
         .update({ name: form.name, color: form.color, icon, active: form.active, updated_at: new Date().toISOString() })
         .eq('id', editId)
-      if (!error) mutate(categories.map(c => c.id === editId ? { ...c, name: form.name, color: form.color, icon, active: form.active } : c), false)
+      if (!error)
+        mutate(
+          categories.map(c =>
+            c.id === editId ? { ...c, name: form.name, color: form.color, icon, active: form.active } : c,
+          ),
+          false,
+        )
     } else {
       const nextOrder = categories.length > 0 ? Math.max(...categories.map(c => c.sort_order)) + 1 : 1
       const { data, error } = await supabase
         .from('menu_categories')
-        .insert({ restaurant_id: restaurantId, name: form.name, color: form.color, icon, active: form.active, sort_order: nextOrder })
+        .insert({
+          restaurant_id: restaurantId,
+          name: form.name,
+          color: form.color,
+          icon,
+          active: form.active,
+          sort_order: nextOrder,
+        })
         .select()
         .single()
       if (!error && data) mutate([...categories, data as Category], false)
@@ -227,8 +292,14 @@ export default function CategoryPage() {
   // ── Toggle active ──────────────────────────────────────────
   const toggleActive = async (c: Category) => {
     const newVal = !c.active
-    mutate(categories.map(x => x.id === c.id ? { ...x, active: newVal } : x), false)
-    await supabase.from('menu_categories').update({ active: newVal, updated_at: new Date().toISOString() }).eq('id', c.id)
+    mutate(
+      categories.map(x => (x.id === c.id ? { ...x, active: newVal } : x)),
+      false,
+    )
+    await supabase
+      .from('menu_categories')
+      .update({ active: newVal, updated_at: new Date().toISOString() })
+      .eq('id', c.id)
     logAudit(restaurantId!, 'toggle', { entity: 'menu_category', name: c.name, active: newVal }, c.id)
   }
 
@@ -236,27 +307,41 @@ export default function CategoryPage() {
   const handleDelete = async (id: string) => {
     if (deleteId !== id) {
       setDeleteId(id)
-      setTimeout(() => setDeleteId(d => d === id ? null : d), 3000)
+      setTimeout(() => setDeleteId(d => (d === id ? null : d)), 3000)
       return
     }
     const name = categories.find(c => c.id === id)?.name
     const { error } = await supabase.from('menu_categories').delete().eq('id', id)
-    if (!error) { logAudit(restaurantId!, 'delete', { entity: 'menu_category', name }, id); mutate(categories.filter(c => c.id !== id), false) }
+    if (!error) {
+      logAudit(restaurantId!, 'delete', { entity: 'menu_category', name }, id)
+      mutate(
+        categories.filter(c => c.id !== id),
+        false,
+      )
+    }
     setDeleteId(null)
   }
 
   // ── Render ─────────────────────────────────────────────────
-  if (error) return (
-    <div className="flex items-start gap-3 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 max-w-md">
-      <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
-      <div>
-        <p className="text-sm text-rose-400 font-semibold">Failed to load</p>
-        <p className="text-xs text-white/40 mt-1 font-mono">{error}</p>
-        <p className="text-xs text-white/30 mt-1">Run <code className="text-amber-400">supabase-menu-schema.sql</code> first.</p>
-        <button onClick={() => mutate()} className="mt-2 px-3 py-1.5 rounded-lg bg-white/8 text-xs text-white/50 hover:bg-white/12 active:scale-95 transition-all">Retry</button>
+  if (error)
+    return (
+      <div className="flex items-start gap-3 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 max-w-md">
+        <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+        <div>
+          <p className="text-sm text-rose-400 font-semibold">Failed to load</p>
+          <p className="text-xs text-white/40 mt-1 font-mono">{error}</p>
+          <p className="text-xs text-white/30 mt-1">
+            Run <code className="text-amber-400">supabase-menu-schema.sql</code> first.
+          </p>
+          <button
+            onClick={() => mutate()}
+            className="mt-2 px-3 py-1.5 rounded-lg bg-white/8 text-xs text-white/50 hover:bg-white/12 active:scale-95 transition-all"
+          >
+            Retry
+          </button>
+        </div>
       </div>
-    </div>
-  )
+    )
 
   return (
     <motion.div key="menu-category-page" variants={PAGE} initial="hidden" animate="show" exit="exit">
@@ -269,15 +354,19 @@ export default function CategoryPage() {
           <h1 className="text-lg font-semibold text-white">{t.cat_title}</h1>
           <p className="text-xs text-white/40">{t.cat_subtitle}</p>
         </div>
-        <span className="ml-1 px-2 py-0.5 rounded-full bg-white/8 text-xs text-white/50 font-medium">{categories.length}</span>
+        <span className="ml-1 px-2 py-0.5 rounded-full bg-white/8 text-xs text-white/50 font-medium">
+          {categories.length}
+        </span>
       </div>
 
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
         <SortableContext items={categories.map(c => c.id)} strategy={rectSortingStrategy}>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5">
             {/* Add-new card */}
-            <button onClick={openAdd}
-              className="min-h-[132px] rounded-xl border-2 border-dashed border-white/15 hover:border-amber-500/40 hover:bg-amber-500/[0.04] flex flex-col items-center justify-center gap-2 text-white/40 hover:text-amber-400 transition-all active:scale-95">
+            <button
+              onClick={openAdd}
+              className="min-h-[132px] rounded-xl border-2 border-dashed border-white/15 hover:border-amber-500/40 hover:bg-amber-500/[0.04] flex flex-col items-center justify-center gap-2 text-white/40 hover:text-amber-400 transition-all active:scale-95"
+            >
               <span className="w-9 h-9 rounded-full bg-white/5 flex items-center justify-center">
                 <Plus className="w-4 h-4" />
               </span>
@@ -303,9 +392,7 @@ export default function CategoryPage() {
         </SortableContext>
       </DndContext>
 
-      {categories.length === 0 && (
-        <div className="text-center py-12 text-white/25 text-sm">{t.cat_no_data}</div>
-      )}
+      {categories.length === 0 && <div className="text-center py-12 text-white/25 text-sm">{t.cat_no_data}</div>}
 
       {/* Modal */}
       {modalOpen && (
@@ -313,7 +400,10 @@ export default function CategoryPage() {
           <div className="w-full max-w-md bg-[#0d1220]/95 backdrop-blur-2xl border border-white/15 rounded-3xl p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-5">
               <h2 className="text-base font-semibold text-white">{editId ? t.edit : t.cat_add}</h2>
-              <button onClick={() => setModalOpen(false)} className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/50 hover:text-white transition-all active:scale-95">
+              <button
+                onClick={() => setModalOpen(false)}
+                className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/50 hover:text-white transition-all active:scale-95"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -343,7 +433,7 @@ export default function CategoryPage() {
                         'h-9 rounded-lg text-lg flex items-center justify-center transition-all active:scale-90',
                         form.icon === e
                           ? 'bg-amber-500/30 ring-1 ring-amber-400 scale-110'
-                          : 'bg-white/5 hover:bg-white/10'
+                          : 'bg-white/5 hover:bg-white/10',
                       )}
                     >
                       {e}
@@ -367,7 +457,10 @@ export default function CategoryPage() {
                     <button
                       key={c}
                       onClick={() => setForm(f => ({ ...f, color: c }))}
-                      className={cn('w-9 h-9 rounded-full transition-all active:scale-95 shadow-md', form.color === c ? 'ring-2 ring-white ring-offset-2 ring-offset-[#0d1220] scale-110' : '')}
+                      className={cn(
+                        'w-9 h-9 rounded-full transition-all active:scale-95 shadow-md',
+                        form.color === c ? 'ring-2 ring-white ring-offset-2 ring-offset-[#0d1220] scale-110' : '',
+                      )}
                       style={{ background: c }}
                     />
                   ))}
@@ -382,7 +475,10 @@ export default function CategoryPage() {
             </div>
 
             <div className="flex gap-3 mt-6">
-              <button onClick={() => setModalOpen(false)} className="flex-1 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/60 text-sm font-medium transition-all active:scale-95">
+              <button
+                onClick={() => setModalOpen(false)}
+                className="flex-1 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/60 text-sm font-medium transition-all active:scale-95"
+              >
                 {t.cancel}
               </button>
               <button

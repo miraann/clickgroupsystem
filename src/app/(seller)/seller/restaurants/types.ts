@@ -12,5 +12,10 @@ export interface Restaurant {
 }
 
 export const EMPTY_FORM = {
-  name: '', ownerName: '', email: '', phone: '', plan: 'professional', password: '',
+  name: '',
+  ownerName: '',
+  email: '',
+  phone: '',
+  plan: 'professional',
+  password: '',
 }

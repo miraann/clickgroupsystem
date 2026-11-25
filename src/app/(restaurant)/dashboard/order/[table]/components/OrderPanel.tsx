@@ -1,47 +1,65 @@
 'use client'
 import { ShoppingBag, ChefHat, Loader2 } from 'lucide-react'
+import { useLanguage } from '@/lib/i18n/LanguageContext'
 import { cn } from '@/lib/utils'
 import { DraftRow } from './DraftRow'
 import { SentRow } from './SentRow'
-import { useLanguage } from '@/lib/i18n/LanguageContext'
 import type { DbOrderItem, DbMenuItem, DraftEntry, KitchenNote } from '../types'
 
 interface Props {
-  activeTab:    'ordering' | 'ordered'
+  activeTab: 'ordering' | 'ordered'
   setActiveTab: (t: 'ordering' | 'ordered') => void
-  mobilePanel:  'menu' | 'order'
-  draft:        Map<string, DraftEntry>
+  mobilePanel: 'menu' | 'order'
+  draft: Map<string, DraftEntry>
   draftEntries: { item: DbMenuItem; entry: DraftEntry }[]
-  draftTotal:   number
+  draftTotal: number
   kitchenNotes: KitchenNote[]
-  sentItems:    DbOrderItem[]
-  sentTotal:    number
-  loading?:     boolean
-  formatPrice:  (n: number) => string
-  onQty:        (itemId: string, delta: number) => void
-  onRemove:     (itemId: string, qty: number) => void
-  onEdit:       (itemId: string) => void
-  onAction:     (item: DbOrderItem) => void
+  sentItems: DbOrderItem[]
+  sentTotal: number
+  loading?: boolean
+  formatPrice: (n: number) => string
+  onQty: (itemId: string, delta: number) => void
+  onRemove: (itemId: string, qty: number) => void
+  onEdit: (itemId: string) => void
+  onAction: (item: DbOrderItem) => void
 }
 
 export function OrderPanel({
-  activeTab, setActiveTab, mobilePanel,
-  draft, draftEntries, draftTotal, kitchenNotes,
-  sentItems, sentTotal, loading,
-  formatPrice, onQty, onRemove, onEdit, onAction,
+  activeTab,
+  setActiveTab,
+  mobilePanel,
+  draft,
+  draftEntries,
+  draftTotal,
+  kitchenNotes,
+  sentItems,
+  sentTotal,
+  loading,
+  formatPrice,
+  onQty,
+  onRemove,
+  onEdit,
+  onAction,
 }: Props) {
   const { t: tr } = useLanguage()
   return (
-    <div className={cn(
-      'shrink-0 flex-col border-r border-white/8 bg-white/[0.01]',
-      mobilePanel === 'order' ? 'flex w-full sm:w-[320px] xl:w-[380px]' : 'hidden sm:flex sm:w-[320px] xl:w-[380px]'
-    )}>
+    <div
+      className={cn(
+        'shrink-0 flex-col border-r border-white/8 bg-white/[0.01]',
+        mobilePanel === 'order' ? 'flex w-full sm:w-[320px] xl:w-[380px]' : 'hidden sm:flex sm:w-[320px] xl:w-[380px]',
+      )}
+    >
       {/* Tabs */}
       <div className="shrink-0 flex border-b border-white/8">
         {(['ordering', 'ordered'] as const).map(tab => (
-          <button key={tab} onClick={() => setActiveTab(tab)}
-            className={cn('flex-1 py-3.5 sm:py-4 text-xs sm:text-sm font-bold uppercase tracking-wider transition-all relative touch-manipulation',
-              activeTab === tab ? 'text-amber-400' : 'text-white/25 hover:text-white/45')}>
+          <button
+            key={tab}
+            onClick={() => setActiveTab(tab)}
+            className={cn(
+              'flex-1 py-3.5 sm:py-4 text-xs sm:text-sm font-bold uppercase tracking-wider transition-all relative touch-manipulation',
+              activeTab === tab ? 'text-amber-400' : 'text-white/25 hover:text-white/45',
+            )}
+          >
             <span className="flex items-center justify-center gap-1.5 sm:gap-2">
               {tab === 'ordering' ? tr.ord_ordering : tr.ord_ordered}
               {tab === 'ordering' && draft.size > 0 && (
@@ -87,42 +105,46 @@ export function OrderPanel({
               ))}
             </div>
           )
-        ) : (
-          sentItems.length === 0 ? (
-            loading ? (
-              <div className="flex items-center justify-center h-full">
-                <Loader2 className="w-6 h-6 text-white/20 animate-spin" />
-              </div>
-            ) : (
-              <div className="flex flex-col items-center justify-center h-full gap-3 sm:gap-4 pb-10">
-                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/4 border border-white/8 flex items-center justify-center">
-                  <ChefHat className="w-7 h-7 sm:w-9 sm:h-9 text-white/15" />
-                </div>
-                <p className="text-sm sm:text-base text-white/25">{tr.ord_nothing_sent}</p>
-              </div>
-            )
+        ) : sentItems.length === 0 ? (
+          loading ? (
+            <div className="flex items-center justify-center h-full">
+              <Loader2 className="w-6 h-6 text-white/20 animate-spin" />
+            </div>
           ) : (
-            <div className="p-3 sm:p-4 space-y-2 sm:space-y-2.5">
-              {sentItems.map(i => (
-                <SentRow key={i.id} item={i} onAction={() => onAction(i)} formatPrice={formatPrice} />
-              ))}
+            <div className="flex flex-col items-center justify-center h-full gap-3 sm:gap-4 pb-10">
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/4 border border-white/8 flex items-center justify-center">
+                <ChefHat className="w-7 h-7 sm:w-9 sm:h-9 text-white/15" />
+              </div>
+              <p className="text-sm sm:text-base text-white/25">{tr.ord_nothing_sent}</p>
             </div>
           )
+        ) : (
+          <div className="p-3 sm:p-4 space-y-2 sm:space-y-2.5">
+            {sentItems.map(i => (
+              <SentRow key={i.id} item={i} onAction={() => onAction(i)} formatPrice={formatPrice} />
+            ))}
+          </div>
         )}
       </div>
 
       {/* Subtotal strip */}
       {activeTab === 'ordering' && draftEntries.length > 0 && (
         <div className="shrink-0 px-4 py-3 sm:px-5 sm:py-4 border-t border-white/8 flex items-center justify-between">
-          <span className="text-xs sm:text-sm text-white/30">{draftEntries.reduce((s, o) => s + o.entry.qty, 0)} {tr.ord_items}</span>
+          <span className="text-xs sm:text-sm text-white/30">
+            {draftEntries.reduce((s, o) => s + o.entry.qty, 0)} {tr.ord_items}
+          </span>
           <span className="text-sm sm:text-base font-bold text-white/60 tabular-nums">{formatPrice(draftTotal)}</span>
         </div>
       )}
       {activeTab === 'ordered' && sentItems.length > 0 && (
         <div className="shrink-0 px-4 py-3 sm:px-5 sm:py-4 border-t border-white/8 flex items-center justify-between">
           <span className="text-xs sm:text-sm text-white/30">
-            {sentItems.filter(i => i.status === 'ready').length > 0 ? `${sentItems.filter(i => i.status === 'ready').length} ${tr.ord_ready} · ` : ''}
-            {sentItems.filter(i => i.status === 'cooking').length > 0 ? `${sentItems.filter(i => i.status === 'cooking').length} ${tr.ord_cooking} · ` : ''}
+            {sentItems.filter(i => i.status === 'ready').length > 0
+              ? `${sentItems.filter(i => i.status === 'ready').length} ${tr.ord_ready} · `
+              : ''}
+            {sentItems.filter(i => i.status === 'cooking').length > 0
+              ? `${sentItems.filter(i => i.status === 'cooking').length} ${tr.ord_cooking} · `
+              : ''}
             {sentItems.filter(i => i.status === 'sent').length} {tr.ord_in_queue}
           </span>
           <span className="text-sm sm:text-base font-bold text-white/60 tabular-nums">{formatPrice(sentTotal)}</span>

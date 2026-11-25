@@ -1,13 +1,13 @@
 ﻿'use client'
-import { useState } from 'react'
-import { cn } from '@/lib/utils'
-import { Plus, Pencil, Trash2, Sliders, X, ToggleLeft, ToggleRight, Loader2, AlertCircle } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
-import { logAudit } from '@/lib/logAudit'
-import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
-import { useLanguage } from '@/lib/i18n/LanguageContext'
-import { useMenuModifiers, type CachedModifier, type CachedModOption } from '@/hooks/useMenuModifiers'
 import { motion, type Variants } from 'framer-motion'
+import { Plus, Pencil, Trash2, Sliders, X, ToggleLeft, ToggleRight, Loader2, AlertCircle } from 'lucide-react'
+import { useState } from 'react'
+import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
+import { useMenuModifiers, type CachedModifier, type CachedModOption } from '@/hooks/useMenuModifiers'
+import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { logAudit } from '@/lib/logAudit'
+import { createClient } from '@/lib/supabase/client'
+import { cn } from '@/lib/utils'
 
 type ModOption = CachedModOption
 type Modifier = CachedModifier
@@ -16,15 +16,15 @@ const EMPTY_FORM = { name: '', required: false, min_select: 0, max_select: 1 }
 
 const PAGE: Variants = {
   hidden: { opacity: 0, y: 20 },
-  show:   { opacity: 1, y: 0,  transition: { duration: 0.55, ease: 'circOut' as const } },
-  exit:   { opacity: 0, y: -10, transition: { duration: 0.3 } },
+  show: { opacity: 1, y: 0, transition: { duration: 0.55, ease: 'circOut' as const } },
+  exit: { opacity: 0, y: -10, transition: { duration: 0.3 } },
 }
 const LIST: Variants = {
-  hidden:  {},
+  hidden: {},
   visible: { transition: { staggerChildren: 0.08, delayChildren: 0.15 } },
 }
 const ITEM_VAR: Variants = {
-  hidden:  { opacity: 0, y: 30 },
+  hidden: { opacity: 0, y: 30 },
   visible: { opacity: 1, y: 0, transition: { duration: 0.45, ease: 'circOut' as const } },
 }
 
@@ -34,21 +34,21 @@ export default function ModifierPage() {
   const { t } = useLanguage()
 
   const [restaurantId] = useState<string | null>(() =>
-    typeof window !== 'undefined' ? localStorage.getItem('restaurant_id') : null
+    typeof window !== 'undefined' ? localStorage.getItem('restaurant_id') : null,
   )
 
   const { data: swrMods, error: swrError, mutate } = useMenuModifiers(restaurantId)
 
-  const mods  = swrMods ?? []
+  const mods = swrMods ?? []
   const error = swrError ? (swrError as Error).message : null
 
-  const [modal, setModal]               = useState(false)
-  const [editId, setEditId]             = useState<string | null>(null)
-  const [form, setForm]                 = useState(EMPTY_FORM)
+  const [modal, setModal] = useState(false)
+  const [editId, setEditId] = useState<string | null>(null)
+  const [form, setForm] = useState(EMPTY_FORM)
   const [draftOptions, setDraftOptions] = useState<ModOption[]>([])
-  const [newOpt, setNewOpt]             = useState({ name: '', price: 0 })
-  const [saving, setSaving]             = useState(false)
-  const [deleteId, setDeleteId]         = useState<string | null>(null)
+  const [newOpt, setNewOpt] = useState({ name: '', price: 0 })
+  const [saving, setSaving] = useState(false)
+  const [deleteId, setDeleteId] = useState<string | null>(null)
 
   // ── Open add/edit ──────────────────────────────────────────
   const openAdd = () => {
@@ -70,7 +70,10 @@ export default function ModifierPage() {
   // ── Add option to draft ────────────────────────────────────
   const addDraftOption = () => {
     if (!newOpt.name.trim()) return
-    setDraftOptions(os => [...os, { id: `new-${Date.now()}`, name: newOpt.name, price: newOpt.price, sort_order: os.length }])
+    setDraftOptions(os => [
+      ...os,
+      { id: `new-${Date.now()}`, name: newOpt.name, price: newOpt.price, sort_order: os.length },
+    ])
     setNewOpt({ name: '', price: 0 })
   }
 
@@ -81,34 +84,52 @@ export default function ModifierPage() {
 
     if (editId) {
       // Update modifier
-      await supabase.from('menu_modifiers').update({
-        name: form.name, required: form.required,
-        min_select: form.min_select, max_select: form.max_select,
-        updated_at: new Date().toISOString(),
-      }).eq('id', editId)
+      await supabase
+        .from('menu_modifiers')
+        .update({
+          name: form.name,
+          required: form.required,
+          min_select: form.min_select,
+          max_select: form.max_select,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', editId)
 
       // Delete all old options, re-insert
       await supabase.from('modifier_options').delete().eq('modifier_id', editId)
       if (draftOptions.length > 0) {
-        await supabase.from('modifier_options').insert(
-          draftOptions.map((o, i) => ({ modifier_id: editId, name: o.name, price: o.price, sort_order: i }))
-        )
+        await supabase
+          .from('modifier_options')
+          .insert(draftOptions.map((o, i) => ({ modifier_id: editId, name: o.name, price: o.price, sort_order: i })))
       }
     } else {
       const nextOrder = mods.length > 0 ? Math.max(...mods.map(m => m.sort_order)) + 1 : 0
       const { data: newMod, error } = await supabase
         .from('menu_modifiers')
-        .insert({ restaurant_id: restaurantId, name: form.name, required: form.required, min_select: form.min_select, max_select: form.max_select, sort_order: nextOrder })
-        .select().single()
+        .insert({
+          restaurant_id: restaurantId,
+          name: form.name,
+          required: form.required,
+          min_select: form.min_select,
+          max_select: form.max_select,
+          sort_order: nextOrder,
+        })
+        .select()
+        .single()
 
       if (!error && newMod && draftOptions.length > 0) {
-        await supabase.from('modifier_options').insert(
-          draftOptions.map((o, i) => ({ modifier_id: newMod.id, name: o.name, price: o.price, sort_order: i }))
-        )
+        await supabase
+          .from('modifier_options')
+          .insert(draftOptions.map((o, i) => ({ modifier_id: newMod.id, name: o.name, price: o.price, sort_order: i })))
       }
     }
 
-    logAudit(restaurantId, editId ? 'edit' : 'add', { entity: 'modifier', name: form.name, options: draftOptions.length }, editId ?? undefined)
+    logAudit(
+      restaurantId,
+      editId ? 'edit' : 'add',
+      { entity: 'modifier', name: form.name, options: draftOptions.length },
+      editId ?? undefined,
+    )
     setSaving(false)
     setModal(false)
     mutate() // refetch to get fresh modifier_options from DB
@@ -118,7 +139,7 @@ export default function ModifierPage() {
   const handleDelete = async (id: string) => {
     if (deleteId !== id) {
       setDeleteId(id)
-      setTimeout(() => setDeleteId(d => d === id ? null : d), 3000)
+      setTimeout(() => setDeleteId(d => (d === id ? null : d)), 3000)
       return
     }
     const name = mods.find(m => m.id === id)?.name
@@ -126,26 +147,44 @@ export default function ModifierPage() {
     const { error } = await supabase.from('menu_modifiers').delete().eq('id', id)
     if (!error) {
       logAudit(restaurantId!, 'delete', { entity: 'modifier', name }, id)
-      mutate(mods.filter(m => m.id !== id), false)
+      mutate(
+        mods.filter(m => m.id !== id),
+        false,
+      )
     }
     setDeleteId(null)
   }
 
   // ── Render ─────────────────────────────────────────────────
-  if (error) return (
-    <div className="flex items-start gap-3 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 max-w-md">
-      <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
-      <div>
-        <p className="text-sm text-rose-400 font-semibold">Failed to load</p>
-        <p className="text-xs text-white/40 mt-1 font-mono">{error}</p>
-        <p className="text-xs text-white/30 mt-1">Run <code className="text-amber-400">supabase-menu-schema.sql</code> first.</p>
-        <button onClick={() => mutate()} className="mt-2 px-3 py-1.5 rounded-lg bg-white/8 text-xs text-white/50 hover:bg-white/12 active:scale-95 transition-all">Retry</button>
+  if (error)
+    return (
+      <div className="flex items-start gap-3 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 max-w-md">
+        <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+        <div>
+          <p className="text-sm text-rose-400 font-semibold">Failed to load</p>
+          <p className="text-xs text-white/40 mt-1 font-mono">{error}</p>
+          <p className="text-xs text-white/30 mt-1">
+            Run <code className="text-amber-400">supabase-menu-schema.sql</code> first.
+          </p>
+          <button
+            onClick={() => mutate()}
+            className="mt-2 px-3 py-1.5 rounded-lg bg-white/8 text-xs text-white/50 hover:bg-white/12 active:scale-95 transition-all"
+          >
+            Retry
+          </button>
+        </div>
       </div>
-    </div>
-  )
+    )
 
   return (
-    <motion.div key="menu-modifier-page" variants={PAGE} initial="hidden" animate="show" exit="exit" className="max-w-5xl mx-auto">
+    <motion.div
+      key="menu-modifier-page"
+      variants={PAGE}
+      initial="hidden"
+      animate="show"
+      exit="exit"
+      className="max-w-5xl mx-auto"
+    >
       {/* Header */}
       <div className="flex items-center gap-3 mb-6">
         <div className="w-9 h-9 rounded-xl bg-amber-500/15 flex items-center justify-center">
@@ -158,10 +197,17 @@ export default function ModifierPage() {
         <span className="px-2 py-0.5 rounded-full bg-white/8 text-xs text-white/50">{mods.length}</span>
       </div>
 
-      <motion.div variants={LIST} initial="hidden" animate="visible" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      <motion.div
+        variants={LIST}
+        initial="hidden"
+        animate="visible"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
+      >
         {/* Add-new card */}
-        <button onClick={openAdd}
-          className="min-h-[150px] rounded-2xl border-2 border-dashed border-white/15 hover:border-amber-500/40 hover:bg-amber-500/[0.04] flex flex-col items-center justify-center gap-2 text-white/40 hover:text-amber-400 transition-all active:scale-95">
+        <button
+          onClick={openAdd}
+          className="min-h-[150px] rounded-2xl border-2 border-dashed border-white/15 hover:border-amber-500/40 hover:bg-amber-500/[0.04] flex flex-col items-center justify-center gap-2 text-white/40 hover:text-amber-400 transition-all active:scale-95"
+        >
           <span className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center">
             <Plus className="w-4 h-4" />
           </span>
@@ -170,10 +216,19 @@ export default function ModifierPage() {
         {mods.map(m => {
           const armed = deleteId === m.id
           return (
-            <motion.div key={m.id} variants={ITEM_VAR} className="flex flex-col rounded-2xl border bg-white/5 border-white/10 p-3 hover:border-white/20 transition-colors">
+            <motion.div
+              key={m.id}
+              variants={ITEM_VAR}
+              className="flex flex-col rounded-2xl border bg-white/5 border-white/10 p-3 hover:border-white/20 transition-colors"
+            >
               <div className="flex items-center gap-2 flex-wrap">
                 <p className="text-sm font-bold text-white">{m.name}</p>
-                <span className={cn('text-[10px] px-1.5 py-0.5 rounded-md font-medium', m.required ? 'bg-rose-500/15 text-rose-400' : 'bg-white/8 text-white/40')}>
+                <span
+                  className={cn(
+                    'text-[10px] px-1.5 py-0.5 rounded-md font-medium',
+                    m.required ? 'bg-rose-500/15 text-rose-400' : 'bg-white/8 text-white/40',
+                  )}
+                >
                   {m.required ? t.mod_required : t.mod_multi}
                 </span>
                 <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-white/8 text-white/40">
@@ -183,8 +238,12 @@ export default function ModifierPage() {
 
               <div className="mt-2.5 flex flex-1 flex-wrap gap-1.5 content-start">
                 {m.modifier_options.map(o => (
-                  <span key={o.id} className="px-2 py-1 rounded-lg bg-white/5 border border-white/8 text-[11px] text-white/60">
-                    {o.name}{o.price > 0 && <span className="text-amber-400 ms-1">+{formatPrice(Number(o.price))}</span>}
+                  <span
+                    key={o.id}
+                    className="px-2 py-1 rounded-lg bg-white/5 border border-white/8 text-[11px] text-white/60"
+                  >
+                    {o.name}
+                    {o.price > 0 && <span className="text-amber-400 ms-1">+{formatPrice(Number(o.price))}</span>}
                   </span>
                 ))}
                 {m.modifier_options.length === 0 && <span className="text-xs text-white/25">{t.mod_no_data}</span>}
@@ -194,9 +253,13 @@ export default function ModifierPage() {
 
               <div className="flex items-start justify-center gap-2 card-actions">
                 <div className="flex flex-col items-center gap-1">
-                  <button onClick={() => handleDelete(m.id)}
-                    className={cn('w-9 h-9 rounded-xl flex items-center justify-center transition-all active:scale-95',
-                      armed ? 'bg-rose-500/90 text-white' : 'bg-rose-500/15 text-rose-400 hover:bg-rose-500/25')}>
+                  <button
+                    onClick={() => handleDelete(m.id)}
+                    className={cn(
+                      'w-9 h-9 rounded-xl flex items-center justify-center transition-all active:scale-95',
+                      armed ? 'bg-rose-500/90 text-white' : 'bg-rose-500/15 text-rose-400 hover:bg-rose-500/25',
+                    )}
+                  >
                     <Trash2 className="w-4 h-4" />
                   </button>
                   <span className={cn('text-[9px] font-medium', armed ? 'text-rose-400' : 'text-white/40')}>
@@ -204,8 +267,10 @@ export default function ModifierPage() {
                   </span>
                 </div>
                 <div className="flex flex-col items-center gap-1">
-                  <button onClick={() => openEdit(m)}
-                    className="w-9 h-9 rounded-xl bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 flex items-center justify-center transition-all active:scale-95">
+                  <button
+                    onClick={() => openEdit(m)}
+                    className="w-9 h-9 rounded-xl bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 flex items-center justify-center transition-all active:scale-95"
+                  >
                     <Pencil className="w-4 h-4" />
                   </button>
                   <span className="text-[9px] font-medium text-white/40">{t.edit}</span>
@@ -214,7 +279,9 @@ export default function ModifierPage() {
             </motion.div>
           )
         })}
-        {mods.length === 0 && <div className="col-span-full text-center py-12 text-white/25 text-sm">{t.mod_no_data}</div>}
+        {mods.length === 0 && (
+          <div className="col-span-full text-center py-12 text-white/25 text-sm">{t.mod_no_data}</div>
+        )}
       </motion.div>
 
       {/* Modal */}
@@ -222,8 +289,13 @@ export default function ModifierPage() {
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="w-full max-w-md bg-[#0d1220]/95 backdrop-blur-2xl border border-white/15 rounded-3xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-5">
-              <h2 className="text-base font-semibold text-white">{editId ? `${t.edit} ${t.mod_title}` : `${t.add} ${t.mod_title}`}</h2>
-              <button onClick={() => setModal(false)} className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/50 hover:text-white transition-all active:scale-95">
+              <h2 className="text-base font-semibold text-white">
+                {editId ? `${t.edit} ${t.mod_title}` : `${t.add} ${t.mod_title}`}
+              </h2>
+              <button
+                onClick={() => setModal(false)}
+                className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/50 hover:text-white transition-all active:scale-95"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -242,14 +314,20 @@ export default function ModifierPage() {
               <div className="flex items-center justify-between p-3 bg-white/3 rounded-xl">
                 <span className="text-sm text-white/70">{t.mod_required}</span>
                 <button onClick={() => setForm(f => ({ ...f, required: !f.required }))} className="active:scale-95">
-                  {form.required ? <ToggleRight className="w-6 h-6 text-amber-400" /> : <ToggleLeft className="w-6 h-6 text-white/25" />}
+                  {form.required ? (
+                    <ToggleRight className="w-6 h-6 text-amber-400" />
+                  ) : (
+                    <ToggleLeft className="w-6 h-6 text-white/25" />
+                  )}
                 </button>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs text-white/50 mb-1.5 font-medium">Min Select</label>
-                  <input type="number" min="0"
+                  <input
+                    type="number"
+                    min="0"
                     value={form.min_select}
                     onChange={e => setForm(f => ({ ...f, min_select: parseInt(e.target.value) || 0 }))}
                     className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500/50 transition-colors"
@@ -257,7 +335,9 @@ export default function ModifierPage() {
                 </div>
                 <div>
                   <label className="block text-xs text-white/50 mb-1.5 font-medium">Max Select</label>
-                  <input type="number" min="1"
+                  <input
+                    type="number"
+                    min="1"
                     value={form.max_select}
                     onChange={e => setForm(f => ({ ...f, max_select: parseInt(e.target.value) || 1 }))}
                     className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500/50 transition-colors"
@@ -292,7 +372,9 @@ export default function ModifierPage() {
                     className="flex-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-sm text-white placeholder-white/25 focus:outline-none focus:border-amber-500/50 transition-colors"
                   />
                   <input
-                    type="number" min="0" step="0.25"
+                    type="number"
+                    min="0"
+                    step="0.25"
                     value={newOpt.price}
                     onChange={e => setNewOpt(n => ({ ...n, price: parseFloat(e.target.value) || 0 }))}
                     placeholder="+$"
@@ -309,7 +391,10 @@ export default function ModifierPage() {
             </div>
 
             <div className="flex gap-3 mt-6">
-              <button onClick={() => setModal(false)} className="flex-1 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/60 text-sm font-medium transition-all active:scale-95">
+              <button
+                onClick={() => setModal(false)}
+                className="flex-1 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/60 text-sm font-medium transition-all active:scale-95"
+              >
                 {t.cancel}
               </button>
               <button

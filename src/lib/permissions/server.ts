@@ -11,9 +11,9 @@
 import 'server-only'
 import { NextResponse } from 'next/server'
 import { requireRestaurant, type Guard } from '@/lib/api-auth'
-import { serviceClient } from '@/lib/supabase/service'
-import type { RestaurantSession } from '@/lib/session'
 import { hasPermission, type PermissionMap } from '@/lib/permissions/check'
+import type { RestaurantSession } from '@/lib/session'
+import { serviceClient } from '@/lib/supabase/service'
 
 /** Pass this instead of a permKey to require an owner session (no leaf perm covers it). */
 export const OWNER_ONLY = '@owner'
@@ -40,8 +40,7 @@ async function loadRolePermissions(roleId: string): Promise<PermissionMap | null
   return perms
 }
 
-const forbidden = () =>
-  NextResponse.json({ error: 'You do not have permission to do that.' }, { status: 403 })
+const forbidden = () => NextResponse.json({ error: 'You do not have permission to do that.' }, { status: 403 })
 
 /**
  * Require a valid restaurant session that is authorized for `permKey`.
@@ -53,10 +52,7 @@ const forbidden = () =>
  * When `restaurantId` is given the session is also bound to it (403 on mismatch).
  * On failure returns a ready-made NextResponse in `error`.
  */
-export async function requirePermission(
-  permKey: string,
-  restaurantId?: string,
-): Promise<Guard<RestaurantSession>> {
+export async function requirePermission(permKey: string, restaurantId?: string): Promise<Guard<RestaurantSession>> {
   const { session, error } = await requireRestaurant(restaurantId)
   if (error) return { session: null, error }
 

@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { serviceClient } from '@/lib/supabase/service'
-import { buildReceiptBytes, ReceiptPayload } from '@/lib/escpos'
-import { pickPrinter, activePrinters } from '@/lib/printerPurpose'
-import { gsv0 } from '@/lib/escpos/commands'
-import { packMonochrome, printableWidthPx } from '@/lib/escpos/raster'
-import { buildQrBitmap } from '@/lib/escpos/qr'
-import { printJobResponse, printErrorResponse } from '@/lib/printJobResponse'
 import sharp from 'sharp'
 import { requireRestaurant } from '@/lib/api-auth'
-import { rateLimit } from '@/lib/rate-limit'
 import { fetchableFileUrl } from '@/lib/edition'
+import { buildReceiptBytes, ReceiptPayload } from '@/lib/escpos'
+import { gsv0 } from '@/lib/escpos/commands'
+import { buildQrBitmap } from '@/lib/escpos/qr'
+import { packMonochrome, printableWidthPx } from '@/lib/escpos/raster'
+import { pickPrinter, activePrinters } from '@/lib/printerPurpose'
+import { printJobResponse, printErrorResponse } from '@/lib/printJobResponse'
+import { rateLimit } from '@/lib/rate-limit'
+import { serviceClient } from '@/lib/supabase/service'
 
 export const runtime = 'nodejs'
 
@@ -24,7 +24,7 @@ async function makeLogoBitmap(logoUrl: string, paperWidthMm: number): Promise<Ui
     const dotsPerMm = 8
     // A header badge, not a banner: cap width at ~40% of the paper and height at
     // ~22mm so a tall logo can't take over the top of the receipt.
-    const maxWidthPx  = Math.floor(paperWidthMm * dotsPerMm * 0.40)
+    const maxWidthPx = Math.floor(paperWidthMm * dotsPerMm * 0.4)
     const maxHeightPx = 180
     const res = await fetch(fetchableFileUrl(logoUrl), { signal: AbortSignal.timeout(6000) })
     if (!res.ok) return null
@@ -35,7 +35,9 @@ async function makeLogoBitmap(logoUrl: string, paperWidthMm: number): Promise<Ui
     // off-center on paper. Trim it down to the real content first.
     try {
       buf = await sharp(buf).trim().toBuffer()
-    } catch { /* uniform image or trim not applicable — use as-is */ }
+    } catch {
+      /* uniform image or trim not applicable — use as-is */
+    }
     const resized = await sharp(buf)
       .resize(maxWidthPx, maxHeightPx, { fit: 'inside', withoutEnlargement: true })
       .greyscale()
@@ -67,28 +69,28 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Too many requests' }, { status: 429 })
   }
   try {
-    const body = await req.json() as {
-      restaurantId:  string
-      tableNum:      string
-      guests?:       number
-      invoiceNum:    string
-      orderNum:      string
-      cashier:       string
-      dateStr:       string
-      timeStr:       string
-      items:         { name: string; qty: number; price: number }[]
-      subtotal:      number
-      discount:      number
-      surcharge:     number
-      tip?:          number
-      total:         number
+    const body = (await req.json()) as {
+      restaurantId: string
+      tableNum: string
+      guests?: number
+      invoiceNum: string
+      orderNum: string
+      cashier: string
+      dateStr: string
+      timeStr: string
+      items: { name: string; qty: number; price: number }[]
+      subtotal: number
+      discount: number
+      surcharge: number
+      tip?: number
+      total: number
       paymentMethod: string
       paymentMethodType?: string | null
-      amountPaid:    number
-      change:        number
-      note?:         string | null
-      mode?:         'receipt' | 'payment'
-      qrUrl?:        string | null
+      amountPaid: number
+      change: number
+      note?: string | null
+      mode?: 'receipt' | 'payment'
+      qrUrl?: string | null
     }
 
     const { restaurantId } = body
@@ -100,71 +102,80 @@ export async function POST(req: NextRequest) {
 
     // A reprint of an old invoice (mode 'receipt') prefers a dedicated
     // "Invoice Reprint" printer; a live payment always goes to the receipt one.
-    const printer = pickPrinter(
-      printerRows,
-      body.mode === 'receipt' ? ['reprint', 'receipt'] : ['receipt'],
-    )
+    const printer = pickPrinter(printerRows, body.mode === 'receipt' ? ['reprint', 'receipt'] : ['receipt'])
 
     if (!printer) {
       return NextResponse.json(
         { ok: false, error: 'No active receipt printer configured. Add one in Settings → Device → Printers.' },
-        { status: 404 }
+        { status: 404 },
       )
     }
 
     const [{ data: rs }, { data: rest }, { data: currency }] = await Promise.all([
       supabase.from('receipt_settings').select('*').eq('restaurant_id', restaurantId).maybeSingle(),
       supabase.from('restaurants').select('name').eq('id', restaurantId).maybeSingle(),
-      supabase.from('currencies').select('symbol, decimal_places').eq('restaurant_id', restaurantId).eq('is_default', true).maybeSingle(),
+      supabase
+        .from('currencies')
+        .select('symbol, decimal_places')
+        .eq('restaurant_id', restaurantId)
+        .eq('is_default', true)
+        .maybeSingle(),
     ])
 
     const rsAny = rs as Record<string, unknown> | null
-    const p = printer as { name: string; connection_type: string; ip_address?: string; port?: number; bt_address?: string; paper_width?: number }
+    const p = printer as {
+      name: string
+      connection_type: string
+      ip_address?: string
+      port?: number
+      bt_address?: string
+      paper_width?: number
+    }
     const paperWidth = p.paper_width ?? 80
     const logoUrl = (rsAny?.logo_url as string | null) ?? null
-    const qrUrl   = body.mode !== 'payment' ? ((rsAny?.qr_url as string | null) ?? null) : null
+    const qrUrl = body.mode !== 'payment' ? ((rsAny?.qr_url as string | null) ?? null) : null
 
     const [logoBitmap, qrBitmap] = await Promise.all([
       logoUrl ? makeLogoBitmap(logoUrl, paperWidth) : Promise.resolve(null),
-      qrUrl   ? buildQrBitmap(qrUrl, paperWidth, 0.40, 2) : null,
+      qrUrl ? buildQrBitmap(qrUrl, paperWidth, 0.4, 2) : null,
     ])
 
     const payload: ReceiptPayload = {
       restaurantName: (rsAny?.shop_name as string) || (rest as { name?: string } | null)?.name || 'Restaurant',
-      address:        (rsAny?.address        as string | null) ?? null,
-      phone:          (rsAny?.phone          as string | null) ?? null,
-      thankYouMsg:    (rsAny?.thank_you_msg  as string)       ?? 'Thank you for your visit!',
+      address: (rsAny?.address as string | null) ?? null,
+      phone: (rsAny?.phone as string | null) ?? null,
+      thankYouMsg: (rsAny?.thank_you_msg as string) ?? 'Thank you for your visit!',
       // Same source of truth as the rest of the app (useDefaultCurrency) — not
       // the separate receipt_settings.currency_symbol text field, which drifts
       // out of sync whenever the restaurant's default currency changes.
       currencySymbol: (currency?.symbol as string | undefined) || (rsAny?.currency_symbol as string) || '',
-      decimalPlaces:  (currency?.decimal_places as number | undefined) ?? 0,
-      poweredBy:      (rsAny?.phone          as string | null) ?? null,
+      decimalPlaces: (currency?.decimal_places as number | undefined) ?? 0,
+      poweredBy: (rsAny?.phone as string | null) ?? null,
       // Kurdish receipts are raster-rendered (buildKurdishReceiptBytes) so they
       // print correctly even without an Arabic font ROM — see raster.ts.
-      language:       (rsAny?.language as string) === 'en' ? 'en' : 'ku',
-      showWarning:    (rsAny?.show_warning as boolean | undefined) ?? false,
-      warningMsg:     (rsAny?.warning_msg  as string | null)       ?? null,
+      language: (rsAny?.language as string) === 'en' ? 'en' : 'ku',
+      showWarning: (rsAny?.show_warning as boolean | undefined) ?? false,
+      warningMsg: (rsAny?.warning_msg as string | null) ?? null,
       paperWidth,
-      tableNum:       body.tableNum,
-      guests:         body.guests,
-      invoiceNum:     body.invoiceNum,
-      orderNum:       body.orderNum,
-      cashier:        body.cashier,
-      dateStr:        body.dateStr,
-      timeStr:        body.timeStr,
-      items:          body.items,
-      subtotal:       body.subtotal,
-      discount:       body.discount,
-      surcharge:      body.surcharge,
-      tip:            body.tip ?? 0,
-      total:          body.total,
-      paymentMethod:  body.paymentMethod,
+      tableNum: body.tableNum,
+      guests: body.guests,
+      invoiceNum: body.invoiceNum,
+      orderNum: body.orderNum,
+      cashier: body.cashier,
+      dateStr: body.dateStr,
+      timeStr: body.timeStr,
+      items: body.items,
+      subtotal: body.subtotal,
+      discount: body.discount,
+      surcharge: body.surcharge,
+      tip: body.tip ?? 0,
+      total: body.total,
+      paymentMethod: body.paymentMethod,
       paymentMethodType: body.paymentMethodType ?? null,
-      amountPaid:     body.amountPaid,
-      change:         body.change,
-      note:           body.note,
-      mode:           body.mode ?? 'payment',
+      amountPaid: body.amountPaid,
+      change: body.change,
+      note: body.note,
+      mode: body.mode ?? 'payment',
       logoBitmap,
       qrBitmap,
     }

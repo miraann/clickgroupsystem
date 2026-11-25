@@ -30,6 +30,6 @@ export function useDiscounts(restaurantId: string | null) {
       revalidateOnFocus: false,
       dedupingInterval: 60_000,
       keepPreviousData: true,
-    }
+    },
   )
 }

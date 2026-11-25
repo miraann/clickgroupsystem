@@ -10,14 +10,20 @@ import { gsv0 } from './commands'
  * Receipt footer QR: 0.40 / 2. Table menu QR (print/table-qr): 0.70 / 3, big
  * enough to scan easily off a ticket.
  */
-export function buildQrBitmap(text: string, paperWidthMm: number, widthRatio: number, minScale: number): Uint8Array | null {
+export function buildQrBitmap(
+  text: string,
+  paperWidthMm: number,
+  widthRatio: number,
+  minScale: number,
+): Uint8Array | null {
   try {
     const qr = QRCode.create(text, { errorCorrectionLevel: 'M' })
     const modules = qr.modules
     const size = modules.size
     const maxPx = Math.floor(paperWidthMm * 8 * widthRatio)
     const scale = Math.max(minScale, Math.floor(maxPx / size))
-    const W = size * scale, H = size * scale
+    const W = size * scale,
+      H = size * scale
     const bytesPerRow = Math.ceil(W / 8)
     const packed = new Uint8Array(bytesPerRow * H)
     for (let row = 0; row < size; row++) {

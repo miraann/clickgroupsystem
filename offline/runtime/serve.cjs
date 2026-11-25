@@ -9,11 +9,13 @@
 const path = require('node:path')
 const { startBackend, loadConfig } = require('./index.cjs')
 const postgres = require('./postgres.cjs')
-const backup   = require('./backup.cjs')
+const backup = require('./backup.cjs')
 
 const DAY = 24 * 3600 * 1000
-const send = (m) => { if (process.connected) process.send(m) }
-const log  = (message) => {
+const send = m => {
+  if (process.connected) process.send(m)
+}
+const log = message => {
   const line = `${new Date().toISOString()} ${message}`
   console.log(line)
   send({ type: 'log', message })
@@ -23,8 +25,8 @@ const cfg = loadConfig({ dataDir: process.env.CG_DATA_DIR, vendorDir: process.en
 if (process.env.CG_BACKUP_DIR) cfg.backupDir = process.env.CG_BACKUP_DIR
 
 let backend = null
-let busy = Promise.resolve()          // one stop / restore / backup at a time
-const queue = (fn) => (busy = busy.then(fn, fn))
+let busy = Promise.resolve() // one stop / restore / backup at a time
+const queue = fn => (busy = busy.then(fn, fn))
 
 // A backup a day, checked hourly, so a PC that runs for weeks still gets one
 // and a PC switched on each morning gets one shortly after start.
@@ -36,13 +38,18 @@ async function dailyBackup() {
 }
 
 async function stop() {
-  if (backend) { await backend.stop(); backend = null }
+  if (backend) {
+    await backend.stop()
+    backend = null
+  }
 }
 
 async function handle(m) {
   switch (m.type) {
-    case 'backup':       return backup.backupNow(cfg)
-    case 'list-backups': return { dir: backup.backupDir(cfg), backups: backup.listBackups(cfg) }
+    case 'backup':
+      return backup.backupNow(cfg)
+    case 'list-backups':
+      return { dir: backup.backupDir(cfg), backups: backup.listBackups(cfg) }
     case 'restore': {
       // Close every connection to the database, swap the data, start again.
       await stop()
@@ -62,15 +69,23 @@ async function handle(m) {
   }
 }
 
-process.on('message', (m) => {
+process.on('message', m => {
   queue(async () => {
-    try { send({ id: m.id, ok: true, result: await handle(m) }) }
-    catch (e) { send({ id: m.id, ok: false, error: e.message }) }
+    try {
+      send({ id: m.id, ok: true, result: await handle(m) })
+    } catch (e) {
+      send({ id: m.id, ok: false, error: e.message })
+    }
   })
 })
 
 // The app went away without saying stop (crash, killed): shut down cleanly anyway.
-process.on('disconnect', () => queue(async () => { await stop(); process.exit(0) }))
+process.on('disconnect', () =>
+  queue(async () => {
+    await stop()
+    process.exit(0)
+  }),
+)
 
 ;(async () => {
   try {
@@ -81,7 +96,10 @@ process.on('disconnect', () => queue(async () => { await stop(); process.exit(0)
     process.exitCode = 1
     return
   }
-  const timer = setInterval(() => queue(() => dailyBackup().catch(e => log(`[backup] failed: ${e.message}`))), 3600 * 1000)
+  const timer = setInterval(
+    () => queue(() => dailyBackup().catch(e => log(`[backup] failed: ${e.message}`))),
+    3600 * 1000,
+  )
   timer.unref()
   // First check a minute after start, out of the way of the morning rush.
   setTimeout(() => queue(() => dailyBackup().catch(e => log(`[backup] failed: ${e.message}`))), 60 * 1000).unref()

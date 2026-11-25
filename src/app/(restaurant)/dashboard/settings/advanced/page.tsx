@@ -1,28 +1,43 @@
 'use client'
-import { useState, useEffect, useMemo } from 'react'
 import { motion, AnimatePresence, type Variants } from 'framer-motion'
 import {
-  Settings2, Wifi, WifiOff, Download, Trash2,
-  RefreshCw, Check, Loader2, UtensilsCrossed,
-  CreditCard, LayoutDashboard, Clock, AlertCircle,
-  Upload, Inbox, X,
+  Settings2,
+  Wifi,
+  WifiOff,
+  Download,
+  Trash2,
+  RefreshCw,
+  Check,
+  Loader2,
+  UtensilsCrossed,
+  CreditCard,
+  LayoutDashboard,
+  Clock,
+  AlertCircle,
+  Upload,
+  Inbox,
+  X,
 } from 'lucide-react'
-import { cn } from '@/lib/utils'
-import { useLanguage } from '@/lib/i18n/LanguageContext'
-import { createClient } from '@/lib/supabase/client'
-import {
-  getRuntime, getCurrentVersion, checkForUpdate, downloadUpdate, installUpdate,
-  subscribeUpdateEvents, CASHIER_APK_URL, type AppRuntime,
-} from '@/lib/appUpdate'
-import { useRestaurantSettings } from '@/hooks/useRestaurantSettings'
-import { IS_OFFLINE_EDITION } from '@/lib/edition'
+import { useState, useEffect, useMemo } from 'react'
 import { OfflineEditionCard } from '@/components/offline/OfflineEditionCard'
 import { SaveButton } from '@/components/ui/SaveButton'
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch'
+import { useRestaurantSettings } from '@/hooks/useRestaurantSettings'
 import {
-  getQueue, clearQueue, dequeueOrder, syncAllQueued,
-  type QueuedOrder,
-} from '@/lib/offlineQueue'
+  getRuntime,
+  getCurrentVersion,
+  checkForUpdate,
+  downloadUpdate,
+  installUpdate,
+  subscribeUpdateEvents,
+  CASHIER_APK_URL,
+  type AppRuntime,
+} from '@/lib/appUpdate'
+import { IS_OFFLINE_EDITION } from '@/lib/edition'
+import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { getQueue, clearQueue, dequeueOrder, syncAllQueued, type QueuedOrder } from '@/lib/offlineQueue'
+import { createClient } from '@/lib/supabase/client'
+import { cn } from '@/lib/utils'
 
 // ── Types ────────────────────────────────────────────────────────
 interface AdvancedSettings {
@@ -33,28 +48,52 @@ const DEFAULTS: AdvancedSettings = {
 }
 
 interface CacheEntry {
-  key:       string
-  labelKey:  'adv_cache_menu_cats' | 'adv_cache_menu_items' | 'adv_cache_payment' | 'adv_cache_tables'
-  icon:      React.ReactNode
-  color:     string
-  countKey:  string
+  key: string
+  labelKey: 'adv_cache_menu_cats' | 'adv_cache_menu_items' | 'adv_cache_payment' | 'adv_cache_tables'
+  icon: React.ReactNode
+  color: string
+  countKey: string
 }
 
 const CACHE_ENTRIES: CacheEntry[] = [
-  { key: 'offline_menu_categories', labelKey: 'adv_cache_menu_cats',  icon: <UtensilsCrossed className="w-4 h-4" />, color: 'text-amber-400  bg-amber-500/15  border-amber-500/20',  countKey: 'categories' },
-  { key: 'offline_menu_items',      labelKey: 'adv_cache_menu_items', icon: <UtensilsCrossed className="w-4 h-4" />, color: 'text-emerald-400 bg-emerald-500/15 border-emerald-500/20', countKey: 'items'      },
-  { key: 'offline_payment_methods', labelKey: 'adv_cache_payment',    icon: <CreditCard      className="w-4 h-4" />, color: 'text-indigo-400 bg-indigo-500/15 border-indigo-500/20',  countKey: 'payment'    },
-  { key: 'offline_tables',          labelKey: 'adv_cache_tables',     icon: <LayoutDashboard className="w-4 h-4" />, color: 'text-violet-400 bg-violet-500/15 border-violet-500/20',  countKey: 'tables'     },
+  {
+    key: 'offline_menu_categories',
+    labelKey: 'adv_cache_menu_cats',
+    icon: <UtensilsCrossed className="w-4 h-4" />,
+    color: 'text-amber-400  bg-amber-500/15  border-amber-500/20',
+    countKey: 'categories',
+  },
+  {
+    key: 'offline_menu_items',
+    labelKey: 'adv_cache_menu_items',
+    icon: <UtensilsCrossed className="w-4 h-4" />,
+    color: 'text-emerald-400 bg-emerald-500/15 border-emerald-500/20',
+    countKey: 'items',
+  },
+  {
+    key: 'offline_payment_methods',
+    labelKey: 'adv_cache_payment',
+    icon: <CreditCard className="w-4 h-4" />,
+    color: 'text-indigo-400 bg-indigo-500/15 border-indigo-500/20',
+    countKey: 'payment',
+  },
+  {
+    key: 'offline_tables',
+    labelKey: 'adv_cache_tables',
+    icon: <LayoutDashboard className="w-4 h-4" />,
+    color: 'text-violet-400 bg-violet-500/15 border-violet-500/20',
+    countKey: 'tables',
+  },
 ]
 
 // ── Animation ────────────────────────────────────────────────────
 const CONTAINER: Variants = {
   hidden: {},
-  show:   { transition: { staggerChildren: 0.07 } },
+  show: { transition: { staggerChildren: 0.07 } },
 }
 const ITEM: Variants = {
   hidden: { opacity: 0, y: 16 },
-  show:   { opacity: 1, y: 0, transition: { duration: 0.4, ease: 'circOut' as const } },
+  show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: 'circOut' as const } },
 }
 
 // ── Helper: read a cached dataset from localStorage ───────────────
@@ -85,33 +124,48 @@ function AppUpdateCard() {
   const { t } = useLanguage()
   const [runtime, setRuntime] = useState<AppRuntime>('web')
   const [version, setVersion] = useState('—')
-  const [phase,   setPhase]   = useState<UpdPhase>('idle')
-  const [latest,  setLatest]  = useState<string | null>(null)
-  const [notes,   setNotes]   = useState<string | null>(null)
-  const [url,     setUrl]     = useState<string | null>(null)
+  const [phase, setPhase] = useState<UpdPhase>('idle')
+  const [latest, setLatest] = useState<string | null>(null)
+  const [notes, setNotes] = useState<string | null>(null)
+  const [url, setUrl] = useState<string | null>(null)
   const [percent, setPercent] = useState(0)
   // Legacy APK with no native Updater plugin — can't self-install, so the
   // download button just opens the APK in the browser.
-  const [manual,  setManual]  = useState(false)
+  const [manual, setManual] = useState(false)
 
   useEffect(() => {
     setRuntime(getRuntime())
-    getCurrentVersion().then(setVersion).catch(() => {})
+    getCurrentVersion()
+      .then(setVersion)
+      .catch(() => {})
   }, [])
 
   // Electron pushes progress / lifecycle events from electron-updater
-  useEffect(() => subscribeUpdateEvents(e => {
-    if      (e.type === 'progress')          { setPhase('downloading'); setPercent(Math.round(e.percent ?? 0)) }
-    else if (e.type === 'update-downloaded') { setPhase('ready') }
-    else if (e.type === 'update-available')  { setPhase('available'); if (e.version) setLatest(e.version) }
-    else if (e.type === 'error')             { setPhase('error') }
-  }), [])
+  useEffect(
+    () =>
+      subscribeUpdateEvents(e => {
+        if (e.type === 'progress') {
+          setPhase('downloading')
+          setPercent(Math.round(e.percent ?? 0))
+        } else if (e.type === 'update-downloaded') {
+          setPhase('ready')
+        } else if (e.type === 'update-available') {
+          setPhase('available')
+          if (e.version) setLatest(e.version)
+        } else if (e.type === 'error') {
+          setPhase('error')
+        }
+      }),
+    [],
+  )
 
   const check = async () => {
     setPhase('checking')
     try {
       const info = await checkForUpdate()
-      setLatest(info.latest); setNotes(info.notes); setUrl(info.url)
+      setLatest(info.latest)
+      setNotes(info.notes)
+      setUrl(info.url)
       setManual(!!info.pluginMissing)
       setPhase(info.available ? 'available' : 'uptodate')
     } catch {
@@ -126,10 +180,11 @@ function AppUpdateCard() {
       if (url) window.open(url, '_blank', 'noopener,noreferrer')
       return
     }
-    setPhase('downloading'); setPercent(0)
+    setPhase('downloading')
+    setPercent(0)
     try {
       await downloadUpdate(url, p => setPercent(Math.round(p)))
-      if (getRuntime() === 'android') setPhase('idle')   // OS installer took over
+      if (getRuntime() === 'android') setPhase('idle') // OS installer took over
     } catch (e) {
       const msg = e instanceof Error ? e.message : ''
       setPhase(/perm|install|unknown/i.test(msg) ? 'perm' : 'error')
@@ -139,7 +194,10 @@ function AppUpdateCard() {
   const busy = phase === 'checking' || phase === 'downloading'
 
   return (
-    <motion.div variants={ITEM} className="rounded-2xl border border-white/10 bg-white/3 backdrop-blur-xl overflow-hidden">
+    <motion.div
+      variants={ITEM}
+      className="rounded-2xl border border-white/10 bg-white/3 backdrop-blur-xl overflow-hidden"
+    >
       <div className="px-5 py-4 border-b border-white/8 flex items-center gap-3">
         <RefreshCw className="w-4 h-4 text-sky-400" />
         <p className="text-sm font-semibold text-white">{t.upd_title}</p>
@@ -161,13 +219,21 @@ function AppUpdateCard() {
         ) : (
           <div className="space-y-3">
             <div className="flex items-center gap-3 flex-wrap">
-              {(phase === 'idle' || phase === 'uptodate' || phase === 'error' || phase === 'checking' || phase === 'perm') && (
+              {(phase === 'idle' ||
+                phase === 'uptodate' ||
+                phase === 'error' ||
+                phase === 'checking' ||
+                phase === 'perm') && (
                 <button
                   onClick={check}
                   disabled={busy}
                   className="flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-500/15 border border-sky-500/25 text-sky-400 text-sm font-medium hover:bg-sky-500/25 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {phase === 'checking' ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+                  {phase === 'checking' ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <RefreshCw className="w-4 h-4" />
+                  )}
                   {phase === 'checking' ? t.upd_checking : t.upd_check}
                 </button>
               )}
@@ -255,28 +321,33 @@ function AppUpdateCard() {
 export default function AdvancedPage() {
   const { t } = useLanguage()
   const supabase = useMemo(() => createClient(), [])
-  const { restaurantId, settings, setSettings, loading, saveState, save } =
-    useRestaurantSettings<AdvancedSettings>(DEFAULTS, '@owner')
+  const { restaurantId, settings, setSettings, loading, saveState, save } = useRestaurantSettings<AdvancedSettings>(
+    DEFAULTS,
+    '@owner',
+  )
 
-  const [isOnline,     setIsOnline]     = useState(true)
-  const [caching,      setCaching]      = useState(false)
-  const [cacheResult,  setCacheResult]  = useState<string | null>(null)
-  const [clearing,     setClearing]     = useState(false)
-  const [cacheStats,   setCacheStats]   = useState<Record<string, { count: number; cachedAt: string | null }>>({})
+  const [isOnline, setIsOnline] = useState(true)
+  const [caching, setCaching] = useState(false)
+  const [cacheResult, setCacheResult] = useState<string | null>(null)
+  const [clearing, setClearing] = useState(false)
+  const [cacheStats, setCacheStats] = useState<Record<string, { count: number; cachedAt: string | null }>>({})
   const [queuedOrders, setQueuedOrders] = useState<QueuedOrder[]>([])
   const [syncingQueue, setSyncingQueue] = useState(false)
-  const [syncResult,   setSyncResult]   = useState<string | null>(null)
+  const [syncResult, setSyncResult] = useState<string | null>(null)
 
   const refreshQueue = () => setQueuedOrders(getQueue())
 
   // Online/offline detection
   useEffect(() => {
     setIsOnline(navigator.onLine)
-    const on  = () => setIsOnline(true)
+    const on = () => setIsOnline(true)
     const off = () => setIsOnline(false)
-    window.addEventListener('online',  on)
+    window.addEventListener('online', on)
     window.addEventListener('offline', off)
-    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off) }
+    return () => {
+      window.removeEventListener('online', on)
+      window.removeEventListener('offline', off)
+    }
   }, [])
 
   // Read cache stats from localStorage
@@ -285,14 +356,18 @@ export default function AdvancedPage() {
     for (const entry of CACHE_ENTRIES) stats[entry.key] = readCache(entry.key)
     setCacheStats(stats)
   }
-  useEffect(() => { refreshCacheStats(); refreshQueue() }, [])
+  useEffect(() => {
+    refreshCacheStats()
+    refreshQueue()
+  }, [])
 
   const totalCached = Object.values(cacheStats).reduce((s, v) => s + v.count, 0)
-  const lastSync    = Object.values(cacheStats)
-    .map(v => v.cachedAt)
-    .filter(Boolean)
-    .sort()
-    .at(-1) ?? null
+  const lastSync =
+    Object.values(cacheStats)
+      .map(v => v.cachedAt)
+      .filter(Boolean)
+      .sort()
+      .at(-1) ?? null
 
   // ── Pre-cache data ──────────────────────────────────────────────
   const handlePrecache = async () => {
@@ -304,16 +379,19 @@ export default function AdvancedPage() {
 
     const [cats, items, payments, tables] = await Promise.all([
       supabase.from('menu_categories').select('*').eq('restaurant_id', restaurantId),
-      supabase.from('menu_items').select('id,name,price,category_id,description,image_url,active').eq('restaurant_id', restaurantId),
+      supabase
+        .from('menu_items')
+        .select('id,name,price,category_id,description,image_url,active')
+        .eq('restaurant_id', restaurantId),
       supabase.from('payment_methods').select('*').eq('restaurant_id', restaurantId),
       supabase.from('tables').select('*').eq('restaurant_id', restaurantId),
     ])
 
     const saves: [string, unknown[]][] = [
-      ['offline_menu_categories', cats.data     ?? []],
-      ['offline_menu_items',      items.data    ?? []],
+      ['offline_menu_categories', cats.data ?? []],
+      ['offline_menu_items', items.data ?? []],
       ['offline_payment_methods', payments.data ?? []],
-      ['offline_tables',          tables.data   ?? []],
+      ['offline_tables', tables.data ?? []],
     ]
     for (const [key, data] of saves) {
       localStorage.setItem(key, JSON.stringify({ data, cached_at: now }))
@@ -324,7 +402,7 @@ export default function AdvancedPage() {
       const channel = new MessageChannel()
       navigator.serviceWorker.controller.postMessage(
         { type: 'PRECACHE_URLS', urls: ['/dashboard', `/pos/${localStorage.getItem('restaurant_slug') ?? ''}/login`] },
-        [channel.port2]
+        [channel.port2],
       )
     }
 
@@ -356,13 +434,18 @@ export default function AdvancedPage() {
   // ── Queue sync ──────────────────────────────────────────────────
   const handleSyncQueue = async () => {
     if (!isOnline || syncingQueue) return
-    setSyncingQueue(true); setSyncResult(null)
+    setSyncingQueue(true)
+    setSyncResult(null)
     const { synced, failed } = await syncAllQueued(supabase)
     refreshQueue()
     setSyncingQueue(false)
-    setSyncResult(synced > 0
-      ? `${synced} order${synced > 1 ? 's' : ''} synced${failed > 0 ? `, ${failed} failed` : ''}`
-      : failed > 0 ? `${failed} order${failed > 1 ? 's' : ''} failed to sync` : 'Nothing to sync')
+    setSyncResult(
+      synced > 0
+        ? `${synced} order${synced > 1 ? 's' : ''} synced${failed > 0 ? `, ${failed} failed` : ''}`
+        : failed > 0
+          ? `${failed} order${failed > 1 ? 's' : ''} failed to sync`
+          : 'Nothing to sync',
+    )
     setTimeout(() => setSyncResult(null), 5000)
   }
 
@@ -376,15 +459,17 @@ export default function AdvancedPage() {
     refreshQueue()
   }
 
-  if (loading) return (
-    <div className="max-w-2xl space-y-5 animate-pulse">
-      {[1, 2, 3].map(i => <div key={i} className="h-28 rounded-2xl bg-white/5" />)}
-    </div>
-  )
+  if (loading)
+    return (
+      <div className="max-w-2xl space-y-5 animate-pulse">
+        {[1, 2, 3].map(i => (
+          <div key={i} className="h-28 rounded-2xl bg-white/5" />
+        ))}
+      </div>
+    )
 
   return (
     <motion.div variants={CONTAINER} initial="hidden" animate="show" className="max-w-2xl space-y-6 pb-10">
-
       {/* Header */}
       <motion.div variants={ITEM} className="flex items-start gap-4">
         <div className="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/25 flex items-center justify-center shrink-0">
@@ -400,20 +485,31 @@ export default function AdvancedPage() {
 
       {/* Connection status banner */}
       <motion.div variants={ITEM}>
-        <div className={cn(
-          'flex items-center gap-3 px-4 py-3 rounded-xl border text-sm font-medium transition-all',
-          isOnline
-            ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
-            : 'bg-rose-500/10 border-rose-500/20 text-rose-400'
-        )}>
-          {isOnline
-            ? <><Wifi className="w-4 h-4" /> {t.adv_online}</>
-            : <><WifiOff className="w-4 h-4" /> {t.adv_offline}</>}
+        <div
+          className={cn(
+            'flex items-center gap-3 px-4 py-3 rounded-xl border text-sm font-medium transition-all',
+            isOnline
+              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
+              : 'bg-rose-500/10 border-rose-500/20 text-rose-400',
+          )}
+        >
+          {isOnline ? (
+            <>
+              <Wifi className="w-4 h-4" /> {t.adv_online}
+            </>
+          ) : (
+            <>
+              <WifiOff className="w-4 h-4" /> {t.adv_offline}
+            </>
+          )}
         </div>
       </motion.div>
 
       {/* Offline Mode */}
-      <motion.div variants={ITEM} className="rounded-2xl border border-white/10 bg-white/3 backdrop-blur-xl overflow-hidden">
+      <motion.div
+        variants={ITEM}
+        className="rounded-2xl border border-white/10 bg-white/3 backdrop-blur-xl overflow-hidden"
+      >
         <div className="px-5 py-4 border-b border-white/8 flex items-center gap-3">
           <WifiOff className="w-4 h-4 text-rose-400" />
           <p className="text-sm font-semibold text-white">{t.adv_offline_mode}</p>
@@ -424,9 +520,7 @@ export default function AdvancedPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-white/70">{t.adv_enable_offline}</p>
-              <p className="text-xs text-white/35 mt-0.5">
-                {t.adv_enable_offline_desc}
-              </p>
+              <p className="text-xs text-white/35 mt-0.5">{t.adv_enable_offline_desc}</p>
             </div>
             <ToggleSwitch
               on={settings.offline_mode_enabled}
@@ -449,7 +543,10 @@ export default function AdvancedPage() {
                   {CACHE_ENTRIES.map(entry => {
                     const stat = cacheStats[entry.key]
                     return (
-                      <div key={entry.key} className={cn('rounded-xl border px-3 py-2.5 flex items-center gap-2.5', entry.color)}>
+                      <div
+                        key={entry.key}
+                        className={cn('rounded-xl border px-3 py-2.5 flex items-center gap-2.5', entry.color)}
+                      >
                         {entry.icon}
                         <div>
                           <p className="text-sm font-bold text-white leading-none">{stat?.count ?? 0}</p>
@@ -464,16 +561,18 @@ export default function AdvancedPage() {
                 <div className="flex items-center gap-2 text-xs text-white/35">
                   <Clock className="w-3.5 h-3.5" />
                   {t.adv_last_synced} <span className="text-white/55">{formatTime(lastSync)}</span>
-                  {totalCached > 0 && <span className="ml-auto text-white/30">{t.adv_records_cached.replace('{n}', totalCached.toLocaleString())}</span>}
+                  {totalCached > 0 && (
+                    <span className="ml-auto text-white/30">
+                      {t.adv_records_cached.replace('{n}', totalCached.toLocaleString())}
+                    </span>
+                  )}
                 </div>
 
                 {/* Offline note */}
                 {totalCached === 0 && (
                   <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-500/8 border border-amber-500/15">
                     <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                    <p className="text-xs text-amber-400/80 leading-relaxed">
-                      {t.adv_no_data_cached}
-                    </p>
+                    <p className="text-xs text-amber-400/80 leading-relaxed">{t.adv_no_data_cached}</p>
                   </div>
                 )}
 
@@ -542,17 +641,28 @@ export default function AdvancedPage() {
               <RefreshCw className="w-3.5 h-3.5" /> {t.adv_how_it_works}
             </p>
             <ul className="space-y-1.5 text-xs text-white/45 leading-relaxed list-none">
-              <li className="flex items-start gap-2"><span className="text-rose-400 mt-0.5">•</span> {t.adv_how_1}</li>
-              <li className="flex items-start gap-2"><span className="text-rose-400 mt-0.5">•</span> {t.adv_how_2}</li>
-              <li className="flex items-start gap-2"><span className="text-rose-400 mt-0.5">•</span> {t.adv_how_3}</li>
-              <li className="flex items-start gap-2"><span className="text-rose-400 mt-0.5">•</span> {t.adv_how_4}</li>
+              <li className="flex items-start gap-2">
+                <span className="text-rose-400 mt-0.5">•</span> {t.adv_how_1}
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="text-rose-400 mt-0.5">•</span> {t.adv_how_2}
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="text-rose-400 mt-0.5">•</span> {t.adv_how_3}
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="text-rose-400 mt-0.5">•</span> {t.adv_how_4}
+              </li>
             </ul>
           </motion.div>
         )}
       </AnimatePresence>
 
       {/* Order Queue */}
-      <motion.div variants={ITEM} className="rounded-2xl border border-white/10 bg-white/3 backdrop-blur-xl overflow-hidden">
+      <motion.div
+        variants={ITEM}
+        className="rounded-2xl border border-white/10 bg-white/3 backdrop-blur-xl overflow-hidden"
+      >
         <div className="px-5 py-4 border-b border-white/8 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Inbox className="w-4 h-4 text-amber-400" />
@@ -572,10 +682,14 @@ export default function AdvancedPage() {
             <>
               <div className="space-y-2">
                 {queuedOrders.map(order => (
-                  <div key={order.local_id} className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-amber-500/5 border border-amber-500/15">
+                  <div
+                    key={order.local_id}
+                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-amber-500/5 border border-amber-500/15"
+                  >
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-white/80">
-                        {t.adv_table} {order.table_label} &mdash; {order.items.length} {order.items.length !== 1 ? t.adv_item_many : t.adv_item_one}
+                        {t.adv_table} {order.table_label} &mdash; {order.items.length}{' '}
+                        {order.items.length !== 1 ? t.adv_item_many : t.adv_item_one}
                         {order.staff_name && <span className="text-white/35"> · {order.staff_name}</span>}
                       </p>
                       <p className="text-xs text-white/35 mt-0.5">{formatTime(order.queued_at)}</p>
@@ -641,14 +755,23 @@ export default function AdvancedPage() {
       <motion.div variants={ITEM} className="rounded-2xl border border-white/8 bg-white/2 px-5 py-4 space-y-3">
         <p className="text-xs font-semibold text-white/25 uppercase tracking-widest">{t.adv_coming_soon}</p>
         <div className="flex flex-wrap gap-2">
-          {[t.adv_cs_api_keys, t.adv_cs_webhooks, t.adv_cs_integrations, t.adv_cs_accounting, t.adv_cs_feature_flags, t.adv_cs_audit_export].map(f => (
-            <span key={f} className="inline-flex items-center px-3 py-1.5 rounded-lg border bg-white/4 border-white/8 text-xs font-medium text-white/35">
+          {[
+            t.adv_cs_api_keys,
+            t.adv_cs_webhooks,
+            t.adv_cs_integrations,
+            t.adv_cs_accounting,
+            t.adv_cs_feature_flags,
+            t.adv_cs_audit_export,
+          ].map(f => (
+            <span
+              key={f}
+              className="inline-flex items-center px-3 py-1.5 rounded-lg border bg-white/4 border-white/8 text-xs font-medium text-white/35"
+            >
               {f}
             </span>
           ))}
         </div>
       </motion.div>
-
     </motion.div>
   )
 }

@@ -22,7 +22,7 @@ export type SaveState = 'idle' | 'saving' | 'saved' | 'error'
 export function useRestaurantSettings<T extends object>(defaults: T, permKey?: string) {
   const { restaurant, loading: restLoading, revalidate } = useRestaurant()
 
-  const [settings,  setSettings]  = useState<T>(defaults)
+  const [settings, setSettings] = useState<T>(defaults)
   const [saveState, setSaveState] = useState<SaveState>('idle')
 
   const restaurantId = restaurant?.id ?? null
@@ -38,22 +38,25 @@ export function useRestaurantSettings<T extends object>(defaults: T, permKey?: s
   // ── Internal: guarded server write ─────────────────────────
   // The route re-reads + merges the JSON blob server-side (so concurrent writes
   // don't clobber untouched keys) and enforces `permKey`.
-  const pushToDb = useCallback(async (patch: Record<string, unknown>): Promise<Error | null> => {
-    if (!restaurantId) return null
-    try {
-      const res = await fetch('/api/settings/restaurant', {
-        method:  'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ patch, permKey: permKey ?? '@owner' }),
-      })
-      const json = await res.json().catch(() => ({}))
-      if (!res.ok) return new Error(json?.error ?? 'Save failed')
-      mutateRestaurant(restaurantId, { settings: json.settings })
-      return null
-    } catch (e) {
-      return e instanceof Error ? e : new Error('Save failed')
-    }
-  }, [restaurantId, permKey])
+  const pushToDb = useCallback(
+    async (patch: Record<string, unknown>): Promise<Error | null> => {
+      if (!restaurantId) return null
+      try {
+        const res = await fetch('/api/settings/restaurant', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ patch, permKey: permKey ?? '@owner' }),
+        })
+        const json = await res.json().catch(() => ({}))
+        if (!res.ok) return new Error(json?.error ?? 'Save failed')
+        mutateRestaurant(restaurantId, { settings: json.settings })
+        return null
+      } catch (e) {
+        return e instanceof Error ? e : new Error('Save failed')
+      }
+    },
+    [restaurantId, permKey],
+  )
 
   // ── Save all current settings ────────────────────────────────
   const save = useCallback(async () => {
@@ -69,10 +72,13 @@ export function useRestaurantSettings<T extends object>(defaults: T, permKey?: s
   }, [pushToDb, settings])
 
   // ── Auto-save a partial patch (for toggles) ──────────────────
-  const autoSave = useCallback(async (patch: Partial<T>) => {
-    setSettings(s => ({ ...s, ...patch }))
-    await pushToDb(patch as Record<string, unknown>)
-  }, [pushToDb])
+  const autoSave = useCallback(
+    async (patch: Partial<T>) => {
+      setSettings(s => ({ ...s, ...patch }))
+      await pushToDb(patch as Record<string, unknown>)
+    },
+    [pushToDb],
+  )
 
   return {
     restaurantId,

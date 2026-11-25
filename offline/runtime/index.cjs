@@ -2,7 +2,7 @@
 // PostgREST and the gateway; nextEnv() gives the Next.js process the
 // environment that points it at them instead of Supabase cloud.
 const pg = require('pg')
-const postgres  = require('./postgres.cjs')
+const postgres = require('./postgres.cjs')
 const postgrest = require('./postgrest.cjs')
 const { createGateway } = require('./gateway.cjs')
 const { createUploader } = require('./upload.cjs')
@@ -20,7 +20,11 @@ async function startBackend({ cfg, log = console.log, autoLicense = null }) {
   const stop = async () => {
     // Reverse order: stop accepting requests before the database goes away.
     for (const fn of stops.splice(0).reverse()) {
-      try { await fn() } catch (e) { log(`[offline] stop: ${e.message}`) }
+      try {
+        await fn()
+      } catch (e) {
+        log(`[offline] stop: ${e.message}`)
+      }
     }
   }
 
@@ -36,11 +40,14 @@ async function startBackend({ cfg, log = console.log, autoLicense = null }) {
     stops.push(() => pool.end())
 
     const rest = await postgrest.start(cfg, log)
-    stops.push(() => new Promise(resolve => {
-      if (rest.exitCode !== null) return resolve()
-      rest.once('exit', () => resolve())
-      rest.kill()
-    }))
+    stops.push(
+      () =>
+        new Promise(resolve => {
+          if (rest.exitCode !== null) return resolve()
+          rest.once('exit', () => resolve())
+          rest.kill()
+        }),
+    )
 
     const gateway = createGateway({ cfg, pool, log, autoLicense })
     await gateway.control.load()
@@ -67,25 +74,25 @@ async function startBackend({ cfg, log = console.log, autoLicense = null }) {
  */
 function nextEnv(cfg) {
   return {
-    NEXT_PUBLIC_EDITION:           'offline',
+    NEXT_PUBLIC_EDITION: 'offline',
     // Server-side calls go through the gateway on the same PC; browsers use
     // their own origin instead (src/lib/edition.ts).
-    NEXT_PUBLIC_SUPABASE_URL:      `http://127.0.0.1:${cfg.ports.gateway}`,
+    NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${cfg.ports.gateway}`,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: PUBLIC_ANON_KEY,
-    SUPABASE_SERVICE_ROLE_KEY:     cfg.serviceKey,
-    SESSION_SECRET:                cfg.secrets.sessionSecret,
+    SUPABASE_SERVICE_ROLE_KEY: cfg.serviceKey,
+    SESSION_SECRET: cfg.secrets.sessionSecret,
 
     NEXT_PUBLIC_VAPID_PUBLIC_KEY: '',
-    VAPID_PRIVATE_KEY:            '',
-    VAPID_SUBJECT:                '',
-    FIREBASE_SERVICE_ACCOUNT:     '',
-    SUPABASE_DB_URL:              '',
-    SELLER_PASSWORD:              '',
-    CRON_SECRET:                  '',
-    UPSTASH_REDIS_REST_URL:       '',
-    UPSTASH_REDIS_REST_TOKEN:     '',
-    KV_REST_API_URL:              '',
-    KV_REST_API_TOKEN:            '',
+    VAPID_PRIVATE_KEY: '',
+    VAPID_SUBJECT: '',
+    FIREBASE_SERVICE_ACCOUNT: '',
+    SUPABASE_DB_URL: '',
+    SELLER_PASSWORD: '',
+    CRON_SECRET: '',
+    UPSTASH_REDIS_REST_URL: '',
+    UPSTASH_REDIS_REST_TOKEN: '',
+    KV_REST_API_URL: '',
+    KV_REST_API_TOKEN: '',
   }
 }
 

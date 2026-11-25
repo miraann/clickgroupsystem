@@ -1,5 +1,5 @@
-import { cn } from '@/lib/utils'
 import { LucideIcon } from 'lucide-react'
+import { cn } from '@/lib/utils'
 
 interface StatCardProps {
   title: string
@@ -22,11 +22,13 @@ const colorMap = {
 export function StatCard({ title, value, subtitle, icon: Icon, trend, color = 'indigo' }: StatCardProps) {
   const colors = colorMap[color]
   return (
-    <div className={cn(
-      'relative rounded-2xl border border-white/10 bg-white/5 backdrop-blur-xl p-6',
-      'hover:bg-white/8 hover:border-white/15 transition-all duration-300',
-      `shadow-lg ${colors.glow}`
-    )}>
+    <div
+      className={cn(
+        'relative rounded-2xl border border-white/10 bg-white/5 backdrop-blur-xl p-6',
+        'hover:bg-white/8 hover:border-white/15 transition-all duration-300',
+        `shadow-lg ${colors.glow}`,
+      )}
+    >
       {/* Background glow effect */}
       <div className={cn('absolute inset-0 rounded-2xl opacity-20 blur-xl', colors.bg)} />
 
@@ -36,10 +38,12 @@ export function StatCard({ title, value, subtitle, icon: Icon, trend, color = 'i
           <p className="mt-2 text-3xl font-bold text-white">{value}</p>
           {subtitle && <p className="mt-1 text-sm text-white/40">{subtitle}</p>}
           {trend && (
-            <div className={cn(
-              'mt-3 flex items-center gap-1 text-sm font-medium',
-              trend.positive ? 'text-emerald-400' : 'text-rose-400'
-            )}>
+            <div
+              className={cn(
+                'mt-3 flex items-center gap-1 text-sm font-medium',
+                trend.positive ? 'text-emerald-400' : 'text-rose-400',
+              )}
+            >
               <span>{trend.positive ? '↑' : '↓'}</span>
               <span>{Math.abs(trend.value)}% from last month</span>
             </div>

@@ -1,50 +1,52 @@
 'use client'
+import { Settings, Bell, Shield, Zap, Loader2, Check } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { GlassCard, GlassCardBody, GlassCardHeader } from '@/components/ui/glass-card'
-import { Settings, Bell, Shield, Zap, Loader2, Check } from 'lucide-react'
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch'
 
 const STORAGE_KEY = 'seller_system_settings'
 
 type SettingsData = {
-  system_name:     string
-  support_email:   string
+  system_name: string
+  support_email: string
   default_currency: string
-  notifications:   Record<string, boolean>
-  security:        Record<string, boolean>
-  webhook_url:     string
-  smtp_host:       string
+  notifications: Record<string, boolean>
+  security: Record<string, boolean>
+  webhook_url: string
+  smtp_host: string
 }
 
 const DEFAULTS: SettingsData = {
-  system_name:      'ClickGroup POS',
-  support_email:    'support@clickgroup.io',
+  system_name: 'ClickGroup POS',
+  support_email: 'support@clickgroup.io',
   default_currency: 'USD',
   notifications: {
-    new_registration:     true,
+    new_registration: true,
     subscription_expired: true,
-    payment_received:     true,
+    payment_received: true,
     restaurant_suspended: false,
   },
   security: {
-    two_factor:      true,
+    two_factor: true,
     session_timeout: true,
-    ip_whitelist:    false,
-    audit_logging:   true,
+    ip_whitelist: false,
+    audit_logging: true,
   },
   webhook_url: '',
-  smtp_host:   '',
+  smtp_host: '',
 }
 
 export default function SellerSettingsPage() {
   const [settings, setSettings] = useState<SettingsData>(DEFAULTS)
-  const [saving,   setSaving]   = useState(false)
-  const [saved,    setSaved]    = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
 
   useEffect(() => {
     const stored = localStorage.getItem(STORAGE_KEY)
     if (stored) {
-      try { setSettings(prev => ({ ...prev, ...JSON.parse(stored) })) } catch {}
+      try {
+        setSettings(prev => ({ ...prev, ...JSON.parse(stored) }))
+      } catch {}
     }
   }, [])
 
@@ -63,11 +65,10 @@ export default function SellerSettingsPage() {
     localStorage.removeItem(STORAGE_KEY)
   }
 
-  const setGeneral   = (key: string, value: string) =>
-    setSettings(prev => ({ ...prev, [key]: value }))
-  const toggleNotif  = (key: string) =>
+  const setGeneral = (key: string, value: string) => setSettings(prev => ({ ...prev, [key]: value }))
+  const toggleNotif = (key: string) =>
     setSettings(prev => ({ ...prev, notifications: { ...prev.notifications, [key]: !prev.notifications[key] } }))
-  const toggleSec    = (key: string) =>
+  const toggleSec = (key: string) =>
     setSettings(prev => ({ ...prev, security: { ...prev.security, [key]: !prev.security[key] } }))
 
   return (
@@ -87,11 +88,13 @@ export default function SellerSettingsPage() {
             </div>
           </GlassCardHeader>
           <GlassCardBody className="space-y-4">
-            {([
-              { label: 'System Name',      key: 'system_name',      type: 'text'  },
-              { label: 'Support Email',    key: 'support_email',    type: 'email' },
-              { label: 'Default Currency', key: 'default_currency', type: 'text'  },
-            ] as const).map(f => (
+            {(
+              [
+                { label: 'System Name', key: 'system_name', type: 'text' },
+                { label: 'Support Email', key: 'support_email', type: 'email' },
+                { label: 'Default Currency', key: 'default_currency', type: 'text' },
+              ] as const
+            ).map(f => (
               <div key={f.key}>
                 <label className="block text-xs font-medium text-white/50 mb-1.5">{f.label}</label>
                 <input
@@ -115,9 +118,9 @@ export default function SellerSettingsPage() {
           </GlassCardHeader>
           <GlassCardBody className="space-y-4">
             {[
-              { key: 'new_registration',     label: 'New restaurant registration' },
+              { key: 'new_registration', label: 'New restaurant registration' },
               { key: 'subscription_expired', label: 'Subscription expired' },
-              { key: 'payment_received',     label: 'Payment received' },
+              { key: 'payment_received', label: 'Payment received' },
               { key: 'restaurant_suspended', label: 'Restaurant suspended' },
             ].map(n => (
               <div key={n.key} className="flex items-center justify-between">
@@ -142,10 +145,10 @@ export default function SellerSettingsPage() {
           </GlassCardHeader>
           <GlassCardBody className="space-y-4">
             {[
-              { key: 'two_factor',      label: 'Two-Factor Authentication' },
+              { key: 'two_factor', label: 'Two-Factor Authentication' },
               { key: 'session_timeout', label: 'Session Timeout (30 min)' },
-              { key: 'ip_whitelist',    label: 'IP Whitelisting' },
-              { key: 'audit_logging',   label: 'Audit Logging' },
+              { key: 'ip_whitelist', label: 'IP Whitelisting' },
+              { key: 'audit_logging', label: 'Audit Logging' },
             ].map(s => (
               <div key={s.key} className="flex items-center justify-between">
                 <span className="text-sm text-white/70">{s.label}</span>
@@ -193,12 +196,17 @@ export default function SellerSettingsPage() {
       </div>
 
       <div className="flex justify-end gap-3">
-        <button onClick={handleReset}
-          className="px-6 py-2.5 rounded-xl border border-white/10 text-sm text-white/60 hover:bg-white/5 transition-all">
+        <button
+          onClick={handleReset}
+          className="px-6 py-2.5 rounded-xl border border-white/10 text-sm text-white/60 hover:bg-white/5 transition-all"
+        >
           Reset to Defaults
         </button>
-        <button onClick={handleSave} disabled={saving}
-          className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 disabled:opacity-50 text-sm font-medium text-white transition-all shadow-lg shadow-indigo-500/25">
+        <button
+          onClick={handleSave}
+          disabled={saving}
+          className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 disabled:opacity-50 text-sm font-medium text-white transition-all shadow-lg shadow-indigo-500/25"
+        >
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : saved ? <Check className="w-4 h-4" /> : null}
           {saving ? 'Saving…' : saved ? 'Saved!' : 'Save Changes'}
         </button>

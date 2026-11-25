@@ -1,8 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
-import { rateLimit } from '@/lib/rate-limit'
+import { NextRequest, NextResponse } from 'next/server'
 import { requireRestaurant, serverError } from '@/lib/api-auth'
 import { storedFileUrl } from '@/lib/edition'
+import { rateLimit } from '@/lib/rate-limit'
 
 export const runtime = 'nodejs'
 
@@ -16,7 +16,8 @@ function sniff(buf: Buffer): string | null {
   const hex = buf.subarray(0, 4).toString('hex')
   if (hex.startsWith('ffd8ff')) return 'image/jpeg'
   if (hex === '89504e47') return 'image/png'
-  if (buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') return 'image/webp'
+  if (buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP')
+    return 'image/webp'
   return null
 }
 
@@ -31,9 +32,9 @@ export async function POST(req: NextRequest) {
     }
 
     const formData = await req.formData()
-    const file         = formData.get('file')         as File   | null
+    const file = formData.get('file') as File | null
     const restaurantId = formData.get('restaurantId') as string | null
-    const type         = formData.get('type')         as string | null
+    const type = formData.get('type') as string | null
 
     if (!file || !restaurantId || !type) {
       return NextResponse.json({ ok: false, error: 'Missing required fields' }, { status: 400 })
@@ -53,11 +54,13 @@ export async function POST(req: NextRequest) {
     }
     const sniffed = sniff(buf)
     if (!sniffed || !ALLOWED.has(sniffed)) {
-      return NextResponse.json({ ok: false, error: 'File is not a supported image (PNG, JPEG, WebP, SVG)' }, { status: 400 })
+      return NextResponse.json(
+        { ok: false, error: 'File is not a supported image (PNG, JPEG, WebP, SVG)' },
+        { status: 400 },
+      )
     }
 
-    const ext = sniffed === 'image/jpeg' ? 'jpg'
-      : sniffed === 'image/png' ? 'png' : 'webp'
+    const ext = sniffed === 'image/jpeg' ? 'jpg' : sniffed === 'image/png' ? 'png' : 'webp'
     // Path is derived from the verified session, never a raw request field.
     const path = `receipt/${session.rid}/${type}.${ext}`
 

@@ -1,18 +1,18 @@
 import { escpos, cols, enc, divBytes, rowBytes, concat } from './commands'
-import { toAscii } from './translate'
 import { buildKurdishKitchenBytes } from './kurdishKitchen'
+import { toAscii } from './translate'
 
 export interface KitchenPayload {
-  tableNum:   string
-  orderNum?:  string | null
-  timeStr:    string
-  dateStr:    string
-  items:      { name: string; qty: number; note?: string | null }[]
+  tableNum: string
+  orderNum?: string | null
+  timeStr: string
+  dateStr: string
+  items: { name: string; qty: number; note?: string | null }[]
   paperWidth: number
-  note?:      string | null
-  language?:  'ku' | 'en'
+  note?: string | null
+  language?: 'ku' | 'en'
   /** Staff name who sent the order — never a login email (see payment-screen's cashier logic). */
-  sentBy?:    string | null
+  sentBy?: string | null
 }
 
 export async function buildKitchenBytes(d: KitchenPayload): Promise<Uint8Array> {
@@ -22,7 +22,7 @@ export async function buildKitchenBytes(d: KitchenPayload): Promise<Uint8Array> 
   const isKu = (d.language ?? 'ku') === 'ku'
   if (isKu) return buildKurdishKitchenBytes(d)
 
-  const W   = cols(d.paperWidth)
+  const W = cols(d.paperWidth)
   const div = (ch = '-') => divBytes(W, ch)
 
   // Kitchen printers are the same cheap thermal units as the receipt side —
@@ -32,9 +32,7 @@ export async function buildKitchenBytes(d: KitchenPayload): Promise<Uint8Array> 
   const tx = (s?: string | null) => toAscii(s)
 
   const orderNum = tx(d.orderNum)
-  const header = orderNum
-    ? rowBytes(`Table ${tx(d.tableNum)}`, orderNum, W)
-    : enc(`Table ${tx(d.tableNum)}\n`)
+  const header = orderNum ? rowBytes(`Table ${tx(d.tableNum)}`, orderNum, W) : enc(`Table ${tx(d.tableNum)}\n`)
 
   const parts: Uint8Array[] = [
     escpos.init(),
@@ -42,9 +40,11 @@ export async function buildKitchenBytes(d: KitchenPayload): Promise<Uint8Array> 
 
     // ── Header ───────────────────────────────────────────────
     escpos.alignCenter(),
-    escpos.boldOn(), escpos.doubleSize(),
+    escpos.boldOn(),
+    escpos.doubleSize(),
     enc('KITCHEN ORDER\n'),
-    escpos.normalSize(), escpos.boldOff(),
+    escpos.normalSize(),
+    escpos.boldOff(),
     div('='),
 
     // ── Table + time ─────────────────────────────────────────
@@ -59,11 +59,7 @@ export async function buildKitchenBytes(d: KitchenPayload): Promise<Uint8Array> 
     // ── Items ─────────────────────────────────────────────────
     ...d.items.flatMap(item => {
       const qtyPad = String(item.qty).padStart(2)
-      const rows: Uint8Array[] = [
-        escpos.boldOn(),
-        enc(` ${qtyPad}x  ${tx(item.name)}\n`),
-        escpos.boldOff(),
-      ]
+      const rows: Uint8Array[] = [escpos.boldOn(), enc(` ${qtyPad}x  ${tx(item.name)}\n`), escpos.boldOff()]
       const n = tx(item.note)
       if (n) rows.push(enc(`      >> ${n}\n`))
       return rows

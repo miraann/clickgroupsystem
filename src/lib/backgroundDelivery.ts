@@ -9,15 +9,15 @@
 
 export interface BackgroundStatus {
   /** Doze / App Standby apply — alerts can be held until the app is opened. */
-  batteryOptimized:     boolean
+  batteryOptimized: boolean
   /** The user set battery use to "Restricted" — background delivery is cut off. */
   backgroundRestricted: boolean
   notificationsEnabled: boolean
   /** The pos_alerts channel exists and isn't muted. */
-  channelEnabled:       boolean
-  manufacturer:         string
+  channelEnabled: boolean
+  manufacturer: string
   /** The OEM ships its own auto-start / background manager on top of Android's. */
-  hasOemManager:        boolean
+  hasOemManager: boolean
 }
 
 interface BackgroundPlugin {
@@ -48,27 +48,41 @@ function loadPlugin(): Promise<void> {
 export async function getBackgroundStatus(): Promise<BackgroundStatus | null> {
   await loadPlugin()
   if (!plugin) return null
-  try { return await plugin.getStatus() } catch { return null }
+  try {
+    return await plugin.getStatus()
+  } catch {
+    return null
+  }
 }
 
 export async function requestIgnoreBatteryOptimizations(): Promise<void> {
   await loadPlugin()
-  try { await plugin?.requestIgnoreBatteryOptimizations() } catch {}
+  try {
+    await plugin?.requestIgnoreBatteryOptimizations()
+  } catch {}
 }
 
 export async function openAppSettings(): Promise<void> {
   await loadPlugin()
-  try { await plugin?.openAppSettings() } catch {}
+  try {
+    await plugin?.openAppSettings()
+  } catch {}
 }
 
 export async function openNotificationSettings(): Promise<void> {
   await loadPlugin()
-  try { await plugin?.openNotificationSettings() } catch {}
+  try {
+    await plugin?.openNotificationSettings()
+  } catch {}
 }
 
 export async function openOemSettings(): Promise<boolean> {
   await loadPlugin()
-  try { return (await plugin?.openOemSettings())?.opened ?? false } catch { return false }
+  try {
+    return (await plugin?.openOemSettings())?.opened ?? false
+  } catch {
+    return false
+  }
 }
 
 const PROMPTED_KEY = 'cg_battery_exemption_prompted'
@@ -80,9 +94,13 @@ const PROMPTED_KEY = 'cg_battery_exemption_prompted'
 export async function promptBatteryExemptionOnce(): Promise<void> {
   try {
     if (localStorage.getItem(PROMPTED_KEY)) return
-  } catch { return }
+  } catch {
+    return
+  }
   const status = await getBackgroundStatus()
   if (!status?.batteryOptimized) return
-  try { localStorage.setItem(PROMPTED_KEY, '1') } catch {}
+  try {
+    localStorage.setItem(PROMPTED_KEY, '1')
+  } catch {}
   await requestIgnoreBatteryOptimizations()
 }

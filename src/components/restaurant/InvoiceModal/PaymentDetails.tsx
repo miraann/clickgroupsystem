@@ -2,52 +2,60 @@
 
 const LABELS = {
   en: {
-    paymentMethod:  'Payment Method',
-    subtotal:       'Subtotal',
-    discount:       'Discount',
-    surcharge:      'Surcharge',
-    tip:            'Tip',
-    total:          'Total',
-    totalAmount:    'Total Amount',
+    paymentMethod: 'Payment Method',
+    subtotal: 'Subtotal',
+    discount: 'Discount',
+    surcharge: 'Surcharge',
+    tip: 'Tip',
+    total: 'Total',
+    totalAmount: 'Total Amount',
     amountTendered: 'Amount Tendered',
-    change:         'Change',
-    paid:           '✓ PAID',
+    change: 'Change',
+    paid: '✓ PAID',
   },
   ku: {
-    paymentMethod:  'شێوازی پارەدان',
-    subtotal:       'کۆی کاڵاکان',
-    discount:       'داشکاندن',
-    surcharge:      'زیادە',
-    tip:            'بەخشیش',
-    total:          'کۆی گشتی',
-    totalAmount:    'کۆی گشتی',
+    paymentMethod: 'شێوازی پارەدان',
+    subtotal: 'کۆی کاڵاکان',
+    discount: 'داشکاندن',
+    surcharge: 'زیادە',
+    tip: 'بەخشیش',
+    total: 'کۆی گشتی',
+    totalAmount: 'کۆی گشتی',
     amountTendered: 'پارەی دراو',
-    change:         'پارەی گەڕاوە',
-    paid:           '✓ پارەدراو',
+    change: 'پارەی گەڕاوە',
+    paid: '✓ پارەدراو',
   },
 }
 
 interface Props {
-  mode:          'receipt' | 'payment'
-  language:      'ku' | 'en'
+  mode: 'receipt' | 'payment'
+  language: 'ku' | 'en'
   paymentMethod: string
-  subtotal:      number
-  discount:      number
-  surcharge:     number
-  tip?:          number
-  total:         number
-  amountPaid:    number
-  changeAmount:  number
-  dateStr:       string
-  timeStr:       string
-  formatPrice:   (n: number) => string
+  subtotal: number
+  discount: number
+  surcharge: number
+  tip?: number
+  total: number
+  amountPaid: number
+  changeAmount: number
+  dateStr: string
+  timeStr: string
+  formatPrice: (n: number) => string
 }
 
 export function PaymentDetails({
-  mode, language, paymentMethod,
-  subtotal, discount, surcharge, tip = 0, total,
-  amountPaid, changeAmount,
-  dateStr, timeStr,
+  mode,
+  language,
+  paymentMethod,
+  subtotal,
+  discount,
+  surcharge,
+  tip = 0,
+  total,
+  amountPaid,
+  changeAmount,
+  dateStr,
+  timeStr,
   formatPrice,
 }: Props) {
   const L = LABELS[language]
@@ -67,39 +75,53 @@ export function PaymentDetails({
       <div className="px-5 py-3 space-y-1">
         <div className="flex justify-between font-bold text-black">
           <span>{L.subtotal}</span>
-          <span className="tabular-nums" dir="ltr">{formatPrice(subtotal)}</span>
+          <span className="tabular-nums" dir="ltr">
+            {formatPrice(subtotal)}
+          </span>
         </div>
         {discount > 0 && (
           <div className="flex justify-between font-bold text-red-600">
             <span>{L.discount}</span>
-            <span className="tabular-nums" dir="ltr">-{formatPrice(discount)}</span>
+            <span className="tabular-nums" dir="ltr">
+              -{formatPrice(discount)}
+            </span>
           </div>
         )}
         {surcharge > 0 && (
           <div className="flex justify-between font-bold text-orange-600">
             <span>{L.surcharge}</span>
-            <span className="tabular-nums" dir="ltr">+{formatPrice(surcharge)}</span>
+            <span className="tabular-nums" dir="ltr">
+              +{formatPrice(surcharge)}
+            </span>
           </div>
         )}
         {tip > 0 && (
           <div className="flex justify-between font-bold text-violet-600">
             <span>{L.tip}</span>
-            <span className="tabular-nums" dir="ltr">+{formatPrice(tip)}</span>
+            <span className="tabular-nums" dir="ltr">
+              +{formatPrice(tip)}
+            </span>
           </div>
         )}
         <div className="flex justify-between font-extrabold text-black text-[13px] pt-1 border-t border-gray-200">
           <span>{L.total}</span>
-          <span className="tabular-nums" dir="ltr">{formatPrice(total)}</span>
+          <span className="tabular-nums" dir="ltr">
+            {formatPrice(total)}
+          </span>
         </div>
         {amountPaid > 0 && amountPaid > total && (
           <>
             <div className="flex justify-between font-bold text-black">
               <span>{L.amountTendered}</span>
-              <span className="tabular-nums" dir="ltr">{formatPrice(amountPaid)}</span>
+              <span className="tabular-nums" dir="ltr">
+                {formatPrice(amountPaid)}
+              </span>
             </div>
             <div className="flex justify-between font-bold text-black">
               <span>{L.change}</span>
-              <span className="tabular-nums" dir="ltr">{formatPrice(changeAmount)}</span>
+              <span className="tabular-nums" dir="ltr">
+                {formatPrice(changeAmount)}
+              </span>
             </div>
           </>
         )}

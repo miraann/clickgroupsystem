@@ -1,34 +1,48 @@
 'use client'
-import { useState, useEffect, useRef, useMemo } from 'react'
 import { motion, AnimatePresence, type Variants } from 'framer-motion'
 import {
-  Database, Download, Upload, Trash2, ShieldAlert,
-  Clock, HardDrive, FileJson, AlertTriangle, Check,
-  Loader2, RefreshCw, Users, ShoppingCart,
-  UtensilsCrossed, CalendarDays, UserCheck, Package,
+  Database,
+  Download,
+  Upload,
+  Trash2,
+  ShieldAlert,
+  Clock,
+  HardDrive,
+  FileJson,
+  AlertTriangle,
+  Check,
+  Loader2,
+  RefreshCw,
+  Users,
+  ShoppingCart,
+  UtensilsCrossed,
+  CalendarDays,
+  UserCheck,
+  Package,
 } from 'lucide-react'
-import { cn } from '@/lib/utils'
-import { useLanguage } from '@/lib/i18n/LanguageContext'
-import { createClient } from '@/lib/supabase/client'
-import { useRestaurantSettings } from '@/hooks/useRestaurantSettings'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { SaveButton } from '@/components/ui/SaveButton'
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch'
+import { useRestaurantSettings } from '@/hooks/useRestaurantSettings'
+import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { createClient } from '@/lib/supabase/client'
+import { cn } from '@/lib/utils'
 
 // ── Types ────────────────────────────────────────────────────────
 interface DbSettings {
   retention_enabled: boolean
-  retention_days:    number
+  retention_days: number
 }
 
 const DEFAULTS: DbSettings = {
   retention_enabled: false,
-  retention_days:    90,
+  retention_days: 90,
 }
 
 const RETENTION_OPTIONS = [
-  { value: 30,  labelKey: 'db_ret_30'  as const },
-  { value: 60,  labelKey: 'db_ret_60'  as const },
-  { value: 90,  labelKey: 'db_ret_90'  as const },
+  { value: 30, labelKey: 'db_ret_30' as const },
+  { value: 60, labelKey: 'db_ret_60' as const },
+  { value: 90, labelKey: 'db_ret_90' as const },
   { value: 180, labelKey: 'db_ret_6mo' as const },
   { value: 365, labelKey: 'db_ret_1yr' as const },
 ]
@@ -36,19 +50,21 @@ const RETENTION_OPTIONS = [
 // ── Animation ────────────────────────────────────────────────────
 const CONTAINER: Variants = {
   hidden: {},
-  show:   { transition: { staggerChildren: 0.07 } },
+  show: { transition: { staggerChildren: 0.07 } },
 }
 const ITEM: Variants = {
   hidden: { opacity: 0, y: 16 },
-  show:   { opacity: 1, y: 0, transition: { duration: 0.4, ease: 'circOut' as const } },
+  show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: 'circOut' as const } },
 }
 
 // ── Page ─────────────────────────────────────────────────────────
 export default function DatabasePage() {
   const { t } = useLanguage()
   const supabase = useMemo(() => createClient(), [])
-  const { restaurantId, settings, setSettings, loading, saveState, save } =
-    useRestaurantSettings<DbSettings>(DEFAULTS, '@owner')
+  const { restaurantId, settings, setSettings, loading, saveState, save } = useRestaurantSettings<DbSettings>(
+    DEFAULTS,
+    '@owner',
+  )
 
   // Storage counts
   type StatKey = 'db_orders' | 'db_customers' | 'db_menu_items' | 'db_staff' | 'db_members' | 'db_reservations'
@@ -59,25 +75,25 @@ export default function DatabasePage() {
   const [exporting, setExporting] = useState(false)
 
   // Retention cleanup
-  const [cleaning,     setCleaning]     = useState(false)
-  const [cleanResult,  setCleanResult]  = useState<string | null>(null)
-  const [cleanError,   setCleanError]   = useState(false)
+  const [cleaning, setCleaning] = useState(false)
+  const [cleanResult, setCleanResult] = useState<string | null>(null)
+  const [cleanError, setCleanError] = useState(false)
 
   // GDPR modal — PIN is verified server-side by /api/settings/database
-  const [gdprModal,    setGdprModal]    = useState(false)
-  const [gdprConfirm,  setGdprConfirm]  = useState('')
+  const [gdprModal, setGdprModal] = useState(false)
+  const [gdprConfirm, setGdprConfirm] = useState('')
   const [gdprDeleting, setGdprDeleting] = useState(false)
-  const [gdprDone,     setGdprDone]     = useState(false)
-  const [gdprError,    setGdprError]    = useState(false)
+  const [gdprDone, setGdprDone] = useState(false)
+  const [gdprError, setGdprError] = useState(false)
 
   // Restore
   const fileRef = useRef<HTMLInputElement>(null)
   type RestoreState = 'idle' | 'parsing' | 'preview' | 'restoring' | 'done' | 'error'
-  const [restoreState,   setRestoreState]   = useState<RestoreState>('idle')
+  const [restoreState, setRestoreState] = useState<RestoreState>('idle')
   const [restorePreview, setRestorePreview] = useState<Record<string, number>>({})
-  const [restoreData,    setRestoreData]    = useState<Record<string, unknown[]> | null>(null)
-  const [restoreError,   setRestoreError]   = useState<string | null>(null)
-  const [restorePin,     setRestorePin]     = useState('')
+  const [restoreData, setRestoreData] = useState<Record<string, unknown[]> | null>(null)
+  const [restoreError, setRestoreError] = useState<string | null>(null)
+  const [restorePin, setRestorePin] = useState('')
 
   // ── Load storage counts ─────────────────────────────────────────
   useEffect(() => {
@@ -93,12 +109,42 @@ export default function DatabasePage() {
         supabase.from('reservations').select('*', { count: 'exact', head: true }).eq('restaurant_id', restaurantId),
       ])
       setStats([
-        { labelKey: 'db_orders',       count: orders.count       ?? 0, icon: <ShoppingCart   className="w-4 h-4" />, color: 'text-white bg-amber-500/70   border-amber-500/40'   },
-        { labelKey: 'db_customers',    count: customers.count    ?? 0, icon: <Users           className="w-4 h-4" />, color: 'text-white bg-indigo-500/70  border-indigo-500/40'  },
-        { labelKey: 'db_menu_items',   count: menu.count         ?? 0, icon: <UtensilsCrossed className="w-4 h-4" />, color: 'text-white bg-emerald-500/70 border-emerald-500/40' },
-        { labelKey: 'db_staff',        count: staff.count        ?? 0, icon: <UserCheck       className="w-4 h-4" />, color: 'text-white bg-violet-500/70  border-violet-500/40'  },
-        { labelKey: 'db_members',      count: members.count      ?? 0, icon: <Package         className="w-4 h-4" />, color: 'text-white bg-cyan-500/70    border-cyan-500/40'    },
-        { labelKey: 'db_reservations', count: reservations.count ?? 0, icon: <CalendarDays    className="w-4 h-4" />, color: 'text-white bg-rose-500/70    border-rose-500/40'    },
+        {
+          labelKey: 'db_orders',
+          count: orders.count ?? 0,
+          icon: <ShoppingCart className="w-4 h-4" />,
+          color: 'text-white bg-amber-500/70   border-amber-500/40',
+        },
+        {
+          labelKey: 'db_customers',
+          count: customers.count ?? 0,
+          icon: <Users className="w-4 h-4" />,
+          color: 'text-white bg-indigo-500/70  border-indigo-500/40',
+        },
+        {
+          labelKey: 'db_menu_items',
+          count: menu.count ?? 0,
+          icon: <UtensilsCrossed className="w-4 h-4" />,
+          color: 'text-white bg-emerald-500/70 border-emerald-500/40',
+        },
+        {
+          labelKey: 'db_staff',
+          count: staff.count ?? 0,
+          icon: <UserCheck className="w-4 h-4" />,
+          color: 'text-white bg-violet-500/70  border-violet-500/40',
+        },
+        {
+          labelKey: 'db_members',
+          count: members.count ?? 0,
+          icon: <Package className="w-4 h-4" />,
+          color: 'text-white bg-cyan-500/70    border-cyan-500/40',
+        },
+        {
+          labelKey: 'db_reservations',
+          count: reservations.count ?? 0,
+          icon: <CalendarDays className="w-4 h-4" />,
+          color: 'text-white bg-rose-500/70    border-rose-500/40',
+        },
       ])
       setStatsLoading(false)
     }
@@ -111,7 +157,8 @@ export default function DatabasePage() {
     setExporting(true)
     try {
       const res = await fetch('/api/settings/database', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'export' }),
       })
       const json = await res.json()
@@ -119,12 +166,14 @@ export default function DatabasePage() {
 
       const blob = new Blob([JSON.stringify(json, null, 2)], { type: 'application/json' })
       const url = URL.createObjectURL(blob)
-      const a   = document.createElement('a')
-      a.href     = url
+      const a = document.createElement('a')
+      a.href = url
       a.download = `backup-${restaurantId}-${new Date().toISOString().slice(0, 10)}.json`
       a.click()
       URL.revokeObjectURL(url)
-    } catch { /* silent — button returns to idle */ }
+    } catch {
+      /* silent — button returns to idle */
+    }
     setExporting(false)
   }
 
@@ -136,7 +185,8 @@ export default function DatabasePage() {
     setCleanError(false)
     try {
       const res = await fetch('/api/settings/database', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'wipe-orders', retention_days: settings.retention_days }),
       })
       const json = await res.json()
@@ -156,16 +206,22 @@ export default function DatabasePage() {
     setGdprDeleting(true)
     try {
       const res = await fetch('/api/settings/database', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'gdpr-delete', pin: gdprConfirm }),
       })
-      if (!res.ok) { setGdprError(true); setGdprDeleting(false); return }
+      if (!res.ok) {
+        setGdprError(true)
+        setGdprDeleting(false)
+        return
+      }
       setGdprDeleting(false)
       setGdprModal(false)
       setGdprDone(true)
       setTimeout(() => setGdprDone(false), 5000)
     } catch {
-      setGdprError(true); setGdprDeleting(false)
+      setGdprError(true)
+      setGdprDeleting(false)
     }
   }
 
@@ -176,7 +232,7 @@ export default function DatabasePage() {
     setRestoreState('parsing')
     setRestoreError(null)
     const reader = new FileReader()
-    reader.onload = (ev) => {
+    reader.onload = ev => {
       try {
         const json = JSON.parse(ev.target?.result as string)
         if (!json.tables || typeof json.tables !== 'object') throw new Error('Invalid backup format')
@@ -202,7 +258,8 @@ export default function DatabasePage() {
     setRestoreError(null)
     try {
       const res = await fetch('/api/settings/database', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'restore', pin: restorePin, tables: restoreData }),
       })
       const json = await res.json().catch(() => ({}))
@@ -223,17 +280,20 @@ export default function DatabasePage() {
   }
 
   // ── Skeleton ────────────────────────────────────────────────────
-  if (loading) return (
-    <div className="max-w-2xl space-y-5 animate-pulse">
-      {[80, 100, 140, 120].map((h, i) => (
-        <div key={i} className={`h-${h === 80 ? '12' : h === 100 ? '24' : h === 140 ? '36' : '28'} rounded-2xl bg-white/5`} />
-      ))}
-    </div>
-  )
+  if (loading)
+    return (
+      <div className="max-w-2xl space-y-5 animate-pulse">
+        {[80, 100, 140, 120].map((h, i) => (
+          <div
+            key={i}
+            className={`h-${h === 80 ? '12' : h === 100 ? '24' : h === 140 ? '36' : '28'} rounded-2xl bg-white/5`}
+          />
+        ))}
+      </div>
+    )
 
   return (
     <motion.div variants={CONTAINER} initial="hidden" animate="show" className="max-w-2xl space-y-6 pb-10">
-
       {/* Header */}
       <motion.div variants={ITEM} className="flex items-start gap-4">
         <div className="w-12 h-12 rounded-2xl bg-cyan-500/15 border border-cyan-500/25 flex items-center justify-center shrink-0">
@@ -265,13 +325,15 @@ export default function DatabasePage() {
                     <p className="text-[11px] text-white/60 mt-0.5">{t[s.labelKey]}</p>
                   </div>
                 </div>
-              ))
-          }
+              ))}
         </div>
       </motion.div>
 
       {/* Export & Backup */}
-      <motion.div variants={ITEM} className="rounded-2xl border border-white/10 bg-white/3 backdrop-blur-xl overflow-hidden">
+      <motion.div
+        variants={ITEM}
+        className="rounded-2xl border border-white/10 bg-white/3 backdrop-blur-xl overflow-hidden"
+      >
         <div className="px-5 py-4 border-b border-white/8 flex items-center gap-3">
           <FileJson className="w-4 h-4 text-cyan-400" />
           <p className="text-sm font-semibold text-white">{t.db_export_backup}</p>
@@ -279,9 +341,7 @@ export default function DatabasePage() {
         <div className="px-5 py-4 flex items-center justify-between gap-4">
           <div>
             <p className="text-sm text-white/70">{t.db_download_full_backup}</p>
-            <p className="text-xs text-white/35 mt-0.5">
-              {t.db_download_full_backup_desc}
-            </p>
+            <p className="text-xs text-white/35 mt-0.5">{t.db_download_full_backup_desc}</p>
           </div>
           <button
             onClick={handleExport}
@@ -295,7 +355,10 @@ export default function DatabasePage() {
       </motion.div>
 
       {/* Data Retention */}
-      <motion.div variants={ITEM} className="rounded-2xl border border-white/10 bg-white/3 backdrop-blur-xl overflow-hidden">
+      <motion.div
+        variants={ITEM}
+        className="rounded-2xl border border-white/10 bg-white/3 backdrop-blur-xl overflow-hidden"
+      >
         <div className="px-5 py-4 border-b border-white/8 flex items-center gap-3">
           <Clock className="w-4 h-4 text-amber-400" />
           <p className="text-sm font-semibold text-white">{t.db_data_retention}</p>
@@ -304,9 +367,7 @@ export default function DatabasePage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-white/70">{t.db_auto_cleanup}</p>
-              <p className="text-xs text-white/35 mt-0.5">
-                {t.db_auto_cleanup_desc}
-              </p>
+              <p className="text-xs text-white/35 mt-0.5">{t.db_auto_cleanup_desc}</p>
             </div>
             <ToggleSwitch
               on={settings.retention_enabled}
@@ -328,13 +389,14 @@ export default function DatabasePage() {
                   <p className="text-xs text-white/40 font-medium mb-2">{t.db_keep_records_for}</p>
                   <div className="flex flex-wrap gap-2">
                     {RETENTION_OPTIONS.map(o => (
-                      <button key={o.value}
+                      <button
+                        key={o.value}
                         onClick={() => setSettings(s => ({ ...s, retention_days: o.value }))}
                         className={cn(
                           'px-3 py-1.5 rounded-lg text-xs font-medium border transition-all',
                           settings.retention_days === o.value
                             ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
-                            : 'bg-white/5 border-white/10 text-white/50 hover:text-white/70 hover:bg-white/8'
+                            : 'bg-white/5 border-white/10 text-white/50 hover:text-white/70 hover:bg-white/8',
                         )}
                       >
                         {t[o.labelKey]}
@@ -363,7 +425,7 @@ export default function DatabasePage() {
                           'text-xs px-3 py-1.5 rounded-lg border',
                           cleanError
                             ? 'bg-rose-500/10 border-rose-500/20 text-rose-400'
-                            : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
+                            : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400',
                         )}
                       >
                         {cleanResult}
@@ -382,19 +444,19 @@ export default function DatabasePage() {
       </motion.div>
 
       {/* GDPR / Customer Data */}
-      <motion.div variants={ITEM} className="rounded-2xl border border-rose-500/20 bg-rose-500/5 backdrop-blur-xl overflow-hidden">
+      <motion.div
+        variants={ITEM}
+        className="rounded-2xl border border-rose-500/20 bg-rose-500/5 backdrop-blur-xl overflow-hidden"
+      >
         <div className="px-5 py-4 border-b border-rose-500/15 flex items-center gap-3">
           <ShieldAlert className="w-4 h-4 text-rose-400" />
           <p className="text-sm font-semibold text-white">{t.db_gdpr_title}</p>
         </div>
         <div className="px-5 py-4 space-y-3">
           <p className="text-sm text-white/60 leading-relaxed">
-            {t.db_gdpr_desc_1}{' '}
-            <span className="text-rose-400 font-medium">{t.db_gdpr_cannot_undo}</span>
+            {t.db_gdpr_desc_1} <span className="text-rose-400 font-medium">{t.db_gdpr_cannot_undo}</span>
           </p>
-          <p className="text-xs text-white/35">
-            {t.db_gdpr_desc_2}
-          </p>
+          <p className="text-xs text-white/35">{t.db_gdpr_desc_2}</p>
 
           <AnimatePresence>
             {gdprDone && (
@@ -410,7 +472,11 @@ export default function DatabasePage() {
           </AnimatePresence>
 
           <button
-            onClick={() => { setGdprModal(true); setGdprConfirm(''); setGdprError(false) }}
+            onClick={() => {
+              setGdprModal(true)
+              setGdprConfirm('')
+              setGdprError(false)
+            }}
             className="flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-500/15 border border-rose-500/25 text-rose-400 text-sm font-medium hover:bg-rose-500/25 transition-all"
           >
             <Trash2 className="w-4 h-4" />
@@ -420,7 +486,10 @@ export default function DatabasePage() {
       </motion.div>
 
       {/* Restore from Backup */}
-      <motion.div variants={ITEM} className="rounded-2xl border border-white/10 bg-white/3 backdrop-blur-xl overflow-hidden">
+      <motion.div
+        variants={ITEM}
+        className="rounded-2xl border border-white/10 bg-white/3 backdrop-blur-xl overflow-hidden"
+      >
         <div className="px-5 py-4 border-b border-white/8 flex items-center gap-3">
           <Upload className="w-4 h-4 text-violet-400" />
           <p className="text-sm font-semibold text-white">{t.db_restore_title}</p>
@@ -428,9 +497,7 @@ export default function DatabasePage() {
         <div className="px-5 py-4 space-y-4">
           <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-500/8 border border-amber-500/15">
             <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-            <p className="text-xs text-amber-400/80 leading-relaxed">
-              {t.db_restore_warning}
-            </p>
+            <p className="text-xs text-amber-400/80 leading-relaxed">{t.db_restore_warning}</p>
           </div>
 
           {(restoreState === 'idle' || restoreState === 'error') && (
@@ -454,9 +521,14 @@ export default function DatabasePage() {
               <p className="text-xs font-semibold text-white/35 uppercase tracking-widest">{t.db_found_in_backup}</p>
               <div className="grid grid-cols-2 gap-2">
                 {Object.entries(restorePreview).map(([table, count]) => (
-                  <div key={table} className="flex items-center justify-between px-3 py-2 rounded-lg bg-white/5 border border-white/8">
+                  <div
+                    key={table}
+                    className="flex items-center justify-between px-3 py-2 rounded-lg bg-white/5 border border-white/8"
+                  >
                     <span className="text-xs text-white/55 capitalize">{table.replace(/_/g, ' ')}</span>
-                    <span className="text-xs font-medium text-white/80">{count.toLocaleString()} {t.db_rows}</span>
+                    <span className="text-xs font-medium text-white/80">
+                      {count.toLocaleString()} {t.db_rows}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -471,13 +543,17 @@ export default function DatabasePage() {
                 className="w-full px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-white/25 focus:outline-none focus:border-violet-500/50 transition-all tracking-[0.4em]"
               />
               <div className="flex gap-3 pt-1">
-                <button onClick={resetRestore}
-                  className="flex-1 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white/50 text-sm hover:bg-white/8 transition-all">
+                <button
+                  onClick={resetRestore}
+                  className="flex-1 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white/50 text-sm hover:bg-white/8 transition-all"
+                >
                   {t.cancel}
                 </button>
-                <button onClick={handleRestore}
+                <button
+                  onClick={handleRestore}
                   disabled={restorePin.length < 4}
-                  className="flex-1 py-2.5 rounded-xl bg-violet-500/20 border border-violet-500/30 text-violet-300 text-sm font-medium hover:bg-violet-500/30 disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2">
+                  className="flex-1 py-2.5 rounded-xl bg-violet-500/20 border border-violet-500/30 text-violet-300 text-sm font-medium hover:bg-violet-500/30 disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
+                >
                   <Upload className="w-4 h-4" /> {t.db_restore_now}
                 </button>
               </div>
@@ -526,7 +602,7 @@ export default function DatabasePage() {
             <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 8 }}
-              animate={{ opacity: 1, scale: 1,    y: 0 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 8 }}
               transition={{ duration: 0.22 }}
               className="relative w-full max-w-sm rounded-2xl border border-rose-500/25 bg-[#0d1526]/95 backdrop-blur-2xl shadow-2xl p-6 space-y-4"
@@ -543,33 +619,33 @@ export default function DatabasePage() {
               </div>
 
               <p className="text-sm text-white/55 leading-relaxed">
-                {t.db_modal_will_delete}{' '}
-                <span className="text-white/80">{t.db_modal_tables}</span>.
+                {t.db_modal_will_delete} <span className="text-white/80">{t.db_modal_tables}</span>.
               </p>
 
               <div>
-                <label className="text-xs text-white/40 block mb-1.5">
-                  {t.db_modal_enter_pin}
-                </label>
+                <label className="text-xs text-white/40 block mb-1.5">{t.db_modal_enter_pin}</label>
                 <input
                   type="password"
                   inputMode="numeric"
                   autoComplete="off"
                   maxLength={8}
                   value={gdprConfirm}
-                  onChange={e => { setGdprConfirm(e.target.value.replace(/\D/g, '')); setGdprError(false) }}
+                  onChange={e => {
+                    setGdprConfirm(e.target.value.replace(/\D/g, ''))
+                    setGdprError(false)
+                  }}
                   placeholder={t.db_modal_pin_ph}
                   autoFocus
                   className="w-full px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-white/20 focus:outline-none focus:border-rose-500/50 transition-all tracking-[0.4em]"
                 />
-                {gdprError && (
-                  <p className="text-xs text-rose-400 mt-1.5">{t.db_modal_pin_wrong}</p>
-                )}
+                {gdprError && <p className="text-xs text-rose-400 mt-1.5">{t.db_modal_pin_wrong}</p>}
               </div>
 
               <div className="flex gap-3">
-                <button onClick={() => setGdprModal(false)}
-                  className="flex-1 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white/50 text-sm hover:bg-white/8 transition-all">
+                <button
+                  onClick={() => setGdprModal(false)}
+                  className="flex-1 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white/50 text-sm hover:bg-white/8 transition-all"
+                >
                   {t.cancel}
                 </button>
                 <button
@@ -585,7 +661,6 @@ export default function DatabasePage() {
           </motion.div>
         )}
       </AnimatePresence>
-
     </motion.div>
   )
 }

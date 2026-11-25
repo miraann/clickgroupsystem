@@ -2,14 +2,14 @@ import useSWR from 'swr'
 import { createClient } from '@/lib/supabase/client'
 
 export interface CachedEventOffer {
-  id:            string
+  id: string
   restaurant_id: string
-  title:         string
-  description:   string | null
-  date_label:    string | null
-  image_url:     string | null
-  active:        boolean
-  sort_order:    number
+  title: string
+  description: string | null
+  date_label: string | null
+  image_url: string | null
+  active: boolean
+  sort_order: number
 }
 
 async function fetchEventOffers(restaurantId: string): Promise<CachedEventOffer[]> {

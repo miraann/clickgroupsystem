@@ -18,15 +18,15 @@ type PlanInput = {
 
 function cleanPayload(b: PlanInput) {
   return {
-    name:           (b.name ?? '').trim(),
-    slug:           (b.slug ?? '').trim(),
-    price:          Number.isFinite(b.price) ? b.price : 0,
+    name: (b.name ?? '').trim(),
+    slug: (b.slug ?? '').trim(),
+    price: Number.isFinite(b.price) ? b.price : 0,
     billing_period: b.billing_period === 'yearly' ? 'yearly' : 'monthly',
-    description:    b.description?.toString().trim() || null,
-    color:          b.color || 'indigo',
-    modules:        b.modules && typeof b.modules === 'object' ? b.modules : {},
-    is_active:      b.is_active !== false,
-    sort_order:     Number.isFinite(b.sort_order) ? Math.trunc(b.sort_order as number) : 0,
+    description: b.description?.toString().trim() || null,
+    color: b.color || 'indigo',
+    modules: b.modules && typeof b.modules === 'object' ? b.modules : {},
+    is_active: b.is_active !== false,
+    sort_order: Number.isFinite(b.sort_order) ? Math.trunc(b.sort_order as number) : 0,
   }
 }
 
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
   const { error } = await requireSeller()
   if (error) return error
   try {
-    const payload = cleanPayload(await req.json() as PlanInput)
+    const payload = cleanPayload((await req.json()) as PlanInput)
     if (!payload.name) return NextResponse.json({ error: 'Plan name is required.' }, { status: 400 })
     if (!payload.slug) return NextResponse.json({ error: 'Slug is required.' }, { status: 400 })
 
@@ -67,7 +67,7 @@ export async function PATCH(req: NextRequest) {
   const { error } = await requireSeller()
   if (error) return error
   try {
-    const body = await req.json() as PlanInput & { id?: string }
+    const body = (await req.json()) as PlanInput & { id?: string }
     if (!body.id) return NextResponse.json({ error: 'Missing plan id.' }, { status: 400 })
     const payload = cleanPayload(body)
     if (!payload.name) return NextResponse.json({ error: 'Plan name is required.' }, { status: 400 })
@@ -86,7 +86,7 @@ export async function DELETE(req: NextRequest) {
   const { error } = await requireSeller()
   if (error) return error
   try {
-    const { id } = await req.json() as { id?: string }
+    const { id } = (await req.json()) as { id?: string }
     if (!id) return NextResponse.json({ error: 'Missing plan id.' }, { status: 400 })
     const admin = serviceClient()
     const { error: delErr } = await admin.from('plans').delete().eq('id', id)

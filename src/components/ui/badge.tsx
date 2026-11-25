@@ -15,11 +15,13 @@ const variantMap = {
 
 export function Badge({ children, variant = 'default', className }: BadgeProps) {
   return (
-    <span className={cn(
-      'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border',
-      variantMap[variant],
-      className
-    )}>
+    <span
+      className={cn(
+        'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border',
+        variantMap[variant],
+        className,
+      )}
+    >
       {children}
     </span>
   )

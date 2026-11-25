@@ -1,1 +1,3 @@
-export default function DashboardLoading() { return null }
+export default function DashboardLoading() {
+  return null
+}

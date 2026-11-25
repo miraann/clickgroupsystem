@@ -6,12 +6,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 type PrinterPurpose =
-  | 'receipt'   // customer receipt at payment
-  | 'kitchen'   // kitchen ticket
-  | 'label'     // label printer
-  | 'bar'       // bar / drinks ticket
-  | 'report'    // Daily Sales report  (falls back to 'receipt')
-  | 'reprint'   // one-tap reprint of an old invoice  (falls back to 'receipt')
+  | 'receipt' // customer receipt at payment
+  | 'kitchen' // kitchen ticket
+  | 'label' // label printer
+  | 'bar' // bar / drinks ticket
+  | 'report' // Daily Sales report  (falls back to 'receipt')
+  | 'reprint' // one-tap reprint of an old invoice  (falls back to 'receipt')
 
 /** All roles a loaded printer row serves, tolerating the legacy scalar-only shape. */
 export function printerPurposes(p: { purpose?: string | null; purposes?: string[] | null }): PrinterPurpose[] {
@@ -34,14 +34,16 @@ function printerHasPurpose(
  * order (e.g. `['report', 'receipt']` = "the reports printer, else the receipt
  * printer").
  */
-export function pickPrinter<T extends { purpose?: string | null; purposes?: string[] | null; active?: boolean | null; sort_order?: number | null }>(
-  rows: T[] | null | undefined,
-  purpose: PrinterPurpose | PrinterPurpose[],
-): T | null {
+export function pickPrinter<
+  T extends {
+    purpose?: string | null
+    purposes?: string[] | null
+    active?: boolean | null
+    sort_order?: number | null
+  },
+>(rows: T[] | null | undefined, purpose: PrinterPurpose | PrinterPurpose[]): T | null {
   const wanted = Array.isArray(purpose) ? purpose : [purpose]
-  const active = (rows ?? [])
-    .filter(r => r.active ?? true)
-    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+  const active = (rows ?? []).filter(r => r.active ?? true).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
   for (const w of wanted) {
     const hit = active.find(r => printerHasPurpose(r, w))
     if (hit) return hit
@@ -54,10 +56,5 @@ export function pickPrinter<T extends { purpose?: string | null; purposes?: stri
  * chooses from. Works with the browser client and the service-role client.
  */
 export function activePrinters(supabase: SupabaseClient, restaurantId: string) {
-  return supabase
-    .from('printers')
-    .select('*')
-    .eq('restaurant_id', restaurantId)
-    .eq('active', true)
-    .order('sort_order')
+  return supabase.from('printers').select('*').eq('restaurant_id', restaurantId).eq('active', true).order('sort_order')
 }

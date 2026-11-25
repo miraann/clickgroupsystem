@@ -1,41 +1,49 @@
 'use client'
-import { useState, useEffect, useCallback } from 'react'
 import { motion, type Variants } from 'framer-motion'
 import {
-  Coffee, QrCode, BellRing,
-  Users, Utensils, Clock, ShieldCheck, Info, ToggleLeft, ToggleRight,
+  Coffee,
+  QrCode,
+  BellRing,
+  Users,
+  Utensils,
+  Clock,
+  ShieldCheck,
+  Info,
+  ToggleLeft,
+  ToggleRight,
 } from 'lucide-react'
-import { cn } from '@/lib/utils'
-import { createClient } from '@/lib/supabase/client'
-import { useLanguage } from '@/lib/i18n/LanguageContext'
-import { useDineInSettings, type CachedDineInSettings } from '@/hooks/useDineInSettings'
+import { useState, useEffect, useCallback } from 'react'
 import { SaveButton } from '@/components/ui/SaveButton'
-import { ToggleSwitch } from '@/components/ui/ToggleSwitch'
 import { SettingsSection } from '@/components/ui/SettingsSection'
+import { ToggleSwitch } from '@/components/ui/ToggleSwitch'
+import { useDineInSettings, type CachedDineInSettings } from '@/hooks/useDineInSettings'
 import type { SaveState } from '@/hooks/useRestaurantSettings'
+import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { createClient } from '@/lib/supabase/client'
+import { cn } from '@/lib/utils'
 
 type DineInSettings = CachedDineInSettings
 
 const DEFAULTS: DineInSettings = {
-  enable_qr_ordering:     true,
-  show_call_waiter:       true,
-  auto_accept_qr_orders:  false,
-  require_guest_count:    true,
+  enable_qr_ordering: true,
+  show_call_waiter: true,
+  auto_accept_qr_orders: false,
+  require_guest_count: true,
   table_turnover_minutes: 90,
-  dine_in_note:           '',
+  dine_in_note: '',
 }
 
 const PAGE: Variants = {
   hidden: { opacity: 0, y: 20 },
-  show:   { opacity: 1, y: 0, transition: { duration: 0.22, ease: 'circOut' as const } },
+  show: { opacity: 1, y: 0, transition: { duration: 0.22, ease: 'circOut' as const } },
 }
 const FIELDS: Variants = {
   hidden: {},
-  show:   { transition: { staggerChildren: 0.28 } },
+  show: { transition: { staggerChildren: 0.28 } },
 }
 const FIELD_ITEM: Variants = {
   hidden: { opacity: 0, y: -10 },
-  show:   { opacity: 1, y: 0, transition: { duration: 0.55, ease: 'circOut' as const } },
+  show: { opacity: 1, y: 0, transition: { duration: 0.55, ease: 'circOut' as const } },
 }
 
 export default function DineInPage() {
@@ -50,21 +58,29 @@ export default function DineInPage() {
 
   const { data: swrData, mutate } = useDineInSettings(restaurantId)
 
-  const [cfg, setCfg]             = useState<DineInSettings>(DEFAULTS)
+  const [cfg, setCfg] = useState<DineInSettings>(DEFAULTS)
   const [saveState, setSaveState] = useState<SaveState>('idle')
 
-  useEffect(() => { if (swrData) setCfg(swrData) }, [swrData])
+  useEffect(() => {
+    if (swrData) setCfg(swrData)
+  }, [swrData])
 
-  const autoSaveToggle = useCallback(async (key: keyof DineInSettings, value: boolean) => {
-    const updated = { ...(swrData ?? cfg), [key]: value } as DineInSettings
-    setCfg(updated)
-    mutate(updated, false)
-    if (!restaurantId) return
-    const { data: rest } = await supabase.from('restaurants').select('settings').eq('id', restaurantId).maybeSingle()
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const existing = (rest?.settings ?? {}) as any
-    await supabase.from('restaurants').update({ settings: { ...existing, [key]: value } }).eq('id', restaurantId)
-  }, [restaurantId, supabase, swrData, cfg, mutate])
+  const autoSaveToggle = useCallback(
+    async (key: keyof DineInSettings, value: boolean) => {
+      const updated = { ...(swrData ?? cfg), [key]: value } as DineInSettings
+      setCfg(updated)
+      mutate(updated, false)
+      if (!restaurantId) return
+      const { data: rest } = await supabase.from('restaurants').select('settings').eq('id', restaurantId).maybeSingle()
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const existing = (rest?.settings ?? {}) as any
+      await supabase
+        .from('restaurants')
+        .update({ settings: { ...existing, [key]: value } })
+        .eq('id', restaurantId)
+    },
+    [restaurantId, supabase, swrData, cfg, mutate],
+  )
 
   const save = useCallback(async () => {
     if (!restaurantId) return
@@ -72,9 +88,12 @@ export default function DineInPage() {
     const { data: rest } = await supabase.from('restaurants').select('settings').eq('id', restaurantId).maybeSingle()
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const existing = (rest?.settings ?? {}) as any
-    const { error } = await supabase.from('restaurants').update({
-      settings: { ...existing, ...cfg },
-    }).eq('id', restaurantId)
+    const { error } = await supabase
+      .from('restaurants')
+      .update({
+        settings: { ...existing, ...cfg },
+      })
+      .eq('id', restaurantId)
     if (error) {
       setSaveState('error')
       setTimeout(() => setSaveState('idle'), 3000)
@@ -87,7 +106,6 @@ export default function DineInPage() {
 
   return (
     <motion.div className="space-y-6" variants={PAGE} initial="hidden" animate="show">
-
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -104,18 +122,27 @@ export default function DineInPage() {
 
       {/* Sections */}
       <motion.div className="space-y-6" variants={FIELDS} initial="hidden" animate="show">
-
         {/* ── QR Menu ── */}
         <motion.div variants={FIELD_ITEM}>
-          <SettingsSection title={t.di_qr_section} icon={<QrCode className="w-4 h-4 text-white/80" />} color="bg-amber-500/70">
+          <SettingsSection
+            title={t.di_qr_section}
+            icon={<QrCode className="w-4 h-4 text-white/80" />}
+            color="bg-amber-500/70"
+          >
             <div className="space-y-5">
-
               <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center transition-colors', cfg.enable_qr_ordering ? 'bg-amber-500/20' : 'bg-white/5')}>
-                    {cfg.enable_qr_ordering
-                      ? <ToggleRight className="w-5 h-5 text-amber-400" />
-                      : <ToggleLeft  className="w-5 h-5 text-white/30" />}
+                  <div
+                    className={cn(
+                      'w-9 h-9 rounded-xl flex items-center justify-center transition-colors',
+                      cfg.enable_qr_ordering ? 'bg-amber-500/20' : 'bg-white/5',
+                    )}
+                  >
+                    {cfg.enable_qr_ordering ? (
+                      <ToggleRight className="w-5 h-5 text-amber-400" />
+                    ) : (
+                      <ToggleLeft className="w-5 h-5 text-white/30" />
+                    )}
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-white">{t.di_qr_ordering}</p>
@@ -129,7 +156,12 @@ export default function DineInPage() {
 
               <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center transition-colors', cfg.show_call_waiter ? 'bg-amber-500/20' : 'bg-white/5')}>
+                  <div
+                    className={cn(
+                      'w-9 h-9 rounded-xl flex items-center justify-center transition-colors',
+                      cfg.show_call_waiter ? 'bg-amber-500/20' : 'bg-white/5',
+                    )}
+                  >
                     <BellRing className={cn('w-5 h-5', cfg.show_call_waiter ? 'text-amber-400' : 'text-white/30')} />
                   </div>
                   <div>
@@ -144,29 +176,46 @@ export default function DineInPage() {
 
               <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center transition-colors', cfg.auto_accept_qr_orders ? 'bg-amber-500/20' : 'bg-white/5')}>
-                    <ShieldCheck className={cn('w-5 h-5', cfg.auto_accept_qr_orders ? 'text-amber-400' : 'text-white/30')} />
+                  <div
+                    className={cn(
+                      'w-9 h-9 rounded-xl flex items-center justify-center transition-colors',
+                      cfg.auto_accept_qr_orders ? 'bg-amber-500/20' : 'bg-white/5',
+                    )}
+                  >
+                    <ShieldCheck
+                      className={cn('w-5 h-5', cfg.auto_accept_qr_orders ? 'text-amber-400' : 'text-white/30')}
+                    />
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-white">{t.di_auto_accept}</p>
                     <p className="text-xs text-white/40">{t.di_auto_accept_desc}</p>
                   </div>
                 </div>
-                <ToggleSwitch on={cfg.auto_accept_qr_orders} onChange={v => autoSaveToggle('auto_accept_qr_orders', v)} />
+                <ToggleSwitch
+                  on={cfg.auto_accept_qr_orders}
+                  onChange={v => autoSaveToggle('auto_accept_qr_orders', v)}
+                />
               </div>
-
             </div>
           </SettingsSection>
         </motion.div>
 
         {/* ── Table Service ── */}
         <motion.div variants={FIELD_ITEM}>
-          <SettingsSection title={t.di_table_service} icon={<Utensils className="w-4 h-4 text-white/80" />} color="bg-emerald-500/70">
+          <SettingsSection
+            title={t.di_table_service}
+            icon={<Utensils className="w-4 h-4 text-white/80" />}
+            color="bg-emerald-500/70"
+          >
             <div className="space-y-5">
-
               <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center transition-colors', cfg.require_guest_count ? 'bg-amber-500/20' : 'bg-white/5')}>
+                  <div
+                    className={cn(
+                      'w-9 h-9 rounded-xl flex items-center justify-center transition-colors',
+                      cfg.require_guest_count ? 'bg-amber-500/20' : 'bg-white/5',
+                    )}
+                  >
                     <Users className={cn('w-5 h-5', cfg.require_guest_count ? 'text-amber-400' : 'text-white/30')} />
                   </div>
                   <div>
@@ -185,21 +234,26 @@ export default function DineInPage() {
                   {t.di_turnover}
                 </label>
                 <input
-                  type="number" min={15} max={360}
+                  type="number"
+                  min={15}
+                  max={360}
                   value={cfg.table_turnover_minutes}
                   onChange={e => setCfg(c => ({ ...c, table_turnover_minutes: Number(e.target.value) }))}
                   className="w-full px-4 py-3 rounded-2xl text-sm text-white bg-white/7 border border-white/10 focus:border-amber-500/50 outline-none transition-all"
                 />
                 <p className="text-[11px] text-white/30">{t.di_turnover_hint}</p>
               </div>
-
             </div>
           </SettingsSection>
         </motion.div>
 
         {/* ── Guest Note ── */}
         <motion.div variants={FIELD_ITEM}>
-          <SettingsSection title={t.di_guest_msg} icon={<Info className="w-4 h-4 text-white/80" />} color="bg-violet-500/70">
+          <SettingsSection
+            title={t.di_guest_msg}
+            icon={<Info className="w-4 h-4 text-white/80" />}
+            color="bg-violet-500/70"
+          >
             <div className="space-y-1.5">
               <label className="text-[11px] font-semibold text-white/40 uppercase tracking-wider">
                 {t.di_note_label}
@@ -226,9 +280,7 @@ export default function DineInPage() {
             </div>
           </div>
         </motion.div>
-
       </motion.div>
-
     </motion.div>
   )
 }

@@ -11,25 +11,37 @@ import { spawnSync, execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 
-const here    = path.dirname(fileURLToPath(import.meta.url))
+const here = path.dirname(fileURLToPath(import.meta.url))
 const desktop = path.resolve(here, '..')
-const repo    = path.resolve(desktop, '..')
+const repo = path.resolve(desktop, '..')
 const offline = path.join(repo, 'offline')
-const stage   = path.join(desktop, 'stage')
+const stage = path.join(desktop, 'stage')
 const require = createRequire(import.meta.url)
 const { nextEnv } = require(path.join(offline, 'runtime', 'index.cjs'))
 const { DEFAULT_PORTS } = require(path.join(offline, 'runtime', 'config.cjs'))
 
-const step = (m) => console.log(`\n▶ ${m}`)
-const mb = (dir) => {
+const step = m => console.log(`\n▶ ${m}`)
+const mb = dir => {
   let n = 0
-  const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); e.isDirectory() ? walk(p) : (n += fs.statSync(p).size) } }
+  const walk = d => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name)
+      e.isDirectory() ? walk(p) : (n += fs.statSync(p).size)
+    }
+  }
   walk(dir)
   return `${Math.round(n / 1048576)} MB`
 }
 
-for (const p of [path.join(offline, 'vendor', 'pgsql', 'bin', 'postgres.exe'), path.join(offline, 'vendor', 'postgrest', 'postgrest.exe'), path.join(offline, 'node_modules', 'pg')]) {
-  if (!fs.existsSync(p)) { console.error(`Missing ${p} — run "npm install" and "npm run fetch-vendor" in offline/ first.`); process.exit(1) }
+for (const p of [
+  path.join(offline, 'vendor', 'pgsql', 'bin', 'postgres.exe'),
+  path.join(offline, 'vendor', 'postgrest', 'postgrest.exe'),
+  path.join(offline, 'node_modules', 'pg'),
+]) {
+  if (!fs.existsSync(p)) {
+    console.error(`Missing ${p} — run "npm install" and "npm run fetch-vendor" in offline/ first.`)
+    process.exit(1)
+  }
 }
 
 // The installer build first deletes its output folder (dist/, or --out <dir>
@@ -38,8 +50,25 @@ for (const p of [path.join(offline, 'vendor', 'pgsql', 'bin', 'postgres.exe'), p
 if (process.platform === 'win32') {
   const outArg = process.argv.indexOf('--out')
   const out = path.resolve(desktop, outArg > 0 ? process.argv[outArg + 1] : 'dist')
-  const paths = spawnSync('powershell', ['-NoProfile', '-Command', 'Get-Process ClickGroupPOSOffline -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }'], { encoding: 'utf8' }).stdout
-  if (paths.split(/\r?\n/).some(p => p && path.resolve(p).toLowerCase().startsWith(out.toLowerCase() + path.sep))) {
+  const paths = spawnSync(
+    'powershell',
+    [
+      '-NoProfile',
+      '-Command',
+      'Get-Process ClickGroupPOSOffline -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }',
+    ],
+    { encoding: 'utf8' },
+  ).stdout
+  if (
+    paths.split(/\r?\n/).some(
+      p =>
+        p &&
+        path
+          .resolve(p)
+          .toLowerCase()
+          .startsWith(out.toLowerCase() + path.sep),
+    )
+  ) {
     console.error(`ClickGroup POS Offline is running from ${out} — quit it first (tray icon → Quit), then build again.`)
     process.exit(1)
   }
@@ -60,7 +89,9 @@ const buildEnv = {
   NEXT_TELEMETRY_DISABLED: '1',
 }
 const build = spawnSync(process.execPath, [path.join(repo, 'node_modules', 'next', 'dist', 'bin', 'next'), 'build'], {
-  cwd: repo, env: buildEnv, stdio: 'inherit',
+  cwd: repo,
+  env: buildEnv,
+  stdio: 'inherit',
 })
 if (build.status !== 0) process.exit(build.status ?? 1)
 
@@ -74,7 +105,7 @@ fs.cpSync(path.join(dist, 'static'), path.join(app, '.next-offline', 'static'), 
 // Next's file tracing copies a native addon's .node file but not the DLLs
 // beside it (sharp needs libvips-*.dll), so ship native packages whole.
 const nativePackages = new Set()
-const findNative = (d) => {
+const findNative = d => {
   for (const e of fs.readdirSync(d, { withFileTypes: true })) {
     const p = path.join(d, e.name)
     if (e.isDirectory()) findNative(p)
@@ -94,7 +125,7 @@ for (const pkg of nativePackages) {
 const SKIP_PUBLIC = new Set(['apps', 'android-latest.json', 'models', 'Settings page'])
 fs.cpSync(path.join(repo, 'public'), path.join(app, 'public'), {
   recursive: true,
-  filter: (src) => !SKIP_PUBLIC.has(path.relative(path.join(repo, 'public'), src).split(path.sep)[0]),
+  filter: src => !SKIP_PUBLIC.has(path.relative(path.join(repo, 'public'), src).split(path.sep)[0]),
 })
 
 // ── 2. Backend ──────────────────────────────────────────────────────────────
@@ -109,20 +140,25 @@ const npmCli = process.env.npm_execpath?.endsWith('.js')
   ? process.env.npm_execpath
   : path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js')
 const deps = execFileSync(process.execPath, [npmCli, 'ls', '--omit=dev', '--all', '--parseable'], {
-  cwd: offline, encoding: 'utf8',
-}).split(/\r?\n/).filter(p => p && path.resolve(p) !== path.resolve(offline))
+  cwd: offline,
+  encoding: 'utf8',
+})
+  .split(/\r?\n/)
+  .filter(p => p && path.resolve(p) !== path.resolve(offline))
 // `npm ls --all` lists nested packages on their own, so copy each one without
 // its node_modules folder (that would drag dev-only packages along).
 for (const dep of deps) {
   fs.cpSync(dep, path.join(backend, path.relative(offline, dep)), {
     recursive: true,
-    filter: (src) => !path.relative(dep, src).split(path.sep).includes('node_modules'),
+    filter: src => !path.relative(dep, src).split(path.sep).includes('node_modules'),
   })
 }
 // PostgreSQL: the server and the tools the runtime uses, not the GUI installer bits.
-const SKIP_PG = /^(stackbuilder\.exe|wx.*\.dll|pgbench\.exe|ecpg\.exe|pg_upgrade\.exe|pg_rewind\.exe|pg_basebackup\.exe|pg_receivewal\.exe|pg_recvlogical\.exe|pg_waldump\.exe|pg_walsummary\.exe|pg_combinebackup\.exe|pg_createsubscriber\.exe|pg_test_.*\.exe|.*\.lib)$/i
+const SKIP_PG =
+  /^(stackbuilder\.exe|wx.*\.dll|pgbench\.exe|ecpg\.exe|pg_upgrade\.exe|pg_rewind\.exe|pg_basebackup\.exe|pg_receivewal\.exe|pg_recvlogical\.exe|pg_waldump\.exe|pg_walsummary\.exe|pg_combinebackup\.exe|pg_createsubscriber\.exe|pg_test_.*\.exe|.*\.lib)$/i
 fs.cpSync(path.join(offline, 'vendor', 'pgsql'), path.join(backend, 'vendor', 'pgsql'), {
-  recursive: true, filter: (src) => !SKIP_PG.test(path.basename(src)),
+  recursive: true,
+  filter: src => !SKIP_PG.test(path.basename(src)),
 })
 // The EDB binaries need the Microsoft Visual C++ runtime (VCRUNTIME140.dll,
 // MSVCP140.dll — the latter needs VCRUNTIME140_1.dll), which is not part of
@@ -136,7 +172,9 @@ const pgStagedBin = path.join(backend, 'vendor', 'pgsql', 'bin')
 for (const dll of VC_RUNTIME) {
   const src = path.join(system32, dll)
   if (!fs.existsSync(src)) {
-    console.error(`Missing ${src} — install the Microsoft Visual C++ Redistributable (x64) on this build PC: https://aka.ms/vs/17/release/vc_redist.x64.exe`)
+    console.error(
+      `Missing ${src} — install the Microsoft Visual C++ Redistributable (x64) on this build PC: https://aka.ms/vs/17/release/vc_redist.x64.exe`,
+    )
     process.exit(1)
   }
   // A 32-bit Node sees SysWOW64 as System32; PostgreSQL is 64-bit (PE machine 0x8664).
@@ -150,25 +188,49 @@ for (const dll of VC_RUNTIME) {
 console.log(`  Visual C++ runtime shipped with PostgreSQL: ${VC_RUNTIME.join(', ')}`)
 
 fs.mkdirSync(path.join(backend, 'vendor', 'postgrest'), { recursive: true })
-fs.copyFileSync(path.join(offline, 'vendor', 'postgrest', 'postgrest.exe'), path.join(backend, 'vendor', 'postgrest', 'postgrest.exe'))
+fs.copyFileSync(
+  path.join(offline, 'vendor', 'postgrest', 'postgrest.exe'),
+  path.join(backend, 'vendor', 'postgrest', 'postgrest.exe'),
+)
 
 // ── 3. Nothing from the cloud setup may be inside ───────────────────────────
 step('Checking the staged files for cloud settings')
 const secrets = []
 try {
   const env = fs.readFileSync(path.join(repo, '.env.local'), 'utf8')
-  for (const key of ['SUPABASE_SERVICE_ROLE_KEY', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'NEXT_PUBLIC_SUPABASE_URL', 'SESSION_SECRET',
-    'SELLER_PASSWORD', 'VAPID_PRIVATE_KEY', 'NEXT_PUBLIC_VAPID_PUBLIC_KEY', 'SUPABASE_DB_URL', 'FIREBASE_SERVICE_ACCOUNT']) {
-    const v = new RegExp(`^${key}\\s*=\\s*(.+)$`, 'm').exec(env)?.[1]?.trim().replace(/^["']|["']$/g, '')
-    if (v && v.length >= 12) secrets.push({ key, value: key === 'FIREBASE_SERVICE_ACCOUNT' ? (/"private_key_id"\s*:\s*"([^"]+)"/.exec(v)?.[1] ?? v) : v })
+  for (const key of [
+    'SUPABASE_SERVICE_ROLE_KEY',
+    'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+    'NEXT_PUBLIC_SUPABASE_URL',
+    'SESSION_SECRET',
+    'SELLER_PASSWORD',
+    'VAPID_PRIVATE_KEY',
+    'NEXT_PUBLIC_VAPID_PUBLIC_KEY',
+    'SUPABASE_DB_URL',
+    'FIREBASE_SERVICE_ACCOUNT',
+  ]) {
+    const v = new RegExp(`^${key}\\s*=\\s*(.+)$`, 'm')
+      .exec(env)?.[1]
+      ?.trim()
+      .replace(/^["']|["']$/g, '')
+    if (v && v.length >= 12)
+      secrets.push({
+        key,
+        value: key === 'FIREBASE_SERVICE_ACCOUNT' ? (/"private_key_id"\s*:\s*"([^"]+)"/.exec(v)?.[1] ?? v) : v,
+      })
   }
-} catch { /* no .env.local: nothing to leak */ }
+} catch {
+  /* no .env.local: nothing to leak */
+}
 const TEXT = /\.(js|cjs|mjs|json|html|css|txt|map|rsc|body|meta|sql)$/i
 const hits = []
-const scan = (d) => {
+const scan = d => {
   for (const e of fs.readdirSync(d, { withFileTypes: true })) {
     const p = path.join(d, e.name)
-    if (e.isDirectory()) { scan(p); continue }
+    if (e.isDirectory()) {
+      scan(p)
+      continue
+    }
     if (!TEXT.test(e.name) || fs.statSync(p).size > 50 * 1048576) continue
     const text = fs.readFileSync(p, 'utf8')
     for (const s of secrets) if (text.includes(s.value)) hits.push(`${s.key} in ${path.relative(stage, p)}`)

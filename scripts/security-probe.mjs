@@ -5,9 +5,9 @@
 //    EXPECTED_PUBLIC that is readable is a cross-tenant leak.
 // 2. If migration 20260928_02 is applied, prints the live policy / trigger
 //    state from security_policy_report() / security_trigger_report().
-const url  = process.env.NEXT_PUBLIC_SUPABASE_URL
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL
 const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-const svc  = process.env.SUPABASE_SERVICE_ROLE_KEY
+const svc = process.env.SUPABASE_SERVICE_ROLE_KEY
 if (!url || !anon || !svc) {
   console.error('Need NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY')
   process.exit(1)
@@ -15,16 +15,33 @@ if (!url || !anon || !svc) {
 
 // Tables the public guest / menu pages are meant to read.
 const EXPECTED_PUBLIC = new Set([
-  'restaurant_public', 'menu_categories', 'menu_items', 'currencies', 'events_offers',
-  'tables', 'table_groups', 'menu_modifiers', 'modifier_options', 'menu_item_modifiers',
-  'kitchen_notes', 'combo_discounts', 'menu_template_settings', 'kds_stations',
-  'kds_station_categories', 'plans',
+  'restaurant_public',
+  'menu_categories',
+  'menu_items',
+  'currencies',
+  'events_offers',
+  'tables',
+  'table_groups',
+  'menu_modifiers',
+  'modifier_options',
+  'menu_item_modifiers',
+  'kitchen_notes',
+  'combo_discounts',
+  'menu_template_settings',
+  'kds_stations',
+  'kds_station_categories',
+  'plans',
 ])
 
 const hdr = k => ({ apikey: k, Authorization: `Bearer ${k}` })
 
-const spec = await (await fetch(`${url}/rest/v1/`, { headers: { ...hdr(svc), Accept: 'application/openapi+json' } })).json()
-const tables = Object.keys(spec.paths ?? {}).filter(p => p !== '/' && !p.startsWith('/rpc/')).map(p => p.slice(1)).sort()
+const spec = await (
+  await fetch(`${url}/rest/v1/`, { headers: { ...hdr(svc), Accept: 'application/openapi+json' } })
+).json()
+const tables = Object.keys(spec.paths ?? {})
+  .filter(p => p !== '/' && !p.startsWith('/rpc/'))
+  .map(p => p.slice(1))
+  .sort()
 
 let leaks = 0
 console.log('── anon-readable rows ──')
@@ -44,16 +61,27 @@ for (const t of tables) {
 console.log(leaks ? `\n${leaks} table(s) leak to anon.` : '\nNo unexpected anon reads.')
 
 for (const fn of ['security_policy_report', 'security_trigger_report']) {
-  const r = await fetch(`${url}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { ...hdr(svc), 'Content-Type': 'application/json' }, body: '{}' })
-  if (!r.ok) { console.log(`\n(${fn} not available — run migration 20260928_02)`); continue }
+  const r = await fetch(`${url}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: { ...hdr(svc), 'Content-Type': 'application/json' },
+    body: '{}',
+  })
+  if (!r.ok) {
+    console.log(`\n(${fn} not available — run migration 20260928_02)`)
+    continue
+  }
   const rows = await r.json()
   console.log(`\n── ${fn} ──`)
   if (fn === 'security_policy_report') {
     for (const p of rows) {
       if (!p.rls_enabled) console.log(`  RLS OFF  ${p.table_name}`)
-      else if (p.policy_name) console.log(`  ${p.table_name.padEnd(26)} ${p.policy_name.padEnd(40)} ${String(p.roles).padEnd(22)} ${p.cmd}`)
+      else if (p.policy_name)
+        console.log(`  ${p.table_name.padEnd(26)} ${p.policy_name.padEnd(40)} ${String(p.roles).padEnd(22)} ${p.cmd}`)
     }
   } else {
-    for (const t of rows) console.log(`  ${t.table_name.padEnd(26)} ${t.trigger_name.padEnd(36)} ${t.function_name.padEnd(36)} definer=${t.security_definer}`)
+    for (const t of rows)
+      console.log(
+        `  ${t.table_name.padEnd(26)} ${t.trigger_name.padEnd(36)} ${t.function_name.padEnd(36)} definer=${t.security_definer}`,
+      )
   }
 }

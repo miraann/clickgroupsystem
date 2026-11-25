@@ -19,13 +19,13 @@
 export type AppRuntime = 'electron' | 'android' | 'web'
 
 interface UpdateInfo {
-  runtime:   AppRuntime
-  current:   string
-  latest:    string | null
+  runtime: AppRuntime
+  current: string
+  latest: string | null
   available: boolean
-  notes:     string | null
+  notes: string | null
   /** APK download URL (android only); null for electron/web */
-  url:       string | null
+  url: string | null
   /**
    * Android only: the installed APK predates the native `Updater` plugin, so it
    * can't self-install. The UI falls back to opening `url` in the browser.
@@ -34,7 +34,7 @@ interface UpdateInfo {
 }
 
 interface UpdateEvent {
-  type:     'progress' | 'update-available' | 'update-downloaded' | 'error'
+  type: 'progress' | 'update-available' | 'update-downloaded' | 'error'
   percent?: number
   version?: string
   message?: string
@@ -60,26 +60,61 @@ export const APK_RELEASE_TAG = 'v1.5.2'
  * platform admin app, not something a restaurant tenant installs.
  */
 interface AndroidApp {
-  id:      'cashier' | 'driver' | 'delivery' | 'cfd' | 'kds'
+  id: 'cashier' | 'driver' | 'delivery' | 'cfd' | 'kds'
   /** applicationId — also the key in android-latest.json's `flavors` map */
-  pkg:     string
+  pkg: string
   /** APK filename under /public/apps */
-  asset:   string
+  asset: string
   /** same-origin download path (`/apps/<asset>`) */
-  url:     string
+  url: string
   /** /public path to the launcher icon */
-  icon:    string
+  icon: string
   nameKey: 'apk_app_cashier' | 'apk_app_driver' | 'apk_app_delivery' | 'apk_app_cfd' | 'apk_app_kds'
   descKey?: 'apk_desc_cashier' | 'apk_desc_driver' | 'apk_desc_delivery' | 'apk_desc_cfd' | 'apk_desc_kds'
 }
 
 export const ANDROID_APPS: AndroidApp[] = (
   [
-    { id: 'cashier',  pkg: 'com.clickgroup.pos',          asset: 'Cashier.apk',  icon: '/app-icons/cashier.png',  nameKey: 'apk_app_cashier',  descKey: 'apk_desc_cashier'  },
-    { id: 'driver',   pkg: 'com.clickgroup.pos.driver',   asset: 'Driver.apk',   icon: '/app-icons/driver.png',   nameKey: 'apk_app_driver',   descKey: 'apk_desc_driver'   },
-    { id: 'delivery', pkg: 'com.clickgroup.pos.delivery', asset: 'Delivery.apk', icon: '/app-icons/delivery.png', nameKey: 'apk_app_delivery', descKey: 'apk_desc_delivery' },
-    { id: 'kds',      pkg: 'com.clickgroup.pos.kds',      asset: 'KDS.apk',      icon: '/app-icons/kds.png',      nameKey: 'apk_app_kds',      descKey: 'apk_desc_kds'      },
-    { id: 'cfd',      pkg: 'com.clickgroup.pos.cfd',      asset: 'CFD.apk',      icon: '/app-icons/cfd.png',      nameKey: 'apk_app_cfd',      descKey: 'apk_desc_cfd'      },
+    {
+      id: 'cashier',
+      pkg: 'com.clickgroup.pos',
+      asset: 'Cashier.apk',
+      icon: '/app-icons/cashier.png',
+      nameKey: 'apk_app_cashier',
+      descKey: 'apk_desc_cashier',
+    },
+    {
+      id: 'driver',
+      pkg: 'com.clickgroup.pos.driver',
+      asset: 'Driver.apk',
+      icon: '/app-icons/driver.png',
+      nameKey: 'apk_app_driver',
+      descKey: 'apk_desc_driver',
+    },
+    {
+      id: 'delivery',
+      pkg: 'com.clickgroup.pos.delivery',
+      asset: 'Delivery.apk',
+      icon: '/app-icons/delivery.png',
+      nameKey: 'apk_app_delivery',
+      descKey: 'apk_desc_delivery',
+    },
+    {
+      id: 'kds',
+      pkg: 'com.clickgroup.pos.kds',
+      asset: 'KDS.apk',
+      icon: '/app-icons/kds.png',
+      nameKey: 'apk_app_kds',
+      descKey: 'apk_desc_kds',
+    },
+    {
+      id: 'cfd',
+      pkg: 'com.clickgroup.pos.cfd',
+      asset: 'CFD.apk',
+      icon: '/app-icons/cfd.png',
+      nameKey: 'apk_app_cfd',
+      descKey: 'apk_desc_cfd',
+    },
   ] as const
 ).map(a => ({ ...a, url: `${APK_DIR}/${a.asset}` }))
 
@@ -117,8 +152,14 @@ function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms)
     p.then(
-      v => { clearTimeout(timer); resolve(v) },
-      e => { clearTimeout(timer); reject(e) },
+      v => {
+        clearTimeout(timer)
+        resolve(v)
+      },
+      e => {
+        clearTimeout(timer)
+        reject(e)
+      },
     )
   })
 }
@@ -170,7 +211,9 @@ export async function getCurrentVersion(): Promise<string> {
       const r = await withTimeout<any>(_updater.getCurrentVersion(), 4000, 'Updater.getCurrentVersion')
       return String(r?.versionName ?? '—')
     }
-  } catch { /* fall through to build stamp */ }
+  } catch {
+    /* fall through to build stamp */
+  }
   return process.env.NEXT_PUBLIC_APP_VERSION ?? '—'
 }
 
@@ -185,10 +228,10 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
     return {
       runtime,
       current,
-      latest:    r?.version ?? null,
+      latest: r?.version ?? null,
       available: !!r?.available,
-      notes:     r?.notes ?? null,
-      url:       null,
+      notes: r?.notes ?? null,
+      url: null,
     }
   }
 
@@ -214,9 +257,11 @@ async function checkAndroid(runtime: AppRuntime, current: string): Promise<Updat
   try {
     /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
     info = await withTimeout<any>(_updater.getCurrentVersion(), 4000, 'Updater.getCurrentVersion')
-  } catch { /* legacy APK without the plugin, or a wedged bridge */ }
+  } catch {
+    /* legacy APK without the plugin, or a wedged bridge */
+  }
   const pluginMissing = !info
-  const pkg  = String(info?.packageName ?? 'com.clickgroup.pos')
+  const pkg = String(info?.packageName ?? 'com.clickgroup.pos')
   const currentCode = Number(info?.versionCode ?? 0)
 
   const res = await fetch(ANDROID_MANIFEST_URL, {
@@ -231,25 +276,20 @@ async function checkAndroid(runtime: AppRuntime, current: string): Promise<Updat
   }
   // With no readable install code (legacy APK) the compare can't be trusted —
   // surface the update anyway so the user can install it by hand.
-  const available = pluginMissing
-    ? true
-    : Number(entry.versionCode ?? 0) > currentCode
+  const available = pluginMissing ? true : Number(entry.versionCode ?? 0) > currentCode
   return {
     runtime,
     current,
-    latest:    entry.versionName ?? null,
+    latest: entry.versionName ?? null,
     available,
-    notes:     entry.notes ?? null,
-    url:       available ? (entry.url ?? null) : null,
+    notes: entry.notes ?? null,
+    url: available ? (entry.url ?? null) : null,
     pluginMissing,
   }
 }
 
 // ── Download (+ install on android) ──────────────────────────────
-export async function downloadUpdate(
-  url: string | null,
-  onProgress?: (percent: number) => void,
-): Promise<void> {
+export async function downloadUpdate(url: string | null, onProgress?: (percent: number) => void): Promise<void> {
   const runtime = getRuntime()
 
   if (runtime === 'electron') {

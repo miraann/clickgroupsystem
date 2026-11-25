@@ -1,6 +1,6 @@
 // PostgREST — the same REST engine Supabase runs behind /rest/v1, so every
 // `supabase.from(...)` / `.rpc(...)` call in the app works unchanged.
-const fs   = require('node:fs')
+const fs = require('node:fs')
 const path = require('node:path')
 const http = require('node:http')
 const { spawn, execFileSync } = require('node:child_process')
@@ -29,7 +29,10 @@ function ping(port) {
       resolve(res.statusCode < 500)
     })
     req.on('error', () => resolve(false))
-    req.on('timeout', () => { req.destroy(); resolve(false) })
+    req.on('timeout', () => {
+      req.destroy()
+      resolve(false)
+    })
   })
 }
 
@@ -39,17 +42,33 @@ function ping(port) {
 function stopLeftover(cfg, log) {
   const pidFile = path.join(cfg.dataDir, 'postgrest.pid')
   let pid = 0
-  try { pid = Number(fs.readFileSync(pidFile, 'utf8')) } catch { return }
+  try {
+    pid = Number(fs.readFileSync(pidFile, 'utf8'))
+  } catch {
+    return
+  }
   let name = ''
   try {
-    name = process.platform === 'win32'
-      ? execFileSync('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8', windowsHide: true }).split(',')[0].replace(/"/g, '')
-      : fs.readFileSync(`/proc/${pid}/comm`, 'utf8').trim()
-  } catch { /* gone */ }
+    name =
+      process.platform === 'win32'
+        ? execFileSync('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], {
+            encoding: 'utf8',
+            windowsHide: true,
+          })
+            .split(',')[0]
+            .replace(/"/g, '')
+        : fs.readFileSync(`/proc/${pid}/comm`, 'utf8').trim()
+  } catch {
+    /* gone */
+  }
   fs.rmSync(pidFile, { force: true })
   if (pid && /^postgrest(\.exe)?$/i.test(name)) {
     log(`[postgrest] stopping a leftover instance (pid ${pid})`)
-    try { process.kill(pid) } catch { /* already gone */ }
+    try {
+      process.kill(pid)
+    } catch {
+      /* already gone */
+    }
     return true
   }
   return false
@@ -59,7 +78,7 @@ async function start(cfg, log = console.log) {
   // Give Windows a moment to release the port of a stopped leftover.
   if (stopLeftover(cfg, log)) await new Promise(r => setTimeout(r, 1000))
   const conf = writeConf(cfg)
-  const out  = fs.openSync(path.join(cfg.logDir, 'postgrest.log'), 'a')
+  const out = fs.openSync(path.join(cfg.logDir, 'postgrest.log'), 'a')
   log(`[postgrest] starting on 127.0.0.1:${cfg.ports.postgrest}`)
   const child = spawn(cfg.postgrestExe, [conf], {
     // postgrest.exe links libpq.dll, which ships with the PostgreSQL binaries.
@@ -70,7 +89,10 @@ async function start(cfg, log = console.log) {
   const pidFile = path.join(cfg.dataDir, 'postgrest.pid')
   fs.writeFileSync(pidFile, String(child.pid))
   let exited = null
-  child.on('exit', code => { exited = code; fs.rmSync(pidFile, { force: true }) })
+  child.on('exit', code => {
+    exited = code
+    fs.rmSync(pidFile, { force: true })
+  })
 
   for (let i = 0; i < 60; i++) {
     if (await ping(cfg.ports.postgrest)) return child

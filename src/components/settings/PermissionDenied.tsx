@@ -13,8 +13,15 @@ export function PermissionDenied({ label }: { label?: string }) {
         <h2 className="text-2xl font-bold text-white mb-3">Access Restricted</h2>
         <p className="text-white/45 text-sm leading-relaxed">
           Your role doesn&apos;t have permission to access
-          {label ? <> <span className="text-white/70 font-medium">{label}</span></> : ' this section'}.
-          Ask your manager or the owner to update your role&apos;s permissions.
+          {label ? (
+            <>
+              {' '}
+              <span className="text-white/70 font-medium">{label}</span>
+            </>
+          ) : (
+            ' this section'
+          )}
+          . Ask your manager or the owner to update your role&apos;s permissions.
         </p>
       </div>
     </div>

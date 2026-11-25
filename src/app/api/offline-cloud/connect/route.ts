@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { rateLimit, tooManyFailures, recordFailure } from '@/lib/rate-limit'
-import { checkRestaurantPassword } from '@/lib/restaurant-password'
-import { serviceClient } from '@/lib/supabase/service'
 import { serverError } from '@/lib/api-auth'
 import { IS_OFFLINE_EDITION } from '@/lib/edition'
 import {
-  latestLicense, createInstall, isIssuedLicense, recordLicense, registerPcRestaurant,
+  latestLicense,
+  createInstall,
+  isIssuedLicense,
+  recordLicense,
+  registerPcRestaurant,
 } from '@/lib/offlineCloud.server'
+import { rateLimit, tooManyFailures, recordFailure } from '@/lib/rate-limit'
+import { checkRestaurantPassword } from '@/lib/restaurant-password'
+import { serviceClient } from '@/lib/supabase/service'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -27,13 +31,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Too many requests. Try again later.' }, { status: 429 })
   }
   try {
-    const body = await req.json() as {
-      email?: string; password?: string; restaurantId?: string; license?: string | null
+    const body = (await req.json()) as {
+      email?: string
+      password?: string
+      restaurantId?: string
+      license?: string | null
       setup?: Parameters<typeof registerPcRestaurant>[1]['setup']
     }
     const email = body.email?.trim().toLowerCase()
     const rid = body.restaurantId ?? ''
-    if (!email || !body.password || !UUID.test(rid)) return NextResponse.json({ error: 'Email and password are required.' }, { status: 400 })
+    if (!email || !body.password || !UUID.test(rid))
+      return NextResponse.json({ error: 'Email and password are required.' }, { status: 400 })
 
     const admin = serviceClient()
     const { data: existing } = await admin.from('restaurants').select('id, status').eq('id', rid).maybeSingle()
@@ -56,21 +64,35 @@ export async function POST(req: NextRequest) {
       }
       const token = await createInstall(admin, rid)
       if (!token) return serverError(new Error('offline_installs is missing'))
-      return NextResponse.json({ install: { token, restaurantId: rid }, license: await latestLicense(admin, rid), serverTime: Date.now() })
+      return NextResponse.json({
+        install: { token, restaurantId: rid },
+        license: await latestLicense(admin, rid),
+        serverTime: Date.now(),
+      })
     }
 
     const issued = isIssuedLicense(body.license, rid)
     if (!issued.ok) {
-      return NextResponse.json({ error: 'The online system does not know this restaurant. Enter the licence code from your seller first.' }, { status: 403 })
+      return NextResponse.json(
+        { error: 'The online system does not know this restaurant. Enter the licence code from your seller first.' },
+        { status: 403 },
+      )
     }
     if (!body.setup) return NextResponse.json({ needsSetup: true }, { status: 409 })
-    if (body.password.length < 8) return NextResponse.json({ error: 'Password must be at least 8 characters.' }, { status: 400 })
+    if (body.password.length < 8)
+      return NextResponse.json({ error: 'Password must be at least 8 characters.' }, { status: 400 })
     const { data: taken } = await admin.from('restaurants').select('id').eq('email', email).maybeSingle()
-    if (taken) return NextResponse.json({ error: 'Another restaurant online already uses this email.' }, { status: 409 })
+    if (taken)
+      return NextResponse.json({ error: 'Another restaurant online already uses this email.' }, { status: 409 })
 
     let uploads
     try {
-      ({ uploads } = await registerPcRestaurant(admin, { restaurantId: rid, email, password: body.password, setup: body.setup }))
+      ;({ uploads } = await registerPcRestaurant(admin, {
+        restaurantId: rid,
+        email,
+        password: body.password,
+        setup: body.setup,
+      }))
     } catch (e) {
       const status = (e as { status?: number }).status
       if (status) return NextResponse.json({ error: (e as Error).message }, { status })
@@ -79,7 +101,13 @@ export async function POST(req: NextRequest) {
     await recordLicense(admin, rid, issued.validUntil!, body.license!, 'made on the offline PC')
     const token = await createInstall(admin, rid)
     if (!token) return serverError(new Error('offline_installs is missing'))
-    return NextResponse.json({ install: { token, restaurantId: rid }, created: true, uploads, license: body.license, serverTime: Date.now() })
+    return NextResponse.json({
+      install: { token, restaurantId: rid },
+      created: true,
+      uploads,
+      license: body.license,
+      serverTime: Date.now(),
+    })
   } catch (e) {
     return serverError(e)
   }

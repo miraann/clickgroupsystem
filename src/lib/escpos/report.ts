@@ -1,38 +1,38 @@
 import { escpos, cols, enc, divBytes, rowBytes, concat } from './commands'
-import { toAscii, enPaymentMethod, enCurrencySymbol } from './translate'
 import { buildKurdishDailySalesReportBytes } from './kurdishReport'
+import { toAscii, enPaymentMethod, enCurrencySymbol } from './translate'
 
 export interface DailySalesReportPayload {
   restaurantName: string
-  dateStr:        string
-  timeStr:        string
+  dateStr: string
+  timeStr: string
   currencySymbol: string
   /** Decimal places for the restaurant's default currency (matches useDefaultCurrency) — averages (avgOrder etc.) are divisions and can otherwise print with stray decimals. */
   decimalPlaces?: number
-  paperWidth:     number
-  language?:      'ku' | 'en'
+  paperWidth: number
+  language?: 'ku' | 'en'
 
-  txCount:        number
-  totalRevenue:   number
-  avgOrder:       number
-  totalGuests:    number
-  totalDiscount:  number
-  totalTips:      number
-  totalChange:    number
+  txCount: number
+  totalRevenue: number
+  avgOrder: number
+  totalGuests: number
+  totalDiscount: number
+  totalTips: number
+  totalChange: number
 
-  byPayment:      { method: string; count: number; total: number }[]
-  orderTypes:     { label: string; count: number; total: number }[]
-  memberCount:    number
-  memberTotal:    number
-  walkInCount:    number
-  walkInTotal:    number
-  topItems:       { name: string; qty: number; revenue: number }[]
-  byCashier:      { name: string; count: number; total: number }[]
+  byPayment: { method: string; count: number; total: number }[]
+  orderTypes: { label: string; count: number; total: number }[]
+  memberCount: number
+  memberTotal: number
+  walkInCount: number
+  walkInTotal: number
+  topItems: { name: string; qty: number; revenue: number }[]
+  byCashier: { name: string; count: number; total: number }[]
 
-  totalExpenses:  number
-  netProfit:      number
+  totalExpenses: number
+  netProfit: number
 
-  avgDailySalesMonth:   number
+  avgDailySalesMonth: number
   avgDailyExpenseMonth: number
 }
 
@@ -42,26 +42,26 @@ export async function buildDailySalesReportBytes(d: DailySalesReportPayload): Pr
   // bytes, same approach as the customer receipt (see kurdishReceipt.ts).
   if ((d.language ?? 'ku') === 'ku') return buildKurdishDailySalesReportBytes(d)
 
-  const W   = cols(d.paperWidth)
+  const W = cols(d.paperWidth)
   // Thermal printers here have no Arabic/Kurdish font ROM — force every dynamic
   // value to printable ASCII, same as the receipt + kitchen builders.
-  const tx  = (s?: string | null) => toAscii(s)
+  const tx = (s?: string | null) => toAscii(s)
   const currency = enCurrencySymbol(d.currencySymbol)
   const decimals = d.decimalPlaces ?? 0
-  const fmt = (n: number) => `${n.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}${currency ? ' ' + currency : ''}`
+  const fmt = (n: number) =>
+    `${n.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}${currency ? ' ' + currency : ''}`
   const div = (ch = '-') => divBytes(W, ch)
   const row = (label: string, value: string) => rowBytes(label, value, W)
 
-  const section = (title: string) => concat(
-    escpos.alignLeft(), escpos.boldOn(),
-    enc(title.toUpperCase() + '\n'),
-    escpos.boldOff(), div('.'),
-  )
+  const section = (title: string) =>
+    concat(escpos.alignLeft(), escpos.boldOn(), enc(title.toUpperCase() + '\n'), escpos.boldOff(), div('.'))
 
   const parts: Uint8Array[] = [
     escpos.init(),
     escpos.doubleStrike(true), // darken normal-weight text — thin single-pass print is hard to read
-    escpos.alignCenter(), escpos.boldOn(), escpos.doubleHeight(),
+    escpos.alignCenter(),
+    escpos.boldOn(),
+    escpos.doubleHeight(),
     enc((tx(d.restaurantName) || 'Restaurant') + '\n'),
     escpos.normalSize(),
     enc('DAILY SALES REPORT\n'),
@@ -71,7 +71,9 @@ export async function buildDailySalesReportBytes(d: DailySalesReportPayload): Pr
     escpos.alignLeft(),
 
     row('Transactions', String(d.txCount)),
-    escpos.boldOn(), row('Total Revenue', fmt(d.totalRevenue)), escpos.boldOff(),
+    escpos.boldOn(),
+    row('Total Revenue', fmt(d.totalRevenue)),
+    escpos.boldOff(),
     row('Avg Order Value', fmt(d.avgOrder)),
     row('Guests Served', String(d.totalGuests)),
     div('.'),
@@ -117,9 +119,11 @@ export async function buildDailySalesReportBytes(d: DailySalesReportPayload): Pr
     row('Gross Revenue', fmt(d.totalRevenue)),
     row('Paid Expenses', `-${fmt(d.totalExpenses)}`),
     div('.'),
-    escpos.boldOn(), escpos.doubleHeight(),
+    escpos.boldOn(),
+    escpos.doubleHeight(),
     row('NET PROFIT', fmt(d.netProfit)),
-    escpos.normalSize(), escpos.boldOff(),
+    escpos.normalSize(),
+    escpos.boldOff(),
     div('='),
 
     section('Current Month Daily Avg'),

@@ -1,12 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { SECURE_COOKIES } from '@/lib/edition'
-import { serviceClient } from '@/lib/supabase/service'
-import { rateLimit, tooManyFailures, recordFailure } from '@/lib/rate-limit'
-import {
-  verifyPendingToken, RESTAURANT_PENDING_COOKIE,
-  createRestaurantToken, RESTAURANT_COOKIE,
-} from '@/lib/session'
 import { verifySecret } from '@/lib/crypto'
+import { SECURE_COOKIES } from '@/lib/edition'
+import { rateLimit, tooManyFailures, recordFailure } from '@/lib/rate-limit'
+import { verifyPendingToken, RESTAURANT_PENDING_COOKIE, createRestaurantToken, RESTAURANT_COOKIE } from '@/lib/session'
+import { serviceClient } from '@/lib/supabase/service'
 import { attachRestaurantSupabaseSession } from '@/lib/supabase/session-bridge'
 
 export async function POST(req: NextRequest) {
@@ -31,7 +28,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Too many attempts. Try again later.' }, { status: 429 })
     }
 
-    const { pin } = await req.json() as { pin?: string }
+    const { pin } = (await req.json()) as { pin?: string }
     if (!pin || !/^\d{4,8}$/.test(pin)) {
       return NextResponse.json({ error: 'Invalid PIN.' }, { status: 400 })
     }
@@ -51,7 +48,10 @@ export async function POST(req: NextRequest) {
     // tenant-writable, so honouring it would let any staff set the owner PIN.
     const pinHash = secretRow?.owner_pin_hash as string | undefined
     if (!pinHash) {
-      return NextResponse.json({ error: 'No PIN configured. Ask your seller administrator to set an owner PIN.' }, { status: 403 })
+      return NextResponse.json(
+        { error: 'No PIN configured. Ask your seller administrator to set an owner PIN.' },
+        { status: 403 },
+      )
     }
 
     if (!(await verifySecret(pin, pinHash))) {
@@ -64,27 +64,27 @@ export async function POST(req: NextRequest) {
     const res = NextResponse.json({
       ok: true,
       restaurant: {
-        id:        restaurant.id,
-        name:      restaurant.name,
+        id: restaurant.id,
+        name: restaurant.name,
         menu_slug: restaurant.menu_slug,
       },
     })
 
     res.cookies.set(RESTAURANT_COOKIE, token, {
       httpOnly: true,
-      secure:   SECURE_COOKIES,
+      secure: SECURE_COOKIES,
       sameSite: 'lax',
-      path:     '/',
-      maxAge:   8 * 3600,
+      path: '/',
+      maxAge: 8 * 3600,
     })
 
     // Clear the pending cookie
     res.cookies.set(RESTAURANT_PENDING_COOKIE, '', {
       httpOnly: true,
-      secure:   SECURE_COOKIES,
+      secure: SECURE_COOKIES,
       sameSite: 'lax',
-      path:     '/',
-      maxAge:   0,
+      path: '/',
+      maxAge: 0,
     })
 
     // Mint a real Supabase session so RLS (auth.uid()) applies in the browser.

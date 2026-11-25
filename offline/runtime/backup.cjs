@@ -1,7 +1,7 @@
 // Backups of the restaurant's data: the whole database as one pg_dump file
 // (custom format) plus a mirror of the uploaded pictures, kept in
 // <dataDir>/backups (or a folder the owner picks), newest 14 kept.
-const fs   = require('node:fs')
+const fs = require('node:fs')
 const path = require('node:path')
 const { spawn } = require('node:child_process')
 const { psql } = require('./postgres.cjs')
@@ -13,14 +13,20 @@ const tool = (cfg, name) => path.join(cfg.pgBin, process.platform === 'win32' ? 
 
 function pgTool(cfg, name, args) {
   return new Promise((resolve, reject) => {
-    const child = spawn(tool(cfg, name), [
-      '-h', '127.0.0.1', '-p', String(cfg.ports.postgres), '-U', 'postgres', ...args,
-    ], { env: { ...process.env, PGPASSWORD: cfg.secrets.pgPassword }, windowsHide: true })
+    const child = spawn(
+      tool(cfg, name),
+      ['-h', '127.0.0.1', '-p', String(cfg.ports.postgres), '-U', 'postgres', ...args],
+      { env: { ...process.env, PGPASSWORD: cfg.secrets.pgPassword }, windowsHide: true },
+    )
     let err = ''
-    child.stderr.on('data', d => { err += d })
+    child.stderr.on('data', d => {
+      err += d
+    })
     child.stdout.resume()
     child.on('error', reject)
-    child.on('close', code => code === 0 ? resolve() : reject(new Error(`${name} failed: ${err.trim() || `exit ${code}`}`)))
+    child.on('close', code =>
+      code === 0 ? resolve() : reject(new Error(`${name} failed: ${err.trim() || `exit ${code}`}`)),
+    )
   })
 }
 
@@ -32,7 +38,8 @@ function backupDir(cfg) {
 function listBackups(cfg) {
   const dir = backupDir(cfg)
   if (!fs.existsSync(dir)) return []
-  return fs.readdirSync(dir)
+  return fs
+    .readdirSync(dir)
     .filter(n => NAME.test(n))
     .map(n => {
       const st = fs.statSync(path.join(dir, n))
@@ -46,8 +53,8 @@ async function backupNow(cfg, { tag } = {}) {
   const dir = backupDir(cfg)
   fs.mkdirSync(dir, { recursive: true })
   const stamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-')
-  const file  = path.join(dir, `clickgroup-${stamp}${tag ? `-${tag}` : ''}.dump`)
-  const part  = `${file}.part`
+  const file = path.join(dir, `clickgroup-${stamp}${tag ? `-${tag}` : ''}.dump`)
+  const part = `${file}.part`
   try {
     await pgTool(cfg, 'pg_dump', ['-d', 'postgres', '-Fc', '-Z', '6', '-f', part])
     fs.renameSync(part, file)
@@ -75,9 +82,20 @@ async function restore(cfg, file) {
     throw new Error('That file is not a ClickGroup POS backup.')
   })
   const safety = await backupNow(cfg, { tag: 'before-restore' })
-  await psql(cfg, ['-c', "select pg_terminate_backend(pid) from pg_stat_activity where datname = 'postgres' and pid <> pg_backend_pid()"])
+  await psql(cfg, [
+    '-c',
+    "select pg_terminate_backend(pid) from pg_stat_activity where datname = 'postgres' and pid <> pg_backend_pid()",
+  ])
   // One transaction: if anything fails, the current data stays as it was.
-  await pgTool(cfg, 'pg_restore', ['-d', 'postgres', '--clean', '--if-exists', '--no-owner', '--single-transaction', file])
+  await pgTool(cfg, 'pg_restore', [
+    '-d',
+    'postgres',
+    '--clean',
+    '--if-exists',
+    '--no-owner',
+    '--single-transaction',
+    file,
+  ])
   const pictures = path.join(path.dirname(file), 'storage')
   if (fs.existsSync(pictures) && path.resolve(pictures) !== path.resolve(cfg.storageDir)) {
     fs.cpSync(pictures, cfg.storageDir, { recursive: true, force: false })

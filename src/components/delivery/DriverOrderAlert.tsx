@@ -1,14 +1,14 @@
 'use client'
-import { playFallbackChime } from '@/lib/chime'
-import { useEffect, useRef, useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
 import { Truck, X, MapPin } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { playFallbackChime } from '@/lib/chime'
+import { createClient } from '@/lib/supabase/client'
 
 interface AssignedOrder {
-  deliveryId:   string
+  deliveryId: string
   customerName: string
-  addressText:  string | null
-  status:       string
+  addressText: string | null
+  status: string
 }
 
 /**
@@ -30,12 +30,17 @@ export default function DriverOrderAlert({ staffId }: { staffId: string | null }
     audio.preload = 'auto'
     // If the file 404s or can't decode, fall back to the synthesized chime
     // for every subsequent alert instead of retrying a known-bad file.
-    audio.addEventListener('error', () => { mp3FailedRef.current = true })
+    audio.addEventListener('error', () => {
+      mp3FailedRef.current = true
+    })
     audioRef.current = audio
   }, [])
 
   const playAlertSound = () => {
-    if (mp3FailedRef.current || !audioRef.current) { playFallbackChime(); return }
+    if (mp3FailedRef.current || !audioRef.current) {
+      playFallbackChime()
+      return
+    }
     audioRef.current.currentTime = 0
     audioRef.current.play().catch(() => playFallbackChime())
   }
@@ -58,10 +63,10 @@ export default function DriverOrderAlert({ staffId }: { staffId: string | null }
           if (!newlyAssigned && !readyForPickup) return
 
           setAlert({
-            deliveryId:   row.id,
+            deliveryId: row.id,
             customerName: row.customer_name,
-            addressText:  row.address_text ?? null,
-            status:       row.status,
+            addressText: row.address_text ?? null,
+            status: row.status,
           })
           playAlertSound()
           if (navigator.vibrate) navigator.vibrate([200, 100, 200])
@@ -69,7 +74,9 @@ export default function DriverOrderAlert({ staffId }: { staffId: string | null }
       )
       .subscribe()
 
-    return () => { supabase.removeChannel(channel) }
+    return () => {
+      supabase.removeChannel(channel)
+    }
   }, [staffId])
 
   if (!alert) return null

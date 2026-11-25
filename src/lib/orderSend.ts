@@ -17,31 +17,31 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 interface SendItemInput {
   menu_item_id: string | null
-  item_name:    string
-  item_price:   number
-  qty:          number
-  note:         string | null
-  station_id:   string | null
+  item_name: string
+  item_price: number
+  qty: number
+  note: string | null
+  station_id: string | null
   // Guest sends only: chosen modifier options. For an anon caller the RPC
   // ignores item_name / item_price and prices the item from the menu + these.
-  option_ids?:  string[]
+  option_ids?: string[]
 }
 
 export interface SentItem {
-  id:         string
-  item_name:  string
+  id: string
+  item_name: string
   item_price: number
-  qty:        number
-  status:     string
-  note:       string | null
+  qty: number
+  status: string
+  note: string | null
 }
 
 export interface SendResult {
-  order_id:  string
+  order_id: string
   order_num: string | null
-  is_new:    boolean
-  items:     SentItem[]
-  total:     number
+  is_new: boolean
+  items: SentItem[]
+  total: number
 }
 
 // Postgres "function does not exist" / PostgREST "no such function in schema cache"
@@ -51,20 +51,20 @@ export async function sendToKitchenAtomic(
   supabase: SupabaseClient,
   args: {
     restaurantId: string
-    tableNumber:  number
-    guests:       number
-    items:        SendItemInput[]
-    source?:      'staff' | 'guest'
-    itemStatus?:  'sent' | 'pending'
+    tableNumber: number
+    guests: number
+    items: SendItemInput[]
+    source?: 'staff' | 'guest'
+    itemStatus?: 'sent' | 'pending'
   },
 ): Promise<SendResult | null> {
   const { data, error } = await supabase.rpc('pos_send_to_kitchen', {
     p_restaurant_id: args.restaurantId,
-    p_table_number:  args.tableNumber,
-    p_guests:        args.guests,
-    p_items:         args.items,
-    p_source:        args.source ?? 'staff',
-    p_item_status:   args.itemStatus ?? 'sent',
+    p_table_number: args.tableNumber,
+    p_guests: args.guests,
+    p_items: args.items,
+    p_source: args.source ?? 'staff',
+    p_item_status: args.itemStatus ?? 'sent',
   })
 
   if (error) {

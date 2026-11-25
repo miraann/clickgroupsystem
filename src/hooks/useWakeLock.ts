@@ -16,9 +16,7 @@ export function useWakeLock(enabled: boolean) {
   const sentinelRef = useRef<WakeLockSentinel | null>(null)
 
   useEffect(() => {
-    const nav = typeof navigator !== 'undefined'
-      ? (navigator as Navigator & { wakeLock?: WakeLock })
-      : undefined
+    const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { wakeLock?: WakeLock }) : undefined
     if (!nav?.wakeLock) return
 
     let cancelled = false

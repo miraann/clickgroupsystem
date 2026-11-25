@@ -1,22 +1,22 @@
 'use client'
-import { useState, useEffect, useCallback } from 'react'
-import { GlassCard, GlassCardHeader } from '@/components/ui/glass-card'
-import { Badge } from '@/components/ui/badge'
-import { StatCard } from '@/components/ui/stat-card'
-import { SkeletonList } from '@/components/ui/SkeletonList'
-import { cn } from '@/lib/utils'
 import { DollarSign, TrendingUp, AlertCircle, CreditCard } from 'lucide-react'
+import { useState, useEffect, useCallback } from 'react'
+import { Badge } from '@/components/ui/badge'
+import { GlassCard, GlassCardHeader } from '@/components/ui/glass-card'
+import { SkeletonList } from '@/components/ui/SkeletonList'
+import { StatCard } from '@/components/ui/stat-card'
+import { cn } from '@/lib/utils'
 import type { Plan } from '../plans/PlanModal'
 import type { Restaurant } from '../restaurants/types'
 
 const PLAN_BG: Record<string, string> = {
-  slate:   'bg-slate-500/15 text-slate-400',
-  indigo:  'bg-indigo-500/15 text-indigo-400',
-  violet:  'bg-violet-500/15 text-violet-400',
+  slate: 'bg-slate-500/15 text-slate-400',
+  indigo: 'bg-indigo-500/15 text-indigo-400',
+  violet: 'bg-violet-500/15 text-violet-400',
   emerald: 'bg-emerald-500/15 text-emerald-400',
-  amber:   'bg-amber-500/15 text-amber-400',
-  rose:    'bg-rose-500/15 text-rose-400',
-  cyan:    'bg-cyan-500/15 text-cyan-400',
+  amber: 'bg-amber-500/15 text-amber-400',
+  rose: 'bg-rose-500/15 text-rose-400',
+  cyan: 'bg-cyan-500/15 text-cyan-400',
 }
 
 function nextBillingDate(createdAt: string): string {
@@ -27,9 +27,9 @@ function nextBillingDate(createdAt: string): string {
 }
 
 export default function SubscriptionsPage() {
-  const [loading, setLoading]         = useState(true)
+  const [loading, setLoading] = useState(true)
   const [restaurants, setRestaurants] = useState<Restaurant[]>([])
-  const [plans, setPlans]             = useState<Plan[]>([])
+  const [plans, setPlans] = useState<Plan[]>([])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -39,15 +39,18 @@ export default function SubscriptionsPage() {
       setRestaurants((d.restaurants ?? []) as Restaurant[])
       setPlans((d.plans ?? []) as Plan[])
     } catch {
-      setRestaurants([]); setPlans([])
+      setRestaurants([])
+      setPlans([])
     }
     setLoading(false)
   }, [])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    load()
+  }, [load])
 
   const planMap = new Map(plans.map(p => [p.slug, p]))
-  const active  = restaurants.filter(r => r.status === 'active')
+  const active = restaurants.filter(r => r.status === 'active')
   const expired = restaurants.filter(r => r.status === 'expired').length
 
   let mrr = 0
@@ -98,7 +101,9 @@ export default function SubscriptionsPage() {
         </GlassCardHeader>
         <div>
           {loading ? (
-            <div className="p-6"><SkeletonList rows={6} rowHeight="h-[52px]" /></div>
+            <div className="p-6">
+              <SkeletonList rows={6} rowHeight="h-[52px]" />
+            </div>
           ) : restaurants.length === 0 ? (
             <div className="text-center py-16">
               <CreditCard className="w-10 h-10 text-white/10 mx-auto mb-3" />
@@ -109,16 +114,27 @@ export default function SubscriptionsPage() {
               <thead>
                 <tr className="border-b border-white/5">
                   {['Restaurant', 'Plan', 'Amount', 'Status', 'Next Billing', 'Customer Since'].map(h => (
-                    <th key={h} className="text-left text-xs font-medium text-white/30 uppercase tracking-wider px-6 py-4">{h}</th>
+                    <th
+                      key={h}
+                      className="text-left text-xs font-medium text-white/30 uppercase tracking-wider px-6 py-4"
+                    >
+                      {h}
+                    </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {restaurants.map((r, i) => {
-                  const plan     = planMap.get(r.plan)
+                  const plan = planMap.get(r.plan)
                   const colorCls = plan ? (PLAN_BG[plan.color] ?? PLAN_BG.indigo) : 'bg-white/8 text-white/40'
                   return (
-                    <tr key={r.id} className={cn('hover:bg-white/3 transition-colors', i !== restaurants.length - 1 && 'border-b border-white/5')}>
+                    <tr
+                      key={r.id}
+                      className={cn(
+                        'hover:bg-white/3 transition-colors',
+                        i !== restaurants.length - 1 && 'border-b border-white/5',
+                      )}
+                    >
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
                           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500/30 to-violet-500/20 border border-white/10 flex items-center justify-center text-xs font-bold text-white">
@@ -136,9 +152,13 @@ export default function SubscriptionsPage() {
                         {plan ? (
                           <span className="text-sm font-semibold text-white">
                             ${plan.price}
-                            <span className="text-white/40 font-normal">/{plan.billing_period === 'monthly' ? 'mo' : 'yr'}</span>
+                            <span className="text-white/40 font-normal">
+                              /{plan.billing_period === 'monthly' ? 'mo' : 'yr'}
+                            </span>
                           </span>
-                        ) : <span className="text-white/40 text-sm">—</span>}
+                        ) : (
+                          <span className="text-white/40 text-sm">—</span>
+                        )}
                       </td>
                       <td className="px-6 py-4">
                         <Badge variant={r.status}>{r.status}</Badge>

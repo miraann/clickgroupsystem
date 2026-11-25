@@ -3,6 +3,6 @@ const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('desktop', {
   retry: () => ipcRenderer.invoke('splash:retry'),
-  logs:  () => ipcRenderer.invoke('splash:logs'),
-  quit:  () => ipcRenderer.invoke('splash:quit'),
+  logs: () => ipcRenderer.invoke('splash:logs'),
+  quit: () => ipcRenderer.invoke('splash:quit'),
 })

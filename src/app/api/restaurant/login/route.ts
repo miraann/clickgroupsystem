@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { SECURE_COOKIES } from '@/lib/edition'
 import { rateLimit, tooManyFailures, recordFailure } from '@/lib/rate-limit'
-import { createPendingToken, RESTAURANT_PENDING_COOKIE } from '@/lib/session'
 import { checkRestaurantPassword } from '@/lib/restaurant-password'
+import { createPendingToken, RESTAURANT_PENDING_COOKIE } from '@/lib/session'
 
 export async function POST(req: NextRequest) {
   if (!(await rateLimit(req, 'restaurant/login', 10, 60_000))) {
@@ -10,7 +10,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const { email, password } = await req.json() as { email?: string; password?: string }
+    const { email, password } = (await req.json()) as { email?: string; password?: string }
 
     if (!email?.trim() || !password?.trim()) {
       return NextResponse.json({ error: 'Email and password are required.' }, { status: 400 })
@@ -38,10 +38,10 @@ export async function POST(req: NextRequest) {
     })
     res.cookies.set(RESTAURANT_PENDING_COOKIE, pendingToken, {
       httpOnly: true,
-      secure:   SECURE_COOKIES,
+      secure: SECURE_COOKIES,
       sameSite: 'lax',
-      path:     '/',
-      maxAge:   5 * 60,
+      path: '/',
+      maxAge: 5 * 60,
     })
     return res
   } catch {

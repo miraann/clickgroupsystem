@@ -15,7 +15,9 @@ export async function isCapacitorNative(): Promise<boolean> {
   try {
     const { Capacitor } = await import('@capacitor/core')
     return Capacitor.isNativePlatform()
-  } catch { return false }
+  } catch {
+    return false
+  }
 }
 
 // ── Native FCM token sync ─────────────────────────────────────────
@@ -61,7 +63,9 @@ function postNativeToken(token: string): Promise<string | null> {
 function listenForTokens(): Promise<void> {
   tokenListener ??= (async () => {
     const { PushNotifications } = await import('@capacitor/push-notifications')
-    await PushNotifications.addListener('registration', t => { void postNativeToken(t.value) })
+    await PushNotifications.addListener('registration', t => {
+      void postNativeToken(t.value)
+    })
   })()
   return tokenListener
 }
@@ -70,12 +74,12 @@ async function registerNative(): Promise<string | null> {
   const { PushNotifications } = await import('@capacitor/push-notifications')
   await listenForTokens()
   // register() asks FCM for the current token; the listener above posts it.
-  const outcome = await new Promise<{ token?: string; err?: string }>(async (resolve) => {
-    const okHandle  = await PushNotifications.addListener('registration', (token) => {
+  const outcome = await new Promise<{ token?: string; err?: string }>(async resolve => {
+    const okHandle = await PushNotifications.addListener('registration', token => {
       okHandle.remove()
       resolve({ token: token.value })
     })
-    const errHandle = await PushNotifications.addListener('registrationError', (e) => {
+    const errHandle = await PushNotifications.addListener('registrationError', e => {
       errHandle.remove()
       resolve({ err: JSON.stringify(e) })
     })
@@ -94,7 +98,7 @@ function syncNativeToken(restaurantId: string, staffId: string | null): Promise<
   if (nativeSync?.key !== key) {
     nativeOwner = { restaurantId, staffId }
     const result = registerNative().then(err => {
-      if (err && nativeSync?.key === key) nativeSync = null  // let the next mount retry
+      if (err && nativeSync?.key === key) nativeSync = null // let the next mount retry
       return err
     })
     nativeSync = { key, result }
@@ -107,10 +111,10 @@ function syncNativeToken(restaurantId: string, staffId: string | null): Promise<
 const webSynced = new Set<string>()
 
 export function useWebPush(restaurantId: string | null, staffId: string | null = null) {
-  const [status, setStatus]             = useState<SubStatus>('loading')
+  const [status, setStatus] = useState<SubStatus>('loading')
   const [subscription, setSubscription] = useState<PushSubscription | null>(null)
-  const [busy, setBusy]                 = useState(false)
-  const [error, setError]               = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const check = useCallback(async () => {
     // ── Native Android via Capacitor ──────────────────────────
@@ -118,25 +122,33 @@ export function useWebPush(restaurantId: string | null, staffId: string | null =
       try {
         const { PushNotifications } = await import('@capacitor/push-notifications')
         const s = await PushNotifications.checkPermissions()
-        setStatus(s.receive === 'granted' ? 'subscribed'
-                : s.receive === 'denied'  ? 'denied'
-                : 'unsubscribed')
-      } catch { setStatus('unsupported') }
+        setStatus(s.receive === 'granted' ? 'subscribed' : s.receive === 'denied' ? 'denied' : 'unsubscribed')
+      } catch {
+        setStatus('unsupported')
+      }
       return
     }
 
     // ── Browser Web Push ──────────────────────────────────────
     if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
-      setStatus('unsupported'); return
+      setStatus('unsupported')
+      return
     }
-    if (Notification.permission === 'denied') { setStatus('denied'); return }
+    if (Notification.permission === 'denied') {
+      setStatus('denied')
+      return
+    }
     const reg = await navigator.serviceWorker.ready
     const existing = await reg.pushManager.getSubscription()
-    if (existing) { setSubscription(existing); setStatus('subscribed') }
-    else setStatus('unsubscribed')
+    if (existing) {
+      setSubscription(existing)
+      setStatus('subscribed')
+    } else setStatus('unsubscribed')
   }, [])
 
-  useEffect(() => { check() }, [check])
+  useEffect(() => {
+    check()
+  }, [check])
 
   // Already permitted: re-register on every load (see syncNativeToken).
   useEffect(() => {
@@ -155,9 +167,16 @@ export function useWebPush(restaurantId: string | null, staffId: string | null =
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ subscription: subscription.toJSON(), restaurant_id: restaurantId, staff_id: staffId }),
-      }).then(res => { if (!res.ok) webSynced.delete(key) }, () => webSynced.delete(key))
+      }).then(
+        res => {
+          if (!res.ok) webSynced.delete(key)
+        },
+        () => webSynced.delete(key),
+      )
     })()
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+    }
   }, [status, restaurantId, staffId, subscription])
 
   const subscribe = useCallback(async () => {
@@ -169,7 +188,11 @@ export function useWebPush(restaurantId: string | null, staffId: string | null =
       if (await isCapacitorNative()) {
         const { PushNotifications } = await import('@capacitor/push-notifications')
         const result = await PushNotifications.requestPermissions()
-        if (result.receive !== 'granted') { setStatus('denied'); setBusy(false); return }
+        if (result.receive !== 'granted') {
+          setStatus('denied')
+          setBusy(false)
+          return
+        }
 
         const err = await syncNativeToken(restaurantId, staffId)
         if (err) {
@@ -185,7 +208,11 @@ export function useWebPush(restaurantId: string | null, staffId: string | null =
 
       // ── Browser Web Push ──────────────────────────────────
       const permission = await Notification.requestPermission()
-      if (permission !== 'granted') { setStatus('denied'); setBusy(false); return }
+      if (permission !== 'granted') {
+        setStatus('denied')
+        setBusy(false)
+        return
+      }
 
       const reg = await navigator.serviceWorker.ready
       const sub = await reg.pushManager.subscribe({

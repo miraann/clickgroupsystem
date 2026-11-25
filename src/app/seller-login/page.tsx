@@ -1,8 +1,8 @@
 'use client'
-import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
 import { Eye, EyeOff, Loader2, ArrowLeft, Zap, Clock } from 'lucide-react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useState, useEffect } from 'react'
 
 const COOLDOWN_MS = 60_000
 const STORAGE_KEY = 'seller_login_last_attempt'
@@ -11,9 +11,9 @@ export default function SellerLoginPage() {
   const router = useRouter()
 
   const [password, setPassword] = useState('')
-  const [showPwd,  setShowPwd]  = useState(false)
-  const [loading,  setLoading]  = useState(false)
-  const [error,    setError]    = useState<string | null>(null)
+  const [showPwd, setShowPwd] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [cooldown, setCooldown] = useState(0)
 
   useEffect(() => {
@@ -62,7 +62,10 @@ export default function SellerLoginPage() {
       </div>
 
       <div className="relative w-full max-w-sm">
-        <Link href="/" className="inline-flex items-center gap-1.5 text-white/30 hover:text-white/60 text-sm mb-8 transition-colors">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 text-white/30 hover:text-white/60 text-sm mb-8 transition-colors"
+        >
           <ArrowLeft className="w-4 h-4" />
           Back
         </Link>
@@ -75,10 +78,7 @@ export default function SellerLoginPage() {
           <p className="text-white/40 text-sm mt-1">System owner access only</p>
         </div>
 
-        <form
-          onSubmit={handleLogin}
-          className="bg-white/4 border border-white/10 rounded-3xl p-6 space-y-4"
-        >
+        <form onSubmit={handleLogin} className="bg-white/4 border border-white/10 rounded-3xl p-6 space-y-4">
           <div>
             <label className="block text-xs font-medium text-white/50 mb-1.5">Master Password</label>
             <div className="relative">
@@ -112,7 +112,9 @@ export default function SellerLoginPage() {
           {isBlocked && (
             <div className="flex items-center gap-2 text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-xl px-4 py-2.5">
               <Clock className="w-3.5 h-3.5 shrink-0" />
-              <span>Wait <span className="font-bold tabular-nums">{cooldown}s</span> before trying again</span>
+              <span>
+                Wait <span className="font-bold tabular-nums">{cooldown}s</span> before trying again
+              </span>
             </div>
           )}
 
@@ -126,9 +128,7 @@ export default function SellerLoginPage() {
           </button>
         </form>
 
-        <p className="text-center text-white/15 text-xs mt-6">
-          ClickGroup POS · Seller Console
-        </p>
+        <p className="text-center text-white/15 text-xs mt-6">ClickGroup POS · Seller Console</p>
       </div>
     </div>
   )

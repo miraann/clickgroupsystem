@@ -27,6 +27,6 @@ export function useTableGroups(restaurantId: string | null) {
       revalidateOnFocus: false,
       dedupingInterval: 60_000,
       keepPreviousData: true,
-    }
+    },
   )
 }

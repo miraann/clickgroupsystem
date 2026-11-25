@@ -1,17 +1,28 @@
 'use client'
-import { useState, useEffect, useCallback } from 'react'
+import {
+  Truck,
+  Phone,
+  MapPin,
+  Navigation,
+  Clock,
+  CheckCircle2,
+  Package,
+  ArrowLeft,
+  Loader2,
+  MessageCircle,
+  Banknote,
+  CreditCard,
+  WifiOff,
+  LogOut,
+} from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
-import { useDeliveryOrders } from '@/hooks/useDeliveryOrders'
-import { useWebPush } from '@/hooks/useWebPush'
+import { useState, useEffect, useCallback } from 'react'
 import DriverOrderAlert from '@/components/delivery/DriverOrderAlert'
 import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
+import { useDeliveryOrders } from '@/hooks/useDeliveryOrders'
+import { useWebPush } from '@/hooks/useWebPush'
 import { usePermissions } from '@/lib/permissions/PermissionsContext'
-import {
-  Truck, Phone, MapPin, Navigation, Clock,
-  CheckCircle2, Package, ArrowLeft, Loader2,
-  MessageCircle, Banknote, CreditCard, WifiOff, LogOut,
-} from 'lucide-react'
+import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 
 type DeliveryStatus = 'pending' | 'confirmed' | 'preparing' | 'out_for_delivery' | 'delivered' | 'cancelled'
@@ -48,9 +59,9 @@ function TimeAgo({ dateStr }: { dateStr: string }) {
   useEffect(() => {
     const calc = () => {
       const diff = Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000)
-      if (diff < 60)        setLabel(`${diff}s`)
+      if (diff < 60) setLabel(`${diff}s`)
       else if (diff < 3600) setLabel(`${Math.floor(diff / 60)}m`)
-      else                  setLabel(`${Math.floor(diff / 3600)}h`)
+      else setLabel(`${Math.floor(diff / 3600)}h`)
     }
     calc()
     const t = setInterval(calc, 30_000)
@@ -59,13 +70,12 @@ function TimeAgo({ dateStr }: { dateStr: string }) {
   return <span>{label}</span>
 }
 
-const cacheKey = (staffId: string | null) =>
-  staffId ? `driver_orders_cache_${staffId}` : 'driver_orders_cache_owner'
+const cacheKey = (staffId: string | null) => (staffId ? `driver_orders_cache_${staffId}` : 'driver_orders_cache_owner')
 
 export default function DriverPage() {
-  const router    = useRouter()
+  const router = useRouter()
   const { can, isOwner, isPinStaff, staffName, loading: permLoading } = usePermissions()
-  const supabase  = createClient()
+  const supabase = createClient()
 
   // Redirect if no permission
   useEffect(() => {
@@ -76,18 +86,18 @@ export default function DriverPage() {
   const { formatPrice } = useDefaultCurrency()
 
   const [restaurantId] = useState<string | null>(() =>
-    typeof window !== 'undefined' ? localStorage.getItem('restaurant_id') : null
+    typeof window !== 'undefined' ? localStorage.getItem('restaurant_id') : null,
   )
   // Staff ID of the currently logged-in driver (null = owner session)
   const [staffId] = useState<string | null>(() =>
-    typeof window !== 'undefined' ? localStorage.getItem('pos_staff_id') : null
+    typeof window !== 'undefined' ? localStorage.getItem('pos_staff_id') : null,
   )
 
   const { data: swrOrders, mutate: reloadOrders } = useDeliveryOrders(restaurantId)
-  const [orders, setOrders]         = useState<DeliveryOrder[]>([])
+  const [orders, setOrders] = useState<DeliveryOrder[]>([])
   const [processing, setProcessing] = useState<Set<string>>(new Set())
-  const [isOnline, setIsOnline]     = useState(true)
-  const [payModal, setPayModal]     = useState<{ deliveryId: string; orderId: string } | null>(null)
+  const [isOnline, setIsOnline] = useState(true)
+  const [payModal, setPayModal] = useState<{ deliveryId: string; orderId: string } | null>(null)
 
   // Register this driver's device for staff-targeted push (dispatch alerts
   // on new assignment / ready-for-pickup — see notifyDriver() in the
@@ -99,12 +109,15 @@ export default function DriverPage() {
 
   // ── Online / Offline detection ──────────────────────────────
   useEffect(() => {
-    const on  = () => setIsOnline(true)
+    const on = () => setIsOnline(true)
     const off = () => setIsOnline(false)
     setIsOnline(navigator.onLine)
-    window.addEventListener('online',  on)
+    window.addEventListener('online', on)
     window.addEventListener('offline', off)
-    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off) }
+    return () => {
+      window.removeEventListener('online', on)
+      window.removeEventListener('offline', off)
+    }
   }, [])
 
   // ── Populate from SWR → filter by driver → cache offline ───
@@ -118,7 +131,11 @@ export default function DriverPage() {
       return true
     })
     setOrders(active)
-    try { localStorage.setItem(cacheKey(staffId), JSON.stringify(active)) } catch { /* ignore */ }
+    try {
+      localStorage.setItem(cacheKey(staffId), JSON.stringify(active))
+    } catch {
+      /* ignore */
+    }
   }, [swrOrders, staffId, isPinStaff])
 
   // ── Load from cache while SWR hasn't responded yet ──────────
@@ -127,7 +144,9 @@ export default function DriverPage() {
     try {
       const raw = localStorage.getItem(cacheKey(staffId))
       if (raw) setOrders(JSON.parse(raw))
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Realtime subscription ────────────────────────────────────
@@ -136,49 +155,63 @@ export default function DriverPage() {
       .channel('driver-rt')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'delivery_orders' }, () => reloadOrders())
       .subscribe()
-    return () => { supabase.removeChannel(ch) }
+    return () => {
+      supabase.removeChannel(ch)
+    }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Status update ────────────────────────────────────────────
-  const updateStatus = useCallback(async (deliveryId: string, _orderId: string, newStatus: DeliveryStatus) => {
-    const k = `${deliveryId}-${newStatus}`
-    setProcessing(p => new Set(p).add(k))
+  const updateStatus = useCallback(
+    async (deliveryId: string, _orderId: string, newStatus: DeliveryStatus) => {
+      const k = `${deliveryId}-${newStatus}`
+      setProcessing(p => new Set(p).add(k))
 
-    const { error } = await supabase
-      .from('delivery_orders')
-      .update({ status: newStatus })
-      .eq('id', deliveryId)
+      const { error } = await supabase.from('delivery_orders').update({ status: newStatus }).eq('id', deliveryId)
 
-    if (!error) {
-      setOrders(prev =>
-        newStatus === 'delivered'
-          ? prev.filter(o => o.delivery_id !== deliveryId)
-          : prev.map(o => o.delivery_id === deliveryId ? { ...o, status: newStatus } : o)
-      )
-      reloadOrders()
-    }
+      if (!error) {
+        setOrders(prev =>
+          newStatus === 'delivered'
+            ? prev.filter(o => o.delivery_id !== deliveryId)
+            : prev.map(o => (o.delivery_id === deliveryId ? { ...o, status: newStatus } : o)),
+        )
+        reloadOrders()
+      }
 
-    setProcessing(p => { const s = new Set(p); s.delete(k); return s })
-  }, [supabase, reloadOrders])
+      setProcessing(p => {
+        const s = new Set(p)
+        s.delete(k)
+        return s
+      })
+    },
+    [supabase, reloadOrders],
+  )
 
   // ── URL helpers ──────────────────────────────────────────────
-  const googleMapsUrl = (lat: number, lng: number) =>
-    `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`
-  const wazeUrl = (lat: number, lng: number) =>
-    `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`
-  const whatsappUrl = (phone: string) =>
-    `https://wa.me/${phone.replace(/\D/g, '')}`
+  const googleMapsUrl = (lat: number, lng: number) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`
+  const wazeUrl = (lat: number, lng: number) => `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`
+  const whatsappUrl = (phone: string) => `https://wa.me/${phone.replace(/\D/g, '')}`
 
   // ── Pending / On-way counts for header ──────────────────────
   const pickupCount = orders.filter(o => o.status === 'confirmed' || o.status === 'preparing').length
-  const onWayCount  = orders.filter(o => o.status === 'out_for_delivery').length
+  const onWayCount = orders.filter(o => o.status === 'out_for_delivery').length
 
   // PIN-only drivers have no dashboard.access, so router.back() has nowhere
   // useful to land — this is the only way to end the session on this screen.
   const logout = async () => {
     await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
     const slug = localStorage.getItem('restaurant_slug')
-    const keys = ['restaurant_id', 'restaurant_slug', 'restaurant_name', 'owner_session', 'pos_staff_id', 'pos_staff_name', 'pos_staff_role', 'pos_staff_color', 'pos_role_permissions', 'pos_role_name']
+    const keys = [
+      'restaurant_id',
+      'restaurant_slug',
+      'restaurant_name',
+      'owner_session',
+      'pos_staff_id',
+      'pos_staff_name',
+      'pos_staff_role',
+      'pos_staff_color',
+      'pos_role_permissions',
+      'pos_role_name',
+    ]
     keys.forEach(k => localStorage.removeItem(k))
     router.replace(slug ? `/pos/${slug}/login` : '/restaurant-login')
   }
@@ -190,7 +223,6 @@ export default function DriverPage() {
       {/* ── Header ─────────────────────────────────────────────── */}
       <header className="sticky top-0 z-20 bg-[#080c18]/95 backdrop-blur-xl border-b border-white/8 px-4 py-3">
         <div className="flex items-center justify-between max-w-lg mx-auto">
-
           <div className="flex items-center gap-3">
             <button
               onClick={() => router.back()}
@@ -218,8 +250,7 @@ export default function DriverPage() {
                 {staffName && <span className="text-amber-400/70 font-semibold">{staffName} · </span>}
                 {orders.length === 0
                   ? 'No active orders'
-                  : `${pickupCount > 0 ? `${pickupCount} to pick up` : ''}${pickupCount > 0 && onWayCount > 0 ? ' · ' : ''}${onWayCount > 0 ? `${onWayCount} on the way` : ''}`
-                }
+                  : `${pickupCount > 0 ? `${pickupCount} to pick up` : ''}${pickupCount > 0 && onWayCount > 0 ? ' · ' : ''}${onWayCount > 0 ? `${onWayCount} on the way` : ''}`}
               </p>
             </div>
           </div>
@@ -232,7 +263,6 @@ export default function DriverPage() {
 
       {/* ── Orders ─────────────────────────────────────────────── */}
       <div className="px-4 py-4 max-w-lg mx-auto space-y-5 pb-10">
-
         {/* Empty state */}
         {orders.length === 0 && (
           <div className="flex flex-col items-center justify-center py-28 gap-4">
@@ -240,36 +270,49 @@ export default function DriverPage() {
               <Truck className="w-12 h-12 text-white/12" />
             </div>
             <p className="text-white/30 text-sm font-medium">No orders to deliver</p>
-            <p className="text-white/15 text-xs text-center">Orders confirmed in the delivery screen<br/>will appear here automatically</p>
+            <p className="text-white/15 text-xs text-center">
+              Orders confirmed in the delivery screen
+              <br />
+              will appear here automatically
+            </p>
           </div>
         )}
 
         {orders.map(order => {
           const isPickup = order.status === 'confirmed' || order.status === 'preparing'
-          const isOnWay  = order.status === 'out_for_delivery'
-          const procPickup   = processing.has(`${order.delivery_id}-out_for_delivery`)
-          const procDeliver  = processing.has(`${order.delivery_id}-delivered`)
+          const isOnWay = order.status === 'out_for_delivery'
+          const procPickup = processing.has(`${order.delivery_id}-out_for_delivery`)
+          const procDeliver = processing.has(`${order.delivery_id}-delivered`)
 
           return (
             <div
               key={order.delivery_id}
               className={cn(
                 'rounded-2xl border overflow-hidden',
-                isOnWay  ? 'border-indigo-500/35 bg-gradient-to-b from-indigo-500/8 to-transparent'
-                         : 'border-amber-500/25 bg-gradient-to-b from-amber-500/6 to-transparent'
+                isOnWay
+                  ? 'border-indigo-500/35 bg-gradient-to-b from-indigo-500/8 to-transparent'
+                  : 'border-amber-500/25 bg-gradient-to-b from-amber-500/6 to-transparent',
               )}
             >
               {/* Status bar */}
-              <div className={cn(
-                'px-4 py-2.5 flex items-center gap-2 text-xs font-bold border-b',
-                isOnWay
-                  ? 'bg-indigo-500/12 border-indigo-500/20 text-indigo-300'
-                  : 'bg-amber-500/10 border-amber-500/15 text-amber-300'
-              )}>
-                {isOnWay
-                  ? <><Truck className="w-3.5 h-3.5" /> On the Way to Customer</>
-                  : <><Package className="w-3.5 h-3.5" /> {order.status === 'confirmed' ? 'Ready to Pick Up' : 'Being Prepared'}</>
-                }
+              <div
+                className={cn(
+                  'px-4 py-2.5 flex items-center gap-2 text-xs font-bold border-b',
+                  isOnWay
+                    ? 'bg-indigo-500/12 border-indigo-500/20 text-indigo-300'
+                    : 'bg-amber-500/10 border-amber-500/15 text-amber-300',
+                )}
+              >
+                {isOnWay ? (
+                  <>
+                    <Truck className="w-3.5 h-3.5" /> On the Way to Customer
+                  </>
+                ) : (
+                  <>
+                    <Package className="w-3.5 h-3.5" />{' '}
+                    {order.status === 'confirmed' ? 'Ready to Pick Up' : 'Being Prepared'}
+                  </>
+                )}
                 <span className="ml-auto flex items-center gap-1 font-normal opacity-50">
                   <Clock className="w-3 h-3" />
                   <TimeAgo dateStr={order.created_at} /> ago
@@ -277,15 +320,12 @@ export default function DriverPage() {
               </div>
 
               <div className="px-4 py-4 space-y-4">
-
                 {/* Customer name + order total */}
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-xl font-extrabold text-white leading-tight">{order.customer_name}</p>
                     <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                      {order.order_num && (
-                        <p className="text-xs text-white/30 font-mono">#{order.order_num}</p>
-                      )}
+                      {order.order_num && <p className="text-xs text-white/30 font-mono">#{order.order_num}</p>}
                       {order.driver_name && (
                         <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/25 text-amber-300">
                           <Truck className="w-2.5 h-2.5" />
@@ -313,7 +353,9 @@ export default function DriverPage() {
                         <p className="text-sm font-semibold text-white/80 truncate">{item.item_name}</p>
                         {item.note && <p className="text-[10px] text-white/30 truncate">{item.note}</p>}
                       </div>
-                      <p className="text-xs font-bold text-white/50 shrink-0">{formatPrice(item.item_price * item.qty)}</p>
+                      <p className="text-xs font-bold text-white/50 shrink-0">
+                        {formatPrice(item.item_price * item.qty)}
+                      </p>
                     </div>
                   ))}
                 </div>
@@ -382,9 +424,7 @@ export default function DriverPage() {
                     disabled={procPickup}
                     className="w-full py-4 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-base font-extrabold active:scale-95 transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/25"
                   >
-                    {procPickup
-                      ? <Loader2 className="w-5 h-5 animate-spin" />
-                      : <Truck className="w-5 h-5" />}
+                    {procPickup ? <Loader2 className="w-5 h-5 animate-spin" /> : <Truck className="w-5 h-5" />}
                     Picked Up — I&apos;m On the Way
                   </button>
                 )}
@@ -395,13 +435,10 @@ export default function DriverPage() {
                     disabled={procDeliver}
                     className="w-full py-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white text-base font-extrabold active:scale-95 transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25"
                   >
-                    {procDeliver
-                      ? <Loader2 className="w-5 h-5 animate-spin" />
-                      : <CheckCircle2 className="w-5 h-5" />}
+                    {procDeliver ? <Loader2 className="w-5 h-5 animate-spin" /> : <CheckCircle2 className="w-5 h-5" />}
                     Mark as Delivered
                   </button>
                 )}
-
               </div>
             </div>
           )
@@ -465,7 +502,6 @@ export default function DriverPage() {
           </div>
         </div>
       )}
-
     </div>
   )
 }

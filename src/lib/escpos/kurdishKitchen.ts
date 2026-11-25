@@ -3,9 +3,9 @@
 // of raw text bytes, since most thermal printers have no Arabic font ROM.
 // See kurdishReceipt.ts for the same approach on the customer receipt.
 import { escpos, concat } from './commands'
-import { printableWidthPx } from './raster'
-import { renderKurdishBlock, KuLine } from './kurdishRender'
 import { KU, KU_KITCHEN as K, kuTableLabel } from './kurdish'
+import { renderKurdishBlock, KuLine } from './kurdishRender'
+import { printableWidthPx } from './raster'
 import type { KitchenPayload } from './kitchen'
 
 export async function buildKurdishKitchenBytes(d: KitchenPayload): Promise<Uint8Array> {
@@ -16,17 +16,13 @@ export async function buildKurdishKitchenBytes(d: KitchenPayload): Promise<Uint8
     { t: 'center', text: K.title, size: 'wide' },
     { t: 'rule', heavy: true },
 
-    d.orderNum
-      ? { t: 'row', first: tableLabel, second: d.orderNum }
-      : { t: 'right', text: tableLabel },
+    d.orderNum ? { t: 'row', first: tableLabel, second: d.orderNum } : { t: 'right', text: tableLabel },
     { t: 'right', text: `${d.dateStr}  ${d.timeStr}` },
     ...(d.sentBy?.trim() ? [{ t: 'row', first: KU.employee, second: d.sentBy.trim() } as KuLine] : []),
     { t: 'rule' },
 
     ...d.items.flatMap(item => {
-      const rows: KuLine[] = [
-        { t: 'row', first: item.name, second: `${item.qty}x` },
-      ]
+      const rows: KuLine[] = [{ t: 'row', first: item.name, second: `${item.qty}x` }]
       if (item.note?.trim()) rows.push({ t: 'right', text: `» ${item.note.trim()}` })
       return rows
     }),

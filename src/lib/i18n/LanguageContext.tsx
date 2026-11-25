@@ -1,17 +1,14 @@
 'use client'
 import { createContext, useContext, useState, useEffect, useCallback } from 'react'
-import {
-  Lang, RTL_LANGS, Translations,
-  getTranslations, LANG_META,
-} from './translations'
+import { Lang, RTL_LANGS, Translations, getTranslations, LANG_META } from './translations'
 
 const LS_KEY = 'user_language'
 
 interface LanguageContextValue {
-  lang:     Lang
-  t:        Translations
-  setLang:  (l: Lang) => void
-  isRTL:    boolean
+  lang: Lang
+  t: Translations
+  setLang: (l: Lang) => void
+  isRTL: boolean
   langMeta: typeof LANG_META
 }
 
@@ -27,16 +24,22 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       if (stored && ['en', 'ku', 'ar'].includes(stored)) {
         setLangState(stored)
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }, [])
 
   const setLang = useCallback((l: Lang) => {
     setLangState(l)
-    try { localStorage.setItem(LS_KEY, l) } catch { /* ignore */ }
+    try {
+      localStorage.setItem(LS_KEY, l)
+    } catch {
+      /* ignore */
+    }
   }, [])
 
   const isRTL = RTL_LANGS.includes(lang)
-  const t     = getTranslations(lang)
+  const t = getTranslations(lang)
 
   return (
     <LanguageContext.Provider value={{ lang, t, setLang, isRTL, langMeta: LANG_META }}>

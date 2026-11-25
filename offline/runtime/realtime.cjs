@@ -10,13 +10,18 @@ const { verify, PUBLIC_ANON_KEY } = require('./jwt.cjs')
 const { readJson, sendJson, bearer } = require('./http-util.cjs')
 
 const FILTER_OPS = {
-  eq:  (a, b) => a === b,
+  eq: (a, b) => a === b,
   neq: (a, b) => a !== b,
-  lt:  (a, b) => Number(a) <  Number(b),
+  lt: (a, b) => Number(a) < Number(b),
   lte: (a, b) => Number(a) <= Number(b),
-  gt:  (a, b) => Number(a) >  Number(b),
+  gt: (a, b) => Number(a) > Number(b),
   gte: (a, b) => Number(a) >= Number(b),
-  in:  (a, b) => b.replace(/^\(|\)$/g, '').split(',').map(s => s.trim()).includes(a),
+  in: (a, b) =>
+    b
+      .replace(/^\(|\)$/g, '')
+      .split(',')
+      .map(s => s.trim())
+      .includes(a),
 }
 
 function parseFilter(filter) {
@@ -29,20 +34,24 @@ function decodeBroadcastPush(buf) {
   if (buf[0] !== 3) return null
   const [joinLen, refLen, topicLen, eventLen, metaLen, encoding] = buf.subarray(1, 7)
   let o = 7
-  const take = (n) => { const s = buf.subarray(o, o + n); o += n; return s }
+  const take = n => {
+    const s = buf.subarray(o, o + n)
+    o += n
+    return s
+  }
   const join_ref = take(joinLen).toString('utf8') || null
-  const ref      = take(refLen).toString('utf8') || null
-  const topic    = take(topicLen).toString('utf8')
-  const event    = take(eventLen).toString('utf8')
+  const ref = take(refLen).toString('utf8') || null
+  const topic = take(topicLen).toString('utf8')
+  const event = take(eventLen).toString('utf8')
   take(metaLen)
-  const body     = buf.subarray(o)
-  const payload  = encoding === 1 ? JSON.parse(body.toString('utf8') || 'null') : body
+  const body = buf.subarray(o)
+  const payload = encoding === 1 ? JSON.parse(body.toString('utf8') || 'null') : body
   return { join_ref, ref, topic, event: 'broadcast', payload: { type: 'broadcast', event, payload } }
 }
 
 function createRealtime({ cfg, pool, log = console.log }) {
-  const secret  = cfg.secrets.jwtSecret
-  const wss     = new WebSocketServer({ noServer: true })
+  const secret = cfg.secrets.jwtSecret
+  const wss = new WebSocketServer({ noServer: true })
   const clients = new Set() // { ws, token, topics: Map<topic, { pg: Binding[], self: boolean, ack: boolean }> }
   let nextBindingId = 1
   let listener = null
@@ -75,7 +84,9 @@ function createRealtime({ cfg, pool, log = console.log }) {
         const [join_ref, ref, topic, event, payload] = JSON.parse(data.toString('utf8'))
         m = { join_ref, ref, topic, event, payload }
       }
-    } catch { return }
+    } catch {
+      return
+    }
     if (!m) return
 
     switch (m.event) {
@@ -91,13 +102,22 @@ function createRealtime({ cfg, pool, log = console.log }) {
         c.token = token
         const cfgIn = m.payload?.config ?? {}
         const bindings = (cfgIn.postgres_changes ?? []).map(b => ({
-          id: nextBindingId++, event: b.event, schema: b.schema, table: b.table, filter: b.filter,
+          id: nextBindingId++,
+          event: b.event,
+          schema: b.schema,
+          table: b.table,
+          filter: b.filter,
           parsed: parseFilter(b.filter),
         }))
         c.topics.set(m.topic, { pg: bindings, self: !!cfgIn.broadcast?.self, ack: !!cfgIn.broadcast?.ack })
         return reply(c, m, 'ok', {
-          postgres_changes: bindings.map(({ id, event, schema, table, filter }) =>
-            ({ id, event, schema, table, ...(filter ? { filter } : {}) })),
+          postgres_changes: bindings.map(({ id, event, schema, table, filter }) => ({
+            id,
+            event,
+            schema,
+            table,
+            ...(filter ? { filter } : {}),
+          })),
         })
       }
       case 'phx_leave':
@@ -129,17 +149,26 @@ function createRealtime({ cfg, pool, log = console.log }) {
     }
     const row = ch.type === 'DELETE' ? ch.old_record : ch.record
     const data = {
-      schema: ch.schema, table: ch.table, commit_timestamp: ch.commit_timestamp, type: ch.type,
-      record: ch.record ?? {}, old_record: ch.old_record ?? {}, columns: [], errors: null,
+      schema: ch.schema,
+      table: ch.table,
+      commit_timestamp: ch.commit_timestamp,
+      type: ch.type,
+      record: ch.record ?? {},
+      old_record: ch.old_record ?? {},
+      columns: [],
+      errors: null,
     }
     for (const c of clients) {
       for (const [topic, sub] of c.topics) {
-        const ids = sub.pg.filter(b =>
-          (b.schema === '*' || b.schema === ch.schema) &&
-          (!b.table || b.table === '*' || b.table === ch.table) &&
-          (b.event === '*' || b.event === ch.type) &&
-          (!b.parsed || (row && FILTER_OPS[b.parsed.op](String(row[b.parsed.col]), b.parsed.val)))
-        ).map(b => b.id)
+        const ids = sub.pg
+          .filter(
+            b =>
+              (b.schema === '*' || b.schema === ch.schema) &&
+              (!b.table || b.table === '*' || b.table === ch.table) &&
+              (b.event === '*' || b.event === ch.type) &&
+              (!b.parsed || (row && FILTER_OPS[b.parsed.op](String(row[b.parsed.col]), b.parsed.val))),
+          )
+          .map(b => b.id)
         if (ids.length) send(c, null, null, topic, 'postgres_changes', { ids, data })
       }
     }
@@ -159,7 +188,11 @@ function createRealtime({ cfg, pool, log = console.log }) {
     client.on('end', retry)
     client.on('notification', n => {
       let ch
-      try { ch = JSON.parse(n.payload) } catch { return }
+      try {
+        ch = JSON.parse(n.payload)
+      } catch {
+        return
+      }
       onChange(ch).catch(e => log(`[realtime] ${e.message}`))
     })
     try {
@@ -189,7 +222,8 @@ function createRealtime({ cfg, pool, log = console.log }) {
     async handleHttp(req, res) {
       const role = roleOf(bearer(req) || req.headers.apikey)
       if (role !== 'authenticated' && role !== 'service_role') return sendJson(res, 401, { message: 'Unauthorized' })
-      if (req.method !== 'POST' || !req.url.startsWith('/realtime/v1/api/broadcast')) return sendJson(res, 404, { message: 'Not found' })
+      if (req.method !== 'POST' || !req.url.startsWith('/realtime/v1/api/broadcast'))
+        return sendJson(res, 404, { message: 'Not found' })
       const { messages = [] } = await readJson(req)
       for (const msg of messages) {
         broadcast(`realtime:${msg.topic}`, { type: 'broadcast', event: msg.event, payload: msg.payload }, null)

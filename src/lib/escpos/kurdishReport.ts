@@ -3,15 +3,16 @@
 // instead of raw text bytes, since most thermal printers have no Arabic
 // font ROM. See kurdishReceipt.ts for the same approach on the customer receipt.
 import { escpos, concat } from './commands'
-import { printableWidthPx } from './raster'
-import { renderKurdishBlock, KuLine } from './kurdishRender'
 import { KU_REPORT as R } from './kurdish'
+import { renderKurdishBlock, KuLine } from './kurdishRender'
+import { printableWidthPx } from './raster'
 import type { DailySalesReportPayload } from './report'
 
 export async function buildKurdishDailySalesReportBytes(d: DailySalesReportPayload): Promise<Uint8Array> {
   const widthPx = printableWidthPx(d.paperWidth)
   const decimals = d.decimalPlaces ?? 0
-  const fmt = (n: number) => `${n.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}${d.currencySymbol ? ' ' + d.currencySymbol : ''}`
+  const fmt = (n: number) =>
+    `${n.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}${d.currencySymbol ? ' ' + d.currencySymbol : ''}`
 
   const lines: KuLine[] = [
     { t: 'center', text: d.restaurantName || 'Restaurant', size: 'wide' },
@@ -21,12 +22,12 @@ export async function buildKurdishDailySalesReportBytes(d: DailySalesReportPaylo
 
     { t: 'row', first: R.transactions, second: String(d.txCount) },
     { t: 'row', first: R.totalRevenue, second: fmt(d.totalRevenue) },
-    { t: 'row', first: R.avgOrder,     second: fmt(d.avgOrder) },
+    { t: 'row', first: R.avgOrder, second: fmt(d.avgOrder) },
     { t: 'row', first: R.guestsServed, second: String(d.totalGuests) },
     { t: 'rule' },
     { t: 'row', first: R.totalDiscounts, second: fmt(d.totalDiscount) },
-    { t: 'row', first: R.totalTips,      second: fmt(d.totalTips) },
-    { t: 'row', first: R.changeGiven,    second: fmt(d.totalChange) },
+    { t: 'row', first: R.totalTips, second: fmt(d.totalTips) },
+    { t: 'row', first: R.changeGiven, second: fmt(d.totalChange) },
     { t: 'rule', heavy: true },
   ]
 
@@ -37,9 +38,11 @@ export async function buildKurdishDailySalesReportBytes(d: DailySalesReportPaylo
   }
 
   if (d.orderTypes.length) {
-    const label = (l: string) => l === 'Dine-in' ? R.dineIn : l === 'Takeout' ? R.takeout : l === 'Delivery' ? R.delivery : l
+    const label = (l: string) =>
+      l === 'Dine-in' ? R.dineIn : l === 'Takeout' ? R.takeout : l === 'Delivery' ? R.delivery : l
     lines.push({ t: 'center', text: R.orderTypes }, { t: 'rule' })
-    for (const ot of d.orderTypes) lines.push({ t: 'row', first: `${label(ot.label)} x${ot.count}`, second: fmt(ot.total) })
+    for (const ot of d.orderTypes)
+      lines.push({ t: 'row', first: `${label(ot.label)} x${ot.count}`, second: fmt(ot.total) })
     lines.push({ t: 'rule', heavy: true })
   }
 
@@ -53,7 +56,9 @@ export async function buildKurdishDailySalesReportBytes(d: DailySalesReportPaylo
 
   if (d.topItems.length) {
     lines.push({ t: 'center', text: R.topItems }, { t: 'rule' })
-    d.topItems.forEach((item, i) => lines.push({ t: 'row', first: `${i + 1}. ${item.name} x${item.qty}`, second: fmt(item.revenue) }))
+    d.topItems.forEach((item, i) =>
+      lines.push({ t: 'row', first: `${i + 1}. ${item.name} x${item.qty}`, second: fmt(item.revenue) }),
+    )
     lines.push({ t: 'rule', heavy: true })
   }
 
@@ -74,7 +79,7 @@ export async function buildKurdishDailySalesReportBytes(d: DailySalesReportPaylo
 
     { t: 'center', text: R.monthAvg },
     { t: 'rule' },
-    { t: 'row', first: R.avgDailySales,   second: fmt(d.avgDailySalesMonth) },
+    { t: 'row', first: R.avgDailySales, second: fmt(d.avgDailySalesMonth) },
     { t: 'row', first: R.avgDailyExpense, second: fmt(d.avgDailyExpenseMonth) },
     { t: 'rule', heavy: true },
 

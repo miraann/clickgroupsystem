@@ -1,6 +1,6 @@
 'use client'
-import { useEffect, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import { useEffect, useState, useCallback } from 'react'
 import { useInactivityLogout } from '@/hooks/useInactivityLogout'
 
 const TWO_HOURS = 2 * 60 * 60 * 1000
@@ -13,7 +13,7 @@ export default function SellerAuthGuard({ children }: { children: React.ReactNod
     // Always verify the signed server cookie. The localStorage flag is a UX
     // hint only and is never trusted for access control (see src/proxy.ts).
     fetch('/api/seller/verify')
-      .then(r => r.ok ? r.json() : null)
+      .then(r => (r.ok ? r.json() : null))
       .then(data => {
         if (!data?.ok) {
           localStorage.removeItem('seller_session')

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireSeller, serverError } from '@/lib/api-auth'
-import { serviceClient } from '@/lib/supabase/service'
 import { updateRestaurantSecrets, createRestaurantRecords } from '@/lib/provision'
+import { serviceClient } from '@/lib/supabase/service'
 
 export const runtime = 'nodejs'
 
@@ -14,7 +14,8 @@ export async function GET() {
   try {
     const admin = serviceClient()
     const [{ data: restaurants }, { data: plans }, { count: staffCount }] = await Promise.all([
-      admin.from('restaurants')
+      admin
+        .from('restaurants')
         .select('id, name, email, phone, plan, status, created_at, settings')
         .order('created_at', { ascending: false }),
       admin.from('plans').select('*').order('sort_order', { ascending: true }),
@@ -35,9 +36,14 @@ export async function POST(req: NextRequest) {
   const { error } = await requireSeller()
   if (error) return error
   try {
-    const body = await req.json() as {
-      name?: string; email?: string; phone?: string; plan?: string
-      password?: string; ownerName?: string; ownerPin?: string
+    const body = (await req.json()) as {
+      name?: string
+      email?: string
+      phone?: string
+      plan?: string
+      password?: string
+      ownerName?: string
+      ownerPin?: string
       modules?: Record<string, boolean>
     }
 
@@ -46,13 +52,22 @@ export async function POST(req: NextRequest) {
     const password = body.password?.trim()
 
     if (!name) return NextResponse.json({ error: 'Restaurant name is required.' }, { status: 400 })
-    if (!email || !emailRe.test(email)) return NextResponse.json({ error: 'A valid owner email is required.' }, { status: 400 })
-    if (!password || password.length < 8) return NextResponse.json({ error: 'Password must be at least 8 characters.' }, { status: 400 })
-    if (body.ownerPin && !/^\d{6}$/.test(body.ownerPin)) return NextResponse.json({ error: 'Owner PIN must be 6 digits.' }, { status: 400 })
+    if (!email || !emailRe.test(email))
+      return NextResponse.json({ error: 'A valid owner email is required.' }, { status: 400 })
+    if (!password || password.length < 8)
+      return NextResponse.json({ error: 'Password must be at least 8 characters.' }, { status: 400 })
+    if (body.ownerPin && !/^\d{6}$/.test(body.ownerPin))
+      return NextResponse.json({ error: 'Owner PIN must be 6 digits.' }, { status: 400 })
 
     const id = await createRestaurantRecords(serviceClient(), {
-      name, email, password, phone: body.phone, plan: body.plan,
-      ownerName: body.ownerName, ownerPin: body.ownerPin?.trim(), modules: body.modules,
+      name,
+      email,
+      password,
+      phone: body.phone,
+      plan: body.plan,
+      ownerName: body.ownerName,
+      ownerPin: body.ownerPin?.trim(),
+      modules: body.modules,
     })
     return NextResponse.json({ ok: true, id })
   } catch (e) {
@@ -65,20 +80,33 @@ export async function PATCH(req: NextRequest) {
   const { error } = await requireSeller()
   if (error) return error
   try {
-    const body = await req.json() as {
-      id?: string; name?: string; email?: string; phone?: string; plan?: string
-      status?: string; ownerName?: string; ownerPin?: string; password?: string
+    const body = (await req.json()) as {
+      id?: string
+      name?: string
+      email?: string
+      phone?: string
+      plan?: string
+      status?: string
+      ownerName?: string
+      ownerPin?: string
+      password?: string
       modules?: Record<string, boolean>
     }
     if (!body.id) return NextResponse.json({ error: 'Missing restaurant id.' }, { status: 400 })
-    if (body.email && !emailRe.test(body.email.trim())) return NextResponse.json({ error: 'Invalid email.' }, { status: 400 })
-    if (body.password && body.password.length < 8) return NextResponse.json({ error: 'Password must be at least 8 characters.' }, { status: 400 })
-    if (body.ownerPin && !/^\d{6}$/.test(body.ownerPin)) return NextResponse.json({ error: 'Owner PIN must be 6 digits.' }, { status: 400 })
+    if (body.email && !emailRe.test(body.email.trim()))
+      return NextResponse.json({ error: 'Invalid email.' }, { status: 400 })
+    if (body.password && body.password.length < 8)
+      return NextResponse.json({ error: 'Password must be at least 8 characters.' }, { status: 400 })
+    if (body.ownerPin && !/^\d{6}$/.test(body.ownerPin))
+      return NextResponse.json({ error: 'Owner PIN must be 6 digits.' }, { status: 400 })
 
     const admin = serviceClient()
 
-    const { data: current } = await admin.from('restaurants')
-      .select('owner_id, email, settings').eq('id', body.id).maybeSingle()
+    const { data: current } = await admin
+      .from('restaurants')
+      .select('owner_id, email, settings')
+      .eq('id', body.id)
+      .maybeSingle()
     if (!current) return NextResponse.json({ error: 'Restaurant not found.' }, { status: 404 })
 
     const settings: Record<string, unknown> = { ...((current.settings ?? {}) as Record<string, unknown>) }
@@ -122,7 +150,7 @@ export async function DELETE(req: NextRequest) {
   const { error } = await requireSeller()
   if (error) return error
   try {
-    const { id } = await req.json() as { id?: string }
+    const { id } = (await req.json()) as { id?: string }
     if (!id) return NextResponse.json({ error: 'Missing restaurant id.' }, { status: 400 })
 
     const admin = serviceClient()

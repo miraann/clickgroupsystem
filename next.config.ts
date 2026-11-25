@@ -1,16 +1,16 @@
-import type { NextConfig } from "next";
-import path from "path";
-import { readFileSync } from "fs";
+import type { NextConfig } from 'next'
+import path from 'path'
+import { readFileSync } from 'fs'
 
 // Stamp the web build with the package.json version so the "App version &
 // updates" card on /dashboard/settings/advanced can show it in a plain browser.
 const APP_VERSION = (() => {
   try {
-    return JSON.parse(readFileSync(path.join(process.cwd(), "package.json"), "utf8")).version as string;
+    return JSON.parse(readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')).version as string
   } catch {
-    return "0.0.0";
+    return '0.0.0'
   }
-})();
+})()
 
 // The offline edition (Windows EXE, see offline/README.md) is built with
 // NEXT_PUBLIC_EDITION=offline; everything below that checks this leaves the
@@ -29,17 +29,19 @@ const nextConfig: NextConfig = {
   // Turbopack nor webpack can bundle; this tells Next to require() it
   // directly from node_modules at runtime instead of trying to bundle it.
   serverExternalPackages: ['@napi-rs/canvas'],
-  ...(OFFLINE ? {
-    // `next dev`: waiter tablets open the app by the PC's LAN IP, and the dev
-    // server refuses its own scripts to any host but localhost unless listed
-    // here. Production builds don't have this check.
-    allowedDevOrigins: ['192.168.*.*', '10.*.*.*', '172.*.*.*'],
-    // The EXE runs the app as `node server.js` from one self-contained folder.
-    output: 'standalone' as const,
-    // Own build folder, so online and offline builds (and dev servers) never
-    // overwrite or reuse each other's output.
-    distDir: '.next-offline',
-  } : {}),
+  ...(OFFLINE
+    ? {
+        // `next dev`: waiter tablets open the app by the PC's LAN IP, and the dev
+        // server refuses its own scripts to any host but localhost unless listed
+        // here. Production builds don't have this check.
+        allowedDevOrigins: ['192.168.*.*', '10.*.*.*', '172.*.*.*'],
+        // The EXE runs the app as `node server.js` from one self-contained folder.
+        output: 'standalone' as const,
+        // Own build folder, so online and offline builds (and dev servers) never
+        // overwrite or reuse each other's output.
+        distDir: '.next-offline',
+      }
+    : {}),
   experimental: {
     // Turbopack's persistent build cache (on by default in Next 16.3) kept
     // serving an old globals.css: new utilities were generated but the file's
@@ -55,7 +57,7 @@ const nextConfig: NextConfig = {
     resolveAlias: {
       // Anchor 'next' to the exact installed copy so the Rust resolver
       // can always find it regardless of working-directory context.
-      next: path.resolve(process.cwd(), "node_modules/next"),
+      next: path.resolve(process.cwd(), 'node_modules/next'),
     },
   },
   images: {
@@ -101,18 +103,15 @@ const nextConfig: NextConfig = {
       "base-uri 'self'",
       "form-action 'self'",
       "object-src 'none'",
-      "report-uri /api/csp-report",
+      'report-uri /api/csp-report',
     ].join('; ')
 
     // Enforced now: the directives that don't gate resource loading, so they
     // can't break printing / realtime / face-api / maps while the full policy
     // above is still being observed in Report-Only.
-    const cspEnforced = [
-      "object-src 'none'",
-      "base-uri 'self'",
-      "form-action 'self'",
-      "frame-ancestors 'self'",
-    ].join('; ')
+    const cspEnforced = ["object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'self'"].join(
+      '; ',
+    )
 
     const securityHeaders = [
       { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -120,7 +119,10 @@ const nextConfig: NextConfig = {
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
       { key: 'X-DNS-Prefetch-Control', value: 'on' },
       { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
-      { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(self), usb=(self), bluetooth=(self), serial=(self)' },
+      {
+        key: 'Permissions-Policy',
+        value: 'camera=(self), microphone=(), geolocation=(self), usb=(self), bluetooth=(self), serial=(self)',
+      },
       { key: 'Content-Security-Policy', value: cspEnforced },
       { key: 'Content-Security-Policy-Report-Only', value: csp },
     ]
@@ -135,9 +137,7 @@ const nextConfig: NextConfig = {
       },
       {
         source: '/manifest.json',
-        headers: [
-          { key: 'Cache-Control', value: 'public, max-age=86400' },
-        ],
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=86400' }],
       },
       {
         // Android app updater manifest — must never be served stale.
@@ -167,6 +167,6 @@ const nextConfig: NextConfig = {
       },
     ]
   },
-};
+}
 
-export default nextConfig;
+export default nextConfig

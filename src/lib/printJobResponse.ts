@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server'
 
 interface PrinterTarget {
-  name:            string
+  name: string
   connection_type: string
-  ip_address?:     string | null
-  port?:           number | null
-  bt_address?:     string | null
+  ip_address?: string | null
+  port?: number | null
+  bt_address?: string | null
 }
 
 /**
@@ -15,13 +15,13 @@ interface PrinterTarget {
  */
 export function printJobResponse(bytes: Uint8Array, p: PrinterTarget, extra?: Record<string, unknown>) {
   return NextResponse.json({
-    ok:             true,
-    bytes:          Buffer.from(bytes).toString('base64'),
+    ok: true,
+    bytes: Buffer.from(bytes).toString('base64'),
     connectionType: p.connection_type,
-    printerName:    p.name,
-    ipAddress:      p.ip_address ?? null,
-    port:           p.port       ?? 9100,
-    btAddress:      p.bt_address ?? null,
+    printerName: p.name,
+    ipAddress: p.ip_address ?? null,
+    port: p.port ?? 9100,
+    btAddress: p.bt_address ?? null,
     ...extra,
   })
 }

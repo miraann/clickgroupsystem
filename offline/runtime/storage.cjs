@@ -1,7 +1,7 @@
 // The slice of Supabase Storage the app uses, served at /storage/v1 and kept
 // as plain files under <dataDir>/storage/<bucket>/<path>.
-const fs     = require('node:fs')
-const path   = require('node:path')
+const fs = require('node:fs')
+const path = require('node:path')
 const crypto = require('node:crypto')
 const { sign, verify } = require('./jwt.cjs')
 const { readBody, readJson, sendJson, bearer } = require('./http-util.cjs')
@@ -10,12 +10,18 @@ const { readBody, readJson, sendJson, bearer } = require('./http-util.cjs')
 const PRIVATE_BUCKETS = new Set(['customer-selfies', 'receipts'])
 
 const MIME = {
-  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
-  '.gif': 'image/gif', '.svg': 'image/svg+xml', '.avif': 'image/avif', '.pdf': 'application/pdf',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.svg': 'image/svg+xml',
+  '.avif': 'image/avif',
+  '.pdf': 'application/pdf',
 }
 
 function createStorage({ cfg }) {
-  const root   = cfg.storageDir
+  const root = cfg.storageDir
   const secret = cfg.secrets.jwtSecret
   fs.mkdirSync(root, { recursive: true })
 
@@ -27,7 +33,8 @@ function createStorage({ cfg }) {
 
   function serveFile(res, file) {
     fs.stat(file, (err, st) => {
-      if (err || !st.isFile()) return sendJson(res, 400, { statusCode: '404', error: 'not_found', message: 'Object not found' })
+      if (err || !st.isFile())
+        return sendJson(res, 400, { statusCode: '404', error: 'not_found', message: 'Object not found' })
       res.writeHead(200, {
         'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream',
         'Content-Length': st.size,
@@ -37,7 +44,7 @@ function createStorage({ cfg }) {
     })
   }
 
-  const isSignedIn = (req) => {
+  const isSignedIn = req => {
     const c = verify(bearer(req), secret)
     return c && (c.role === 'authenticated' || c.role === 'service_role')
   }
@@ -61,8 +68,11 @@ function createStorage({ cfg }) {
   }
 
   return async function handle(req, res) {
-    const url   = new URL(req.url, 'http://local')
-    const parts = url.pathname.replace(/^\/storage\/v1\/?/, '').split('/').map(decodeURIComponent)
+    const url = new URL(req.url, 'http://local')
+    const parts = url.pathname
+      .replace(/^\/storage\/v1\/?/, '')
+      .split('/')
+      .map(decodeURIComponent)
     try {
       if (parts[0] !== 'object') return sendJson(res, 404, { error: 'not_found', message: 'Not available offline' })
       const [, a, b, ...rest] = parts
@@ -80,13 +90,16 @@ function createStorage({ cfg }) {
         const { expiresIn = 3600 } = await readJson(req)
         const now = Math.floor(Date.now() / 1000)
         const token = sign({ url: `${b}/${key}`, iat: now, exp: now + Number(expiresIn) }, secret)
-        return sendJson(res, 200, { signedURL: `/object/sign/${encodeURIComponent(b)}/${key.split('/').map(encodeURIComponent).join('/')}?token=${token}` })
+        return sendJson(res, 200, {
+          signedURL: `/object/sign/${encodeURIComponent(b)}/${key.split('/').map(encodeURIComponent).join('/')}?token=${token}`,
+        })
       }
       // GET /object/sign/<bucket>/<key>?token=
       if (req.method === 'GET' && a === 'sign') {
         const claims = verify(url.searchParams.get('token'), secret)
         const key = rest.join('/')
-        if (!claims || claims.url !== `${b}/${key}`) return sendJson(res, 400, { error: 'InvalidJWT', message: 'invalid signature' })
+        if (!claims || claims.url !== `${b}/${key}`)
+          return sendJson(res, 400, { error: 'InvalidJWT', message: 'invalid signature' })
         return serveFile(res, fileFor(b, key))
       }
       // POST /object/upload/sign/<bucket>/<key> → { url } (service role), then
@@ -98,14 +111,20 @@ function createStorage({ cfg }) {
         const file = fileFor(bucket, key)
         if (!file) return sendJson(res, 400, { error: 'invalid_key', message: 'Invalid key' })
         if (req.method === 'POST') {
-          if (verify(bearer(req), secret)?.role !== 'service_role') return sendJson(res, 403, { error: 'Unauthorized', message: 'Unauthorized' })
-          if (fs.existsSync(file)) return sendJson(res, 400, { statusCode: '409', error: 'Duplicate', message: 'The resource already exists' })
+          if (verify(bearer(req), secret)?.role !== 'service_role')
+            return sendJson(res, 403, { error: 'Unauthorized', message: 'Unauthorized' })
+          if (fs.existsSync(file))
+            return sendJson(res, 400, { statusCode: '409', error: 'Duplicate', message: 'The resource already exists' })
           const now = Math.floor(Date.now() / 1000)
           const token = sign({ upload: `${bucket}/${key}`, iat: now, exp: now + 7200 }, secret)
-          return sendJson(res, 200, { url: `/object/upload/sign/${encodeURIComponent(bucket)}/${k.map(encodeURIComponent).join('/')}?token=${token}`, token })
+          return sendJson(res, 200, {
+            url: `/object/upload/sign/${encodeURIComponent(bucket)}/${k.map(encodeURIComponent).join('/')}?token=${token}`,
+            token,
+          })
         }
         if (req.method === 'PUT') {
-          if (verify(url.searchParams.get('token'), secret)?.upload !== `${bucket}/${key}`) return sendJson(res, 400, { error: 'InvalidJWT', message: 'invalid signature' })
+          if (verify(url.searchParams.get('token'), secret)?.upload !== `${bucket}/${key}`)
+            return sendJson(res, 400, { error: 'InvalidJWT', message: 'invalid signature' })
           return await upload(req, res, bucket, key)
         }
       }
@@ -127,7 +146,10 @@ function createStorage({ cfg }) {
         const removed = []
         for (const key of prefixes) {
           const file = fileFor(a, key)
-          if (file && fs.existsSync(file)) { fs.rmSync(file); removed.push({ name: key, bucket_id: a }) }
+          if (file && fs.existsSync(file)) {
+            fs.rmSync(file)
+            removed.push({ name: key, bucket_id: a })
+          }
         }
         return sendJson(res, 200, removed)
       }

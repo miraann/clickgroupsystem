@@ -1,6 +1,6 @@
-import { browserPrint } from '@/lib/webusb-print'
 import { getAndroidTcp } from '@/lib/android-tcp'
 import { IS_OFFLINE_EDITION } from '@/lib/edition'
+import { browserPrint } from '@/lib/webusb-print'
 
 // Shared "hand the ESC/POS bytes to the physical printer" step.
 // Every /api/print/* route returns the same shape; this picks the right
@@ -13,12 +13,12 @@ export const ERR_IP_NEEDS_APP = 'IP printers need the ClickGroup desktop app'
 
 interface PrinterDispatch {
   /** base64-encoded ESC/POS bytes, exactly as returned by the print API */
-  bytes:          string
+  bytes: string
   connectionType: string
-  printerName?:   string | null
-  ipAddress?:     string | null
-  btAddress?:     string | null
-  port?:          number | null
+  printerName?: string | null
+  ipAddress?: string | null
+  btAddress?: string | null
+  port?: number | null
 }
 
 const BT_SERVICE_UUIDS = [
@@ -38,9 +38,9 @@ export async function sendPrinterBytes(p: PrinterDispatch): Promise<void> {
   // waiter tablets included (see /api/print/dispatch).
   if (IS_OFFLINE_EDITION) {
     const res = await fetch('/api/print/dispatch', {
-      method:  'POST',
+      method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ bytes, connectionType, printerName: p.printerName, ipAddress: p.ipAddress, port }),
+      body: JSON.stringify({ bytes, connectionType, printerName: p.printerName, ipAddress: p.ipAddress, port }),
     })
     const json = await res.json().catch(() => null)
     if (!json?.ok) throw new Error(json?.error ?? 'Printer did not respond')
@@ -101,21 +101,21 @@ export async function sendPrinterBytes(p: PrinterDispatch): Promise<void> {
  * when it sends back no job without saying why.
  */
 export async function printViaRoute(route: string, body: unknown, notSetUp: string): Promise<void> {
-  const res  = await fetch(route, {
-    method:  'POST',
+  const res = await fetch(route, {
+    method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body:    JSON.stringify(body),
+    body: JSON.stringify(body),
   })
   const json = await res.json().catch(() => null)
   if (!json?.ok || !json.bytes) throw new Error(json?.error ?? notSetUp)
 
   await sendPrinterBytes({
-    bytes:          json.bytes,
+    bytes: json.bytes,
     connectionType: json.connectionType ?? '',
-    printerName:    json.printerName ?? null,
-    ipAddress:      json.ipAddress ?? null,
-    btAddress:      json.btAddress ?? null,
-    port:           json.port ?? 9100,
+    printerName: json.printerName ?? null,
+    ipAddress: json.ipAddress ?? null,
+    btAddress: json.btAddress ?? null,
+    port: json.port ?? 9100,
   })
 }
 
@@ -124,14 +124,14 @@ async function sendViaWebBluetooth(rawBytes: Uint8Array): Promise<void> {
   const bt = typeof navigator !== 'undefined' ? (navigator as any).bluetooth : null
   if (!bt) throw new Error('Bluetooth is not supported here — use Chrome or Edge')
   const devs = await bt.getDevices()
-  const dev  = devs[0] ?? null
+  const dev = devs[0] ?? null
   if (!dev) throw new Error('No Bluetooth printer has been paired yet')
 
   const server = await dev.gatt.connect()
   try {
     for (const uuid of BT_SERVICE_UUIDS) {
       try {
-        const svc   = await server.getPrimaryService(uuid)
+        const svc = await server.getPrimaryService(uuid)
         const chars = await svc.getCharacteristics()
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const w = chars.find((c: any) => c.properties.write || c.properties.writeWithoutResponse)
@@ -142,7 +142,9 @@ async function sendViaWebBluetooth(rawBytes: Uint8Array): Promise<void> {
           else await w.writeValue(chunk)
         }
         return
-      } catch { /* try next service UUID */ }
+      } catch {
+        /* try next service UUID */
+      }
     }
     throw new Error('No writable characteristic on the Bluetooth printer')
   } finally {

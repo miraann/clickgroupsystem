@@ -1,25 +1,25 @@
 'use client'
-import { useState } from 'react'
-import { cn } from '@/lib/utils'
-import { Plus, Trash2, XCircle, ToggleLeft, ToggleRight, Loader2, AlertCircle } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
-import { useLanguage } from '@/lib/i18n/LanguageContext'
-import { useVoidReasons, type CachedVoidReason } from '@/hooks/useVoidReasons'
 import { motion, type Variants } from 'framer-motion'
+import { Plus, Trash2, XCircle, ToggleLeft, ToggleRight, Loader2, AlertCircle } from 'lucide-react'
+import { useState } from 'react'
+import { useVoidReasons, type CachedVoidReason } from '@/hooks/useVoidReasons'
+import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { createClient } from '@/lib/supabase/client'
+import { cn } from '@/lib/utils'
 
 type VoidReason = CachedVoidReason
 
 const PAGE: Variants = {
   hidden: { opacity: 0, y: 20 },
-  show:   { opacity: 1, y: 0,  transition: { duration: 0.55, ease: 'circOut' as const } },
-  exit:   { opacity: 0, y: -10, transition: { duration: 0.3 } },
+  show: { opacity: 1, y: 0, transition: { duration: 0.55, ease: 'circOut' as const } },
+  exit: { opacity: 0, y: -10, transition: { duration: 0.3 } },
 }
 const LIST: Variants = {
-  hidden:  {},
+  hidden: {},
   visible: { transition: { staggerChildren: 0.08, delayChildren: 0.15 } },
 }
 const ITEM_VAR: Variants = {
-  hidden:  { opacity: 0, y: 30 },
+  hidden: { opacity: 0, y: 30 },
   visible: { opacity: 1, y: 0, transition: { duration: 0.45, ease: 'circOut' as const } },
 }
 
@@ -28,16 +28,16 @@ export default function VoidReasonPage() {
   const { t } = useLanguage()
 
   const [restaurantId] = useState<string | null>(() =>
-    typeof window !== 'undefined' ? localStorage.getItem('restaurant_id') : null
+    typeof window !== 'undefined' ? localStorage.getItem('restaurant_id') : null,
   )
 
   const { data: swrReasons, error: swrError, mutate } = useVoidReasons(restaurantId)
 
   const reasons = swrReasons ?? []
-  const error   = swrError ? (swrError as Error).message : null
+  const error = swrError ? (swrError as Error).message : null
 
-  const [newText, setNewText]   = useState('')
-  const [adding, setAdding]     = useState(false)
+  const [newText, setNewText] = useState('')
+  const [adding, setAdding] = useState(false)
   const [deleteId, setDeleteId] = useState<string | null>(null)
 
   // ── Add ────────────────────────────────────────────────────
@@ -48,7 +48,8 @@ export default function VoidReasonPage() {
     const { data, error } = await supabase
       .from('void_reasons')
       .insert({ restaurant_id: restaurantId, text: newText.trim(), active: true, sort_order: nextOrder })
-      .select().single()
+      .select()
+      .single()
     if (!error && data) mutate([...reasons, data as VoidReason], false)
     setNewText('')
     setAdding(false)
@@ -57,35 +58,59 @@ export default function VoidReasonPage() {
   // ── Toggle ─────────────────────────────────────────────────
   const toggle = async (r: VoidReason) => {
     const newVal = !r.active
-    mutate(reasons.map(x => x.id === r.id ? { ...x, active: newVal } : x), false)
+    mutate(
+      reasons.map(x => (x.id === r.id ? { ...x, active: newVal } : x)),
+      false,
+    )
     await supabase.from('void_reasons').update({ active: newVal }).eq('id', r.id)
   }
 
   // ── Delete ─────────────────────────────────────────────────
   const handleDelete = async (id: string) => {
     if (deleteId !== id) {
-      setDeleteId(id); setTimeout(() => setDeleteId(d => d === id ? null : d), 3000); return
+      setDeleteId(id)
+      setTimeout(() => setDeleteId(d => (d === id ? null : d)), 3000)
+      return
     }
     const { error } = await supabase.from('void_reasons').delete().eq('id', id)
-    if (!error) mutate(reasons.filter(r => r.id !== id), false)
+    if (!error)
+      mutate(
+        reasons.filter(r => r.id !== id),
+        false,
+      )
     setDeleteId(null)
   }
 
   // ── Render ─────────────────────────────────────────────────
-  if (error) return (
-    <div className="flex items-start gap-3 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 max-w-md">
-      <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
-      <div>
-        <p className="text-sm text-rose-400 font-semibold">Failed to load</p>
-        <p className="text-xs text-white/40 mt-1 font-mono">{error}</p>
-        <p className="text-xs text-white/30 mt-1">Run <code className="text-amber-400">supabase-menu-schema.sql</code> first.</p>
-        <button onClick={() => mutate()} className="mt-2 px-3 py-1.5 rounded-lg bg-white/8 text-xs text-white/50 hover:bg-white/12 active:scale-95 transition-all">Retry</button>
+  if (error)
+    return (
+      <div className="flex items-start gap-3 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 max-w-md">
+        <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+        <div>
+          <p className="text-sm text-rose-400 font-semibold">Failed to load</p>
+          <p className="text-xs text-white/40 mt-1 font-mono">{error}</p>
+          <p className="text-xs text-white/30 mt-1">
+            Run <code className="text-amber-400">supabase-menu-schema.sql</code> first.
+          </p>
+          <button
+            onClick={() => mutate()}
+            className="mt-2 px-3 py-1.5 rounded-lg bg-white/8 text-xs text-white/50 hover:bg-white/12 active:scale-95 transition-all"
+          >
+            Retry
+          </button>
+        </div>
       </div>
-    </div>
-  )
+    )
 
   return (
-    <motion.div key="menu-void-reason-page" variants={PAGE} initial="hidden" animate="show" exit="exit" className="max-w-5xl mx-auto">
+    <motion.div
+      key="menu-void-reason-page"
+      variants={PAGE}
+      initial="hidden"
+      animate="show"
+      exit="exit"
+      className="max-w-5xl mx-auto"
+    >
       {/* Header */}
       <div className="flex items-center gap-3 mb-6">
         <div className="w-9 h-9 rounded-xl bg-rose-500/15 flex items-center justify-center">
@@ -117,25 +142,43 @@ export default function VoidReasonPage() {
         </button>
       </div>
 
-      <motion.div variants={LIST} initial="hidden" animate="visible" className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5">
+      <motion.div
+        variants={LIST}
+        initial="hidden"
+        animate="visible"
+        className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5"
+      >
         {reasons.map(r => {
           const armed = deleteId === r.id
           return (
             <motion.div
               key={r.id}
               variants={ITEM_VAR}
-              className={cn('flex flex-col items-center rounded-xl border bg-white/5 px-2.5 py-3 text-center transition-colors',
-                r.active ? 'border-white/10 hover:border-white/20' : 'border-white/5 opacity-55')}
+              className={cn(
+                'flex flex-col items-center rounded-xl border bg-white/5 px-2.5 py-3 text-center transition-colors',
+                r.active ? 'border-white/10 hover:border-white/20' : 'border-white/5 opacity-55',
+              )}
             >
-              <p className={cn('flex-1 flex items-center w-full justify-center text-sm font-semibold line-clamp-3', r.active ? 'text-white' : 'text-white/40')}>{r.text}</p>
+              <p
+                className={cn(
+                  'flex-1 flex items-center w-full justify-center text-sm font-semibold line-clamp-3',
+                  r.active ? 'text-white' : 'text-white/40',
+                )}
+              >
+                {r.text}
+              </p>
 
               <span className="my-2 h-px w-full bg-white/8" />
 
               <div className="flex items-start justify-center gap-2 card-actions">
                 <div className="flex flex-col items-center gap-1">
-                  <button onClick={() => handleDelete(r.id)}
-                    className={cn('w-8 h-8 rounded-lg flex items-center justify-center transition-all active:scale-95',
-                      armed ? 'bg-rose-500/90 text-white' : 'bg-rose-500/15 text-rose-400 hover:bg-rose-500/25')}>
+                  <button
+                    onClick={() => handleDelete(r.id)}
+                    className={cn(
+                      'w-8 h-8 rounded-lg flex items-center justify-center transition-all active:scale-95',
+                      armed ? 'bg-rose-500/90 text-white' : 'bg-rose-500/15 text-rose-400 hover:bg-rose-500/25',
+                    )}
+                  >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                   <span className={cn('text-[9px] font-medium', armed ? 'text-rose-400' : 'text-white/40')}>
@@ -143,9 +186,15 @@ export default function VoidReasonPage() {
                   </span>
                 </div>
                 <div className="flex flex-col items-center gap-1">
-                  <button onClick={() => toggle(r)}
-                    className={cn('w-8 h-8 rounded-lg flex items-center justify-center transition-all active:scale-95',
-                      r.active ? 'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25' : 'bg-white/5 text-white/30 hover:bg-white/10')}>
+                  <button
+                    onClick={() => toggle(r)}
+                    className={cn(
+                      'w-8 h-8 rounded-lg flex items-center justify-center transition-all active:scale-95',
+                      r.active
+                        ? 'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25'
+                        : 'bg-white/5 text-white/30 hover:bg-white/10',
+                    )}
+                  >
                     {r.active ? <ToggleRight className="w-4 h-4" /> : <ToggleLeft className="w-4 h-4" />}
                   </button>
                   <span className="text-[9px] font-medium text-white/40">{t.active}</span>
@@ -154,7 +203,9 @@ export default function VoidReasonPage() {
             </motion.div>
           )
         })}
-        {reasons.length === 0 && <div className="col-span-full text-center py-12 text-white/25 text-sm">{t.vr_no_data}</div>}
+        {reasons.length === 0 && (
+          <div className="col-span-full text-center py-12 text-white/25 text-sm">{t.vr_no_data}</div>
+        )}
       </motion.div>
     </motion.div>
   )

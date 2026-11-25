@@ -3,10 +3,10 @@
 // one-time backfill for restaurants created before this existed).
 
 import 'server-only'
-import type { SupabaseClient } from '@supabase/supabase-js'
 import crypto from 'node:crypto'
 import { hashSecret } from '@/lib/crypto'
 import { DEFAULT_ROLES } from '@/lib/defaultRoles'
+import type { SupabaseClient } from '@supabase/supabase-js'
 
 async function findAuthUserByEmail(admin: SupabaseClient, email: string): Promise<string | undefined> {
   const target = email.toLowerCase()
@@ -50,8 +50,7 @@ export async function provisionRestaurantAuth(
   }
   if (!userId) throw new Error(cErr?.message ?? 'could not create auth user')
 
-  const { error: linkErr } = await admin
-    .from('restaurants').update({ owner_id: userId }).eq('id', opts.restaurantId)
+  const { error: linkErr } = await admin.from('restaurants').update({ owner_id: userId }).eq('id', opts.restaurantId)
   if (linkErr) throw new Error(`link owner_id: ${linkErr.message}`)
 
   const patch: Record<string, unknown> = {
@@ -76,32 +75,50 @@ export async function provisionRestaurantAuth(
 export async function createRestaurantRecords(
   admin: SupabaseClient,
   opts: {
-    name: string; email: string; password: string; phone?: string | null; plan?: string | null
-    ownerName?: string; ownerPin?: string; modules?: Record<string, boolean>
+    name: string
+    email: string
+    password: string
+    phone?: string | null
+    plan?: string | null
+    ownerName?: string
+    ownerPin?: string
+    modules?: Record<string, boolean>
   },
 ): Promise<string> {
   const settings: Record<string, unknown> = {}
   if (opts.ownerName?.trim()) settings.owner_name = opts.ownerName.trim()
   if (opts.modules) settings.modules = opts.modules
 
-  const { data: rest, error: insErr } = await admin.from('restaurants').insert({
-    name: opts.name,
-    email: opts.email,
-    phone: opts.phone?.trim() || null,
-    plan: opts.plan || null,
-    status: 'active',
-    settings,
-  }).select('id').single()
+  const { data: rest, error: insErr } = await admin
+    .from('restaurants')
+    .insert({
+      name: opts.name,
+      email: opts.email,
+      phone: opts.phone?.trim() || null,
+      plan: opts.plan || null,
+      status: 'active',
+      settings,
+    })
+    .select('id')
+    .single()
   if (insErr || !rest) throw insErr ?? new Error('insert failed')
 
   await Promise.all([
     admin.from('currencies').insert({
-      restaurant_id: rest.id, name: 'Iraqi Dinar', symbol: 'IQD',
-      decimal_places: 0, is_default: true, sort_order: 0,
+      restaurant_id: rest.id,
+      name: 'Iraqi Dinar',
+      symbol: 'IQD',
+      decimal_places: 0,
+      is_default: true,
+      sort_order: 0,
     }),
     admin.from('payment_methods').insert({
-      restaurant_id: rest.id, name: 'کاش', icon_type: 'cash',
-      active: true, is_default: true, sort_order: 0,
+      restaurant_id: rest.id,
+      name: 'کاش',
+      icon_type: 'cash',
+      active: true,
+      is_default: true,
+      sort_order: 0,
     }),
     seedDefaultRoles(admin, rest.id),
   ])
@@ -117,9 +134,9 @@ export async function createRestaurantRecords(
 
 /** Seed the starter Cashier / Driver / CFD / KDS roles for a new restaurant. */
 async function seedDefaultRoles(admin: SupabaseClient, restaurantId: string): Promise<void> {
-  const { error } = await admin.from('restaurant_roles').insert(
-    DEFAULT_ROLES.map(r => ({ restaurant_id: restaurantId, name: r.name, permissions: r.permissions })),
-  )
+  const { error } = await admin
+    .from('restaurant_roles')
+    .insert(DEFAULT_ROLES.map(r => ({ restaurant_id: restaurantId, name: r.name, permissions: r.permissions })))
   if (error) throw new Error(`seed default roles: ${error.message}`)
 }
 

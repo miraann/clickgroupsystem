@@ -1,7 +1,17 @@
 'use client'
-import { useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Bell, Check, CheckCheck, PackageX, PackageMinus, CalendarClock, CalendarX2, TrendingDown, PackagePlus } from 'lucide-react'
+import {
+  Bell,
+  Check,
+  CheckCheck,
+  PackageX,
+  PackageMinus,
+  CalendarClock,
+  CalendarX2,
+  TrendingDown,
+  PackagePlus,
+} from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   useInventoryNotifications,
   type InventoryNotification,
@@ -11,13 +21,13 @@ import { useLanguage } from '@/lib/i18n/LanguageContext'
 import type { Translations } from '@/lib/i18n/translations'
 
 const TYPE_STYLE: Record<InventoryNotificationType, { icon: typeof Bell; color: string; bg: string }> = {
-  out_of_stock:      { icon: PackageX,      color: 'text-rose-400',    bg: 'bg-rose-500/15 border-rose-500/25' },
-  low_stock:         { icon: PackageMinus,  color: 'text-amber-400',   bg: 'bg-amber-500/15 border-amber-500/25' },
-  expiring_soon:     { icon: CalendarClock, color: 'text-amber-400',   bg: 'bg-amber-500/15 border-amber-500/25' },
-  expired:           { icon: CalendarX2,    color: 'text-rose-400',    bg: 'bg-rose-500/15 border-rose-500/25' },
-  rapid_depletion:   { icon: TrendingDown,  color: 'text-orange-400',  bg: 'bg-orange-500/15 border-orange-500/25' },
-  restock:           { icon: PackagePlus,   color: 'text-emerald-400', bg: 'bg-emerald-500/15 border-emerald-500/25' },
-  manual_adjustment: { icon: PackagePlus,   color: 'text-sky-400',     bg: 'bg-sky-500/15 border-sky-500/25' },
+  out_of_stock: { icon: PackageX, color: 'text-rose-400', bg: 'bg-rose-500/15 border-rose-500/25' },
+  low_stock: { icon: PackageMinus, color: 'text-amber-400', bg: 'bg-amber-500/15 border-amber-500/25' },
+  expiring_soon: { icon: CalendarClock, color: 'text-amber-400', bg: 'bg-amber-500/15 border-amber-500/25' },
+  expired: { icon: CalendarX2, color: 'text-rose-400', bg: 'bg-rose-500/15 border-rose-500/25' },
+  rapid_depletion: { icon: TrendingDown, color: 'text-orange-400', bg: 'bg-orange-500/15 border-orange-500/25' },
+  restock: { icon: PackagePlus, color: 'text-emerald-400', bg: 'bg-emerald-500/15 border-emerald-500/25' },
+  manual_adjustment: { icon: PackagePlus, color: 'text-sky-400', bg: 'bg-sky-500/15 border-sky-500/25' },
 }
 
 function timeAgo(iso: string, t: Translations): string {
@@ -55,9 +65,17 @@ function buildMessage(n: InventoryNotification, t: Translations): string {
   }
 }
 
-function NotificationRow({ n, t, onRead }: { n: InventoryNotification; t: Translations; onRead: (id: string) => void }) {
+function NotificationRow({
+  n,
+  t,
+  onRead,
+}: {
+  n: InventoryNotification
+  t: Translations
+  onRead: (id: string) => void
+}) {
   const style = TYPE_STYLE[n.type]
-  const Icon  = style.icon
+  const Icon = style.icon
 
   return (
     <div
@@ -91,15 +109,12 @@ export default function InventoryNotificationBell({ restaurantId }: { restaurant
   const reposition = useCallback(() => {
     const btn = btnRef.current
     if (!btn) return
-    const rect  = btn.getBoundingClientRect()
+    const rect = btn.getBoundingClientRect()
     const width = Math.min(340, window.innerWidth - DROPDOWN_MARGIN * 2)
     // Anchor to the button's trailing edge (right in LTR, left in RTL), then
     // clamp so the panel never runs off either side of the viewport.
     const desiredLeft = isRTL ? rect.left : rect.right - width
-    const left = Math.min(
-      Math.max(desiredLeft, DROPDOWN_MARGIN),
-      window.innerWidth - width - DROPDOWN_MARGIN
-    )
+    const left = Math.min(Math.max(desiredLeft, DROPDOWN_MARGIN), window.innerWidth - width - DROPDOWN_MARGIN)
     setPos({ top: rect.bottom + DROPDOWN_MARGIN, left, width })
   }, [isRTL])
 
@@ -107,7 +122,8 @@ export default function InventoryNotificationBell({ restaurantId }: { restaurant
     if (!open) return
     reposition()
     const onClick = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node) && !btnRef.current?.contains(e.target as Node)) setOpen(false)
+      if (ref.current && !ref.current.contains(e.target as Node) && !btnRef.current?.contains(e.target as Node))
+        setOpen(false)
     }
     document.addEventListener('mousedown', onClick)
     window.addEventListener('resize', reposition)
@@ -150,9 +166,9 @@ export default function InventoryNotificationBell({ restaurantId }: { restaurant
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             className="fixed max-h-[420px] rounded-2xl shadow-2xl shadow-black/60 overflow-hidden z-50 flex flex-col"
             style={{
-              top:    pos.top,
-              left:   pos.left,
-              width:  pos.width,
+              top: pos.top,
+              left: pos.left,
+              width: pos.width,
               border: '1px solid rgb(var(--ov) / 0.08)',
               background: 'var(--app-panel, rgba(10,13,24,0.97))',
             }}
@@ -177,9 +193,7 @@ export default function InventoryNotificationBell({ restaurantId }: { restaurant
                   <p className="text-xs">{t.notif_empty}</p>
                 </div>
               ) : (
-                notifications.map(n => (
-                  <NotificationRow key={n.id} n={n} t={t} onRead={markAsRead} />
-                ))
+                notifications.map(n => <NotificationRow key={n.id} n={n} t={t} onRead={markAsRead} />)
               )}
             </div>
           </motion.div>

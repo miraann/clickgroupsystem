@@ -1,8 +1,12 @@
 'use client'
-import { useEffect } from 'react'
 import { usePathname } from 'next/navigation'
+import { useEffect } from 'react'
 import {
-  NATIVE_SHELL_CLASS, canSetSystemBarColor, isNativeShell, notifyAppReady, setSystemBarColor,
+  NATIVE_SHELL_CLASS,
+  canSetSystemBarColor,
+  isNativeShell,
+  notifyAppReady,
+  setSystemBarColor,
 } from '@/lib/nativeShell'
 
 // Inside the Android APK: drops the native splash once the first screen has

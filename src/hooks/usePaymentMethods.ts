@@ -20,7 +20,7 @@ export interface CachedCurrency {
 }
 
 interface PaymentData {
-  methods:    CachedPayMethod[]
+  methods: CachedPayMethod[]
   currencies: CachedCurrency[]
 }
 
@@ -41,7 +41,7 @@ async function fetchPaymentData(restaurantId: string): Promise<PaymentData> {
   if (pmErr) throw pmErr
   if (curErr) throw curErr
   return {
-    methods:    (pm  ?? []) as CachedPayMethod[],
+    methods: (pm ?? []) as CachedPayMethod[],
     currencies: (cur ?? []) as CachedCurrency[],
   }
 }
@@ -50,6 +50,6 @@ export function usePaymentMethods(restaurantId: string | null) {
   return useSWR<PaymentData>(
     restaurantId ? `payment-methods-${restaurantId}` : null,
     () => fetchPaymentData(restaurantId!),
-    { revalidateOnFocus: false, dedupingInterval: 60_000, keepPreviousData: true }
+    { revalidateOnFocus: false, dedupingInterval: 60_000, keepPreviousData: true },
   )
 }

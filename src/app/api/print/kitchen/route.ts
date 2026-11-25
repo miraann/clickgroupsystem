@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { serviceClient } from '@/lib/supabase/service'
+import { requireRestaurant } from '@/lib/api-auth'
 import { buildKitchenBytes } from '@/lib/escpos'
 import { pickPrinter, activePrinters } from '@/lib/printerPurpose'
 import { printJobResponse, printErrorResponse } from '@/lib/printJobResponse'
-import { requireRestaurant } from '@/lib/api-auth'
 import { rateLimit } from '@/lib/rate-limit'
+import { serviceClient } from '@/lib/supabase/service'
 
 export const runtime = 'nodejs'
 
@@ -18,15 +18,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Too many requests' }, { status: 429 })
   }
   try {
-    const body = await req.json() as {
+    const body = (await req.json()) as {
       restaurantId: string
-      tableNum:     string
-      orderNum?:    string | null
-      timeStr:      string
-      dateStr:      string
-      items:        { name: string; qty: number; note?: string | null }[]
-      note?:        string | null
-      sentBy?:      string | null
+      tableNum: string
+      orderNum?: string | null
+      timeStr: string
+      dateStr: string
+      items: { name: string; qty: number; note?: string | null }[]
+      note?: string | null
+      sentBy?: string | null
     }
 
     const { error: authError } = await requireRestaurant(body.restaurantId)
@@ -39,17 +39,17 @@ export async function POST(req: NextRequest) {
     if (!printer) {
       return NextResponse.json(
         { ok: false, error: 'No active kitchen printer configured. Add one in Settings → Device → Printers.' },
-        { status: 404 }
+        { status: 404 },
       )
     }
 
     const p = printer as {
-      name:            string
+      name: string
       connection_type: string
-      ip_address?:  string | null
-      port?:        number | null
-      bt_address?:  string | null
-      usb_path?:    string | null
+      ip_address?: string | null
+      port?: number | null
+      bt_address?: string | null
+      usb_path?: string | null
       paper_width?: number | null
     }
 
@@ -65,15 +65,15 @@ export async function POST(req: NextRequest) {
     const language = (rs?.language as string) === 'en' ? 'en' : 'ku'
 
     const bytes = await buildKitchenBytes({
-      tableNum:  body.tableNum,
-      orderNum:  body.orderNum ?? null,
-      timeStr:   body.timeStr,
-      dateStr:   body.dateStr,
-      items:     body.items,
+      tableNum: body.tableNum,
+      orderNum: body.orderNum ?? null,
+      timeStr: body.timeStr,
+      dateStr: body.dateStr,
+      items: body.items,
       paperWidth,
-      note:      body.note ?? null,
+      note: body.note ?? null,
       language,
-      sentBy:    body.sentBy ?? null,
+      sentBy: body.sentBy ?? null,
     })
 
     return printJobResponse(bytes, p, { usbPath: p.usb_path ?? null, paperWidth })

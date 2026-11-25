@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireSeller, serverError } from '@/lib/api-auth'
-import { serviceClient } from '@/lib/supabase/service'
 import { IS_OFFLINE_EDITION } from '@/lib/edition'
 import { licenseKeyConfigured, createLicenseCode, recordLicense } from '@/lib/offlineCloud.server'
+import { serviceClient } from '@/lib/supabase/service'
 
 export const runtime = 'nodejs'
 
@@ -18,14 +18,30 @@ export async function POST(req: NextRequest) {
   if (error) return error
   try {
     if (!licenseKeyConfigured()) {
-      return NextResponse.json({ error: 'Offline licences are not set up on the server (OFFLINE_LICENSE_PRIVATE_KEY is missing).' }, { status: 500 })
+      return NextResponse.json(
+        { error: 'Offline licences are not set up on the server (OFFLINE_LICENSE_PRIVATE_KEY is missing).' },
+        { status: 500 },
+      )
     }
     // pcRestaurant: a restaurant made on an offline PC, not online (yet) — the
     // seller types the Restaurant ID its licence screen shows.
-    const body = await req.json() as { restaurantId?: string; validUntil?: string; note?: string; pcRestaurant?: boolean }
+    const body = (await req.json()) as {
+      restaurantId?: string
+      validUntil?: string
+      note?: string
+      pcRestaurant?: boolean
+    }
     const validUntil = body.validUntil ?? ''
     const restaurantId = body.restaurantId?.trim().toLowerCase() ?? ''
-    if (!UUID.test(restaurantId)) return NextResponse.json({ error: body.pcRestaurant ? 'That is not a Restaurant ID — copy it exactly from the PC.' : 'Missing restaurant.' }, { status: 400 })
+    if (!UUID.test(restaurantId))
+      return NextResponse.json(
+        {
+          error: body.pcRestaurant
+            ? 'That is not a Restaurant ID — copy it exactly from the PC.'
+            : 'Missing restaurant.',
+        },
+        { status: 400 },
+      )
     const today = new Date().toISOString().slice(0, 10)
     if (!DATE.test(validUntil) || validUntil < today || validUntil > '2099-12-31') {
       return NextResponse.json({ error: 'Choose an end date from today on.' }, { status: 400 })
@@ -36,7 +52,9 @@ export async function POST(req: NextRequest) {
 
     const code = createLicenseCode(restaurantId, validUntil)
     // Only online restaurants have a history to record it in.
-    const recorded = rest ? await recordLicense(admin, restaurantId, validUntil, code, body.note?.trim() || null) : false
+    const recorded = rest
+      ? await recordLicense(admin, restaurantId, validUntil, code, body.note?.trim() || null)
+      : false
     return NextResponse.json({ ok: true, code, validUntil, recorded })
   } catch (e) {
     return serverError(e)
@@ -49,9 +67,12 @@ export async function GET(req: NextRequest) {
   if (error) return error
   const restaurantId = req.nextUrl.searchParams.get('restaurantId')
   if (!restaurantId) return NextResponse.json({ error: 'Missing restaurant.' }, { status: 400 })
-  const { data, error: qErr } = await serviceClient().from('offline_licenses')
-    .select('id, valid_until, code, note, issued_at').eq('restaurant_id', restaurantId)
-    .order('issued_at', { ascending: false }).limit(50)
+  const { data, error: qErr } = await serviceClient()
+    .from('offline_licenses')
+    .select('id, valid_until, code, note, issued_at')
+    .eq('restaurant_id', restaurantId)
+    .order('issued_at', { ascending: false })
+    .limit(50)
   // Before the migration runs there is simply no history to show.
-  return NextResponse.json({ licenses: qErr ? [] : data ?? [], keyConfigured: licenseKeyConfigured() })
+  return NextResponse.json({ licenses: qErr ? [] : (data ?? []), keyConfigured: licenseKeyConfigured() })
 }

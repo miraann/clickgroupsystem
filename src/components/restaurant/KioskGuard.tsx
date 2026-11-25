@@ -1,6 +1,6 @@
 'use client'
-import { useEffect } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
+import { useEffect } from 'react'
 import { isDeliveryKiosk, DELIVERY_KIOSK_HOME, isKdsKiosk, KDS_KIOSK_HOME } from '@/lib/kioskMode'
 
 /**

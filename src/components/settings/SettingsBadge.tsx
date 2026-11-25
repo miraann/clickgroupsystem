@@ -1,20 +1,20 @@
 'use client'
-import type { CSSProperties, ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
+import type { CSSProperties, ReactNode } from 'react'
 
 // Selectable looks for the settings-home tile icons. Stored per restaurant in
 // settings.settings_icon_style; 'orb' is the original design.
 export const SETTINGS_ICON_STYLES = ['orb', 'glass', 'vibrant', 'neon', 'soft', 'clay', 'line', 'mono'] as const
-export type SettingsIconStyle = typeof SETTINGS_ICON_STYLES[number]
+export type SettingsIconStyle = (typeof SETTINGS_ICON_STYLES)[number]
 
 export function toIconStyle(v: unknown): SettingsIconStyle {
-  return SETTINGS_ICON_STYLES.includes(v as SettingsIconStyle) ? v as SettingsIconStyle : 'orb'
+  return SETTINGS_ICON_STYLES.includes(v as SettingsIconStyle) ? (v as SettingsIconStyle) : 'orb'
 }
 
 interface SettingsBadgeProps {
-  icon: ReactNode          // illustrated colour glyph
-  lineIcon?: LucideIcon    // single-colour glyph for the flat styles
-  accent?: string          // #rrggbb
+  icon: ReactNode // illustrated colour glyph
+  lineIcon?: LucideIcon // single-colour glyph for the flat styles
+  accent?: string // #rrggbb
   variant?: SettingsIconStyle
   size?: number
   active?: boolean
@@ -33,7 +33,12 @@ function shade(hex: string, amt: number) {
 }
 
 export function SettingsBadge({
-  icon, lineIcon, accent = '#f59e0b', variant = 'orb', size = 44, active = false,
+  icon,
+  lineIcon,
+  accent = '#f59e0b',
+  variant = 'orb',
+  size = 44,
+  active = false,
 }: SettingsBadgeProps) {
   if (variant === 'orb') return <OrbBadge icon={icon} size={size} active={active} />
 
@@ -117,13 +122,13 @@ export function SettingsBadge({
       <span
         className="relative flex items-center justify-center"
         style={{
-          width: glyphSize, height: glyphSize, lineHeight: 0,
+          width: glyphSize,
+          height: glyphSize,
+          lineHeight: 0,
           filter: line?.glow ?? (variant === 'clay' ? 'drop-shadow(0 2px 2px rgba(0,0,0,0.3))' : undefined),
         }}
       >
-        {line && Line
-          ? <Line width="100%" height="100%" color={line.color} strokeWidth={line.stroke} />
-          : icon}
+        {line && Line ? <Line width="100%" height="100%" color={line.color} strokeWidth={line.stroke} /> : icon}
       </span>
     </span>
   )
@@ -134,10 +139,7 @@ function OrbBadge({ icon, size, active }: { icon: ReactNode; size: number; activ
   const glyphSize = Math.round(size * 0.62)
 
   return (
-    <span
-      className="relative inline-flex items-center justify-center shrink-0"
-      style={{ width: size, height: size }}
-    >
+    <span className="relative inline-flex items-center justify-center shrink-0" style={{ width: size, height: size }}>
       {/* Radial glow halo */}
       <span
         className="absolute rounded-full pointer-events-none"

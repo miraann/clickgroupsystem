@@ -1,7 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server'
 import net from 'net'
-import { requireAuth } from '@/lib/supabase/api-guard'
+import { NextRequest, NextResponse } from 'next/server'
 import { rateLimit } from '@/lib/rate-limit'
+import { requireAuth } from '@/lib/supabase/api-guard'
 
 export async function POST(req: NextRequest) {
   if (!(await rateLimit(req, 'printer/test', 15))) {
@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'IP address and port are required' })
   }
 
-  return new Promise<NextResponse>((resolve) => {
+  return new Promise<NextResponse>(resolve => {
     const socket = new net.Socket()
     socket.setTimeout(4000)
 
@@ -32,10 +32,13 @@ export async function POST(req: NextRequest) {
 
     socket.on('error', (err: NodeJS.ErrnoException) => {
       const msg =
-        err.code === 'ECONNREFUSED' ? 'Printer refused connection — check IP/port'
-        : err.code === 'EHOSTUNREACH' ? 'Host unreachable — check network'
-        : err.code === 'ENETUNREACH'  ? 'Network unreachable'
-        : err.message
+        err.code === 'ECONNREFUSED'
+          ? 'Printer refused connection — check IP/port'
+          : err.code === 'EHOSTUNREACH'
+            ? 'Host unreachable — check network'
+            : err.code === 'ENETUNREACH'
+              ? 'Network unreachable'
+              : err.message
       resolve(NextResponse.json({ ok: false, error: msg }))
     })
 

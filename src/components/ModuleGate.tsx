@@ -1,7 +1,7 @@
 'use client'
 import { Lock, ArrowUpCircle } from 'lucide-react'
-import { MODULES, isModuleEnabled } from '@/lib/modules'
 import { useRestaurant } from '@/hooks/useRestaurant'
+import { MODULES, isModuleEnabled } from '@/lib/modules'
 
 export function UpgradeWall({ moduleName }: { moduleName: string }) {
   return (
@@ -37,7 +37,7 @@ export function ModuleGate({ moduleKey, children }: { moduleKey: string; childre
   const { restaurant, loading } = useRestaurant()
 
   const hasTenant = typeof window !== 'undefined' && !!localStorage.getItem('restaurant_id')
-  if (!hasTenant) return <>{children}</>                 // no tenant bound → fail open
+  if (!hasTenant) return <>{children}</> // no tenant bound → fail open
   if (!restaurant) return loading ? null : <>{children}</> // still resolving → hold; gave up → fail open
 
   const modules = ((restaurant.settings as Record<string, unknown>)?.modules ?? {}) as Record<string, boolean>

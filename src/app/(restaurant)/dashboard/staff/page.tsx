@@ -1,9 +1,9 @@
 'use client'
+import { Users, Plus, MoreVertical, Mail, Shield, Edit, Trash2, Key } from 'lucide-react'
 import { useState } from 'react'
 import { GlassCard, GlassCardBody, GlassCardHeader } from '@/components/ui/glass-card'
 import { StatCard } from '@/components/ui/stat-card'
 import { cn } from '@/lib/utils'
-import { Users, Plus, MoreVertical, Mail, Shield, Edit, Trash2, Key } from 'lucide-react'
 
 type StaffRole = 'manager' | 'cashier' | 'waiter' | 'chef'
 
@@ -19,11 +19,56 @@ interface StaffMember {
 }
 
 const staff: StaffMember[] = [
-  { id: '1', name: 'Layla Hassan', email: 'layla@spicegarden.com', phone: '+964 770 111 2222', role: 'manager', status: 'active', since: '2025-06-01', lastSeen: 'Now' },
-  { id: '2', name: 'Omar Khalid', email: 'omar@spicegarden.com', phone: '+964 750 333 4444', role: 'cashier', status: 'active', since: '2025-08-15', lastSeen: '5 min ago' },
-  { id: '3', name: 'Noor Ahmed', email: 'noor@spicegarden.com', phone: '+964 780 555 6666', role: 'waiter', status: 'active', since: '2026-01-10', lastSeen: '2 min ago' },
-  { id: '4', name: 'Soran Ali', email: 'soran@spicegarden.com', phone: '+964 770 777 8888', role: 'waiter', status: 'offline', since: '2026-01-10', lastSeen: '2 hours ago' },
-  { id: '5', name: 'Karzan Ibrahim', email: 'karzan@spicegarden.com', phone: '+964 750 999 0000', role: 'chef', status: 'active', since: '2025-09-20', lastSeen: 'Now' },
+  {
+    id: '1',
+    name: 'Layla Hassan',
+    email: 'layla@spicegarden.com',
+    phone: '+964 770 111 2222',
+    role: 'manager',
+    status: 'active',
+    since: '2025-06-01',
+    lastSeen: 'Now',
+  },
+  {
+    id: '2',
+    name: 'Omar Khalid',
+    email: 'omar@spicegarden.com',
+    phone: '+964 750 333 4444',
+    role: 'cashier',
+    status: 'active',
+    since: '2025-08-15',
+    lastSeen: '5 min ago',
+  },
+  {
+    id: '3',
+    name: 'Noor Ahmed',
+    email: 'noor@spicegarden.com',
+    phone: '+964 780 555 6666',
+    role: 'waiter',
+    status: 'active',
+    since: '2026-01-10',
+    lastSeen: '2 min ago',
+  },
+  {
+    id: '4',
+    name: 'Soran Ali',
+    email: 'soran@spicegarden.com',
+    phone: '+964 770 777 8888',
+    role: 'waiter',
+    status: 'offline',
+    since: '2026-01-10',
+    lastSeen: '2 hours ago',
+  },
+  {
+    id: '5',
+    name: 'Karzan Ibrahim',
+    email: 'karzan@spicegarden.com',
+    phone: '+964 750 999 0000',
+    role: 'chef',
+    status: 'active',
+    since: '2025-09-20',
+    lastSeen: 'Now',
+  },
 ]
 
 const roleConfig: Record<StaffRole, { label: string; color: string; bg: string }> = {
@@ -63,7 +108,12 @@ export default function StaffPage() {
 
       <div className="grid grid-cols-4 gap-4">
         <StatCard title="Total Staff" value={staff.length.toString()} icon={Users} color="amber" />
-        <StatCard title="Active Now" value={staff.filter(s => s.status === 'active').length.toString()} icon={Users} color="emerald" />
+        <StatCard
+          title="Active Now"
+          value={staff.filter(s => s.status === 'active').length.toString()}
+          icon={Users}
+          color="emerald"
+        />
         <StatCard title="Managers" value="1" icon={Shield} color="violet" />
         <StatCard title="Cashiers" value="1" icon={Users} color="indigo" />
       </div>
@@ -73,22 +123,32 @@ export default function StaffPage() {
         <GlassCard className="col-span-2">
           <GlassCardHeader>
             <h2 className="text-base font-semibold text-white">Team Members</h2>
-            <p className="text-xs text-white/40 mt-0.5">{staff.length} members · {staff.filter(s => s.status === 'active').length} active</p>
+            <p className="text-xs text-white/40 mt-0.5">
+              {staff.length} members · {staff.filter(s => s.status === 'active').length} active
+            </p>
           </GlassCardHeader>
           <GlassCardBody className="space-y-3 py-4">
-            {staff.map((member) => {
+            {staff.map(member => {
               const rc = roleConfig[member.role]
               return (
-                <div key={member.id} className="flex items-center gap-4 p-3 rounded-xl hover:bg-white/5 transition-colors group">
+                <div
+                  key={member.id}
+                  className="flex items-center gap-4 p-3 rounded-xl hover:bg-white/5 transition-colors group"
+                >
                   {/* Avatar */}
                   <div className="relative shrink-0">
                     <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400/30 to-orange-500/20 border border-white/10 flex items-center justify-center text-sm font-bold text-white">
-                      {member.name.split(' ').map(n => n[0]).join('')}
+                      {member.name
+                        .split(' ')
+                        .map(n => n[0])
+                        .join('')}
                     </div>
-                    <div className={cn(
-                      'absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#080b14]',
-                      member.status === 'active' ? 'bg-emerald-400' : 'bg-white/20'
-                    )} />
+                    <div
+                      className={cn(
+                        'absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#080b14]',
+                        member.status === 'active' ? 'bg-emerald-400' : 'bg-white/20',
+                      )}
+                    />
                   </div>
 
                   {/* Info */}
@@ -126,7 +186,10 @@ export default function StaffPage() {
                         ].map(action => (
                           <button
                             key={action.label}
-                            className={cn('flex items-center gap-2.5 w-full px-4 py-2.5 text-sm hover:bg-white/5 transition-colors', action.color)}
+                            className={cn(
+                              'flex items-center gap-2.5 w-full px-4 py-2.5 text-sm hover:bg-white/5 transition-colors',
+                              action.color,
+                            )}
                             onClick={() => setActiveMenu(null)}
                           >
                             <action.icon className="w-4 h-4" />
@@ -149,10 +212,12 @@ export default function StaffPage() {
             <p className="text-xs text-white/40 mt-0.5">Access by role</p>
           </GlassCardHeader>
           <GlassCardBody className="space-y-5">
-            {(Object.entries(roleConfig) as [StaffRole, typeof roleConfig[StaffRole]][]).map(([role, cfg]) => (
+            {(Object.entries(roleConfig) as [StaffRole, (typeof roleConfig)[StaffRole]][]).map(([role, cfg]) => (
               <div key={role}>
                 <div className="flex items-center gap-2 mb-2">
-                  <span className={cn('text-xs font-semibold px-2 py-0.5 rounded-full', cfg.bg, cfg.color)}>{cfg.label}</span>
+                  <span className={cn('text-xs font-semibold px-2 py-0.5 rounded-full', cfg.bg, cfg.color)}>
+                    {cfg.label}
+                  </span>
                 </div>
                 <div className="space-y-1">
                   {permissions[role].map(p => (
@@ -198,7 +263,7 @@ export default function StaffPage() {
               <div>
                 <label className="block text-xs font-medium text-white/50 mb-1.5">Role</label>
                 <div className="grid grid-cols-2 gap-2">
-                  {(Object.entries(roleConfig) as [StaffRole, typeof roleConfig[StaffRole]][]).map(([role, cfg]) => (
+                  {(Object.entries(roleConfig) as [StaffRole, (typeof roleConfig)[StaffRole]][]).map(([role, cfg]) => (
                     <button
                       key={role}
                       onClick={() => setSelectedRole(role)}
@@ -206,7 +271,7 @@ export default function StaffPage() {
                         'px-4 py-2.5 rounded-xl text-sm font-medium transition-all border',
                         selectedRole === role
                           ? `${cfg.bg} ${cfg.color} border-current/30`
-                          : 'bg-white/5 text-white/40 border-white/10 hover:bg-white/8'
+                          : 'bg-white/5 text-white/40 border-white/10 hover:bg-white/8',
                       )}
                     >
                       {cfg.label}
@@ -217,10 +282,14 @@ export default function StaffPage() {
 
               {/* Permission Preview */}
               <div className="p-3 rounded-xl bg-white/3 border border-white/5">
-                <p className="text-xs font-medium text-white/50 mb-2">Permissions for {roleConfig[selectedRole].label}:</p>
+                <p className="text-xs font-medium text-white/50 mb-2">
+                  Permissions for {roleConfig[selectedRole].label}:
+                </p>
                 <div className="flex flex-wrap gap-1.5">
                   {permissions[selectedRole].map(p => (
-                    <span key={p} className="text-xs px-2 py-0.5 rounded-full bg-white/5 text-white/40">{p}</span>
+                    <span key={p} className="text-xs px-2 py-0.5 rounded-full bg-white/5 text-white/40">
+                      {p}
+                    </span>
                   ))}
                 </div>
               </div>

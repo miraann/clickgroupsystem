@@ -1,26 +1,26 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { assignOrderNumber } from '@/lib/orderNumber'
 import { sendToKitchenAtomic } from '@/lib/orderSend'
+import type { SupabaseClient } from '@supabase/supabase-js'
 
 export interface QueuedItem {
   menu_item_id: string
-  item_name:    string
-  item_price:   number
-  qty:          number
-  note:         string | null
-  station_id:   string | null
+  item_name: string
+  item_price: number
+  qty: number
+  note: string | null
+  station_id: string | null
 }
 
 export interface QueuedOrder {
-  local_id:      string
+  local_id: string
   restaurant_id: string
-  table_number:  number
-  table_label:   string
-  guests:        number
-  items:         QueuedItem[]
-  queued_at:     string
-  staff_id:      string | null
-  staff_name:    string | null
+  table_number: number
+  table_label: string
+  guests: number
+  items: QueuedItem[]
+  queued_at: string
+  staff_id: string | null
+  staff_name: string | null
 }
 
 const QUEUE_KEY = 'offline_order_queue'
@@ -30,13 +30,15 @@ export function getQueue(): QueuedOrder[] {
     const raw = localStorage.getItem(QUEUE_KEY)
     if (!raw) return []
     return JSON.parse(raw) as QueuedOrder[]
-  } catch { return [] }
+  } catch {
+    return []
+  }
 }
 
 export function enqueueOrder(order: Omit<QueuedOrder, 'local_id' | 'queued_at'>): QueuedOrder {
   const entry: QueuedOrder = {
     ...order,
-    local_id:  crypto.randomUUID(),
+    local_id: crypto.randomUUID(),
     queued_at: new Date().toISOString(),
   }
   const queue = getQueue()
@@ -58,11 +60,10 @@ export function getQueueCount(): number {
   return getQueue().length
 }
 
-export async function syncAllQueued(
-  supabase: SupabaseClient,
-): Promise<{ synced: number; failed: number }> {
+export async function syncAllQueued(supabase: SupabaseClient): Promise<{ synced: number; failed: number }> {
   const queue = getQueue()
-  let synced = 0, failed = 0
+  let synced = 0,
+    failed = 0
 
   for (const bundle of queue) {
     try {
@@ -71,14 +72,22 @@ export async function syncAllQueued(
       // opened while we were offline.
       const atomic = await sendToKitchenAtomic(supabase, {
         restaurantId: bundle.restaurant_id,
-        tableNumber:  bundle.table_number,
-        guests:       bundle.guests,
+        tableNumber: bundle.table_number,
+        guests: bundle.guests,
         items: bundle.items.map(i => ({
-          menu_item_id: i.menu_item_id, item_name: i.item_name, item_price: i.item_price,
-          qty: i.qty, note: i.note, station_id: i.station_id,
+          menu_item_id: i.menu_item_id,
+          item_name: i.item_name,
+          item_price: i.item_price,
+          qty: i.qty,
+          note: i.note,
+          station_id: i.station_id,
         })),
       })
-      if (atomic) { dequeueOrder(bundle.local_id); synced++; continue }
+      if (atomic) {
+        dequeueOrder(bundle.local_id)
+        synced++
+        continue
+      }
 
       // ── Fallback: legacy replay (pre-migration only) ──────────────────────
       // Find or create an active order for this table
@@ -100,32 +109,38 @@ export async function syncAllQueued(
           .from('orders')
           .insert({
             restaurant_id: bundle.restaurant_id,
-            table_number:  bundle.table_number,
-            guests:        bundle.guests,
-            status:        'active',
-            total:         0,
+            table_number: bundle.table_number,
+            guests: bundle.guests,
+            status: 'active',
+            total: 0,
           })
           .select('id')
           .single()
-        if (error || !newOrder) { failed++; continue }
+        if (error || !newOrder) {
+          failed++
+          continue
+        }
         oid = newOrder.id
         await assignOrderNumber(supabase, bundle.restaurant_id, oid)
       }
 
       const rows = bundle.items.map(item => ({
-        order_id:     oid,
+        order_id: oid,
         menu_item_id: item.menu_item_id,
-        item_name:    item.item_name,
-        item_price:   item.item_price,
-        qty:          item.qty,
-        status:       'sent',
-        sent_at:      bundle.queued_at,
-        note:         item.note,
-        station_id:   item.station_id,
+        item_name: item.item_name,
+        item_price: item.item_price,
+        qty: item.qty,
+        status: 'sent',
+        sent_at: bundle.queued_at,
+        note: item.note,
+        station_id: item.station_id,
       }))
 
       const { error: insertErr } = await supabase.from('order_items').insert(rows)
-      if (insertErr) { failed++; continue }
+      if (insertErr) {
+        failed++
+        continue
+      }
 
       // Recalculate total from all non-void items
       const { data: allItems } = await supabase

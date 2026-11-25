@@ -8,7 +8,7 @@ import { packMonochromeRgba, ensureKurdishFontsRegistered, KU_FONT_FAMILY } from
 
 export type KuLine =
   | { t: 'center'; text: string; size?: 'normal' | 'wide' | 'tall' }
-  | { t: 'right';  text: string }
+  | { t: 'right'; text: string }
   // Two independently-anchored strings on one line — `first` sits at the
   // right edge, `second` at the left, mirroring the RTL column swap that
   // receipt.ts's row() helper used to do with monospace text.
@@ -22,9 +22,12 @@ export type KuLine =
 
 const PAD = 6
 
-const ROW_FONT = 26,  ROW_LINE = 36
-const WIDE_FONT = 46, WIDE_LINE = 60
-const TALL_FONT = 38, TALL_LINE = 50
+const ROW_FONT = 26,
+  ROW_LINE = 36
+const WIDE_FONT = 46,
+  WIDE_LINE = 60
+const TALL_FONT = 38,
+  TALL_LINE = 50
 
 type TextOp = { kind: 'text'; x: number; y: number; text: string; align: 'left' | 'right' | 'center'; fontPx: number }
 type LineOp = { kind: 'line'; x1: number; y1: number; x2: number; y2: number; width: number }
@@ -51,7 +54,8 @@ const hasRtl = (text: string) => RTL_RE.test(text)
 function fit(ctx: SKRSContext2D, text: string, maxPx: number, fontPx: number): string {
   ctx.font = font(fontPx)
   if (ctx.measureText(text).width <= maxPx) return text
-  let lo = 0, hi = text.length
+  let lo = 0,
+    hi = text.length
   while (lo < hi) {
     const mid = (lo + hi + 1) >> 1
     if (ctx.measureText(text.slice(0, mid) + '…').width <= maxPx) lo = mid
@@ -68,22 +72,29 @@ function layout(measureCtx: SKRSContext2D, lines: KuLine[], widthPx: number): { 
     switch (line.t) {
       case 'center': {
         const fontPx = line.size === 'wide' ? WIDE_FONT : line.size === 'tall' ? TALL_FONT : ROW_FONT
-        const lh     = line.size === 'wide' ? WIDE_LINE : line.size === 'tall' ? TALL_LINE : ROW_LINE
+        const lh = line.size === 'wide' ? WIDE_LINE : line.size === 'tall' ? TALL_LINE : ROW_LINE
         y += lh
         ops.push({ kind: 'text', x: widthPx / 2, y: y - lh * 0.28, text: line.text, align: 'center', fontPx })
         break
       }
       case 'right': {
         y += ROW_LINE
-        ops.push({ kind: 'text', x: widthPx - PAD, y: y - ROW_LINE * 0.28, text: line.text, align: 'right', fontPx: ROW_FONT })
+        ops.push({
+          kind: 'text',
+          x: widthPx - PAD,
+          y: y - ROW_LINE * 0.28,
+          text: line.text,
+          align: 'right',
+          fontPx: ROW_FONT,
+        })
         break
       }
       case 'row': {
         y += ROW_LINE
         const yy = y - ROW_LINE * 0.28
         ops.push(
-          { kind: 'text', x: widthPx - PAD, y: yy, text: line.first,  align: 'right', fontPx: ROW_FONT },
-          { kind: 'text', x: PAD,           y: yy, text: line.second, align: 'left',  fontPx: ROW_FONT },
+          { kind: 'text', x: widthPx - PAD, y: yy, text: line.first, align: 'right', fontPx: ROW_FONT },
+          { kind: 'text', x: PAD, y: yy, text: line.second, align: 'left', fontPx: ROW_FONT },
         )
         break
       }
@@ -92,9 +103,9 @@ function layout(measureCtx: SKRSContext2D, lines: KuLine[], widthPx: number): { 
         const yy = y - ROW_LINE * 0.28
         const rightText = fit(measureCtx, line.right, widthPx * 0.42, ROW_FONT)
         ops.push(
-          { kind: 'text', x: PAD,             y: yy, text: line.left,   align: 'left',   fontPx: ROW_FONT },
-          { kind: 'text', x: widthPx / 2,      y: yy, text: line.mid,    align: 'center', fontPx: ROW_FONT },
-          { kind: 'text', x: widthPx - PAD,    y: yy, text: rightText,   align: 'right',  fontPx: ROW_FONT },
+          { kind: 'text', x: PAD, y: yy, text: line.left, align: 'left', fontPx: ROW_FONT },
+          { kind: 'text', x: widthPx / 2, y: yy, text: line.mid, align: 'center', fontPx: ROW_FONT },
+          { kind: 'text', x: widthPx - PAD, y: yy, text: rightText, align: 'right', fontPx: ROW_FONT },
         )
         break
       }

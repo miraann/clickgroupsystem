@@ -8,7 +8,7 @@
 //   /realtime/v1/*  → realtime.cjs (WebSocket + broadcast API)
 //   everything else → Next.js
 const http = require('node:http')
-const net  = require('node:net')
+const net = require('node:net')
 const { PUBLIC_ANON_KEY } = require('./jwt.cjs')
 const { bearer, sendJson } = require('./http-util.cjs')
 
@@ -17,7 +17,7 @@ const { bearer, sendJson } = require('./http-util.cjs')
 // can't reach the PC), push messages and face-scan selfies. The Android apps
 // page too: those apps work with the online system, not with this PC.
 const ONLINE_ONLY_PAGE = /^\/(seller(-login)?|order|guest|r|dashboard\/settings\/apps)(\/|\?|$)/
-const ONLINE_ONLY_API  = /^\/api\/(seller|push|upload\/selfie)(\/|\?|$)/
+const ONLINE_ONLY_API = /^\/api\/(seller|push|upload\/selfie)(\/|\?|$)/
 const { createAuth } = require('./auth.cjs')
 const { createStorage } = require('./storage.cjs')
 const { createRealtime } = require('./realtime.cjs')
@@ -25,8 +25,8 @@ const { createControl } = require('./control.cjs')
 
 function forwardHeaders(req, extra = {}) {
   const h = { ...req.headers, ...extra }
-  h['x-forwarded-for']   = req.socket.remoteAddress || ''
-  h['x-forwarded-host']  = req.headers.host || ''
+  h['x-forwarded-for'] = req.socket.remoteAddress || ''
+  h['x-forwarded-host'] = req.headers.host || ''
   h['x-forwarded-proto'] = 'http'
   return h
 }
@@ -57,19 +57,24 @@ function proxyUpgrade(req, socket, head, port) {
 }
 
 function createGateway({ cfg, pool, log = console.log, autoLicense = null }) {
-  const control  = createControl({ cfg, pool, log, autoLicense })
-  const auth     = createAuth({ pool, cfg })
-  const storage  = createStorage({ cfg })
+  const control = createControl({ cfg, pool, log, autoLicense })
+  const auth = createAuth({ pool, cfg })
+  const storage = createStorage({ cfg })
   const realtime = createRealtime({ cfg, pool, log })
 
   function rest(req, res) {
     // The build-time placeholder key (or no key) becomes this install's anon key;
     // any other token goes through untouched for PostgREST to verify.
     const token = bearer(req)
-    const auth  = !token || token === PUBLIC_ANON_KEY ? `Bearer ${cfg.anonKey}` : req.headers.authorization
+    const auth = !token || token === PUBLIC_ANON_KEY ? `Bearer ${cfg.anonKey}` : req.headers.authorization
     const { apikey, ...rest } = req.headers // eslint-disable-line no-unused-vars
-    proxy(req, res, cfg.ports.postgrest, req.url.slice('/rest/v1'.length) || '/',
-      forwardHeaders({ ...req, headers: rest }, { authorization: auth }))
+    proxy(
+      req,
+      res,
+      cfg.ports.postgrest,
+      req.url.slice('/rest/v1'.length) || '/',
+      forwardHeaders({ ...req, headers: rest }, { authorization: auth }),
+    )
   }
 
   async function route(req, res) {
@@ -89,8 +94,8 @@ function createGateway({ cfg, pool, log = console.log, autoLicense = null }) {
     }
     if (blocked) return sendJson(res, blocked.status, { error: blocked.error })
     if (u === '/rest/v1' || u.startsWith('/rest/v1/') || u.startsWith('/rest/v1?')) return rest(req, res)
-    if (u.startsWith('/auth/v1/'))         return auth(req, res)
-    if (u.startsWith('/storage/v1/'))      return storage(req, res)
+    if (u.startsWith('/auth/v1/')) return auth(req, res)
+    if (u.startsWith('/storage/v1/')) return storage(req, res)
     if (u.startsWith('/realtime/v1/api/')) return realtime.handleHttp(req, res)
     proxy(req, res, cfg.ports.next, u, forwardHeaders(req))
   }

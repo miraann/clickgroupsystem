@@ -5,11 +5,10 @@
 // set by the caller and remains the proxy gate (src/proxy.ts) / pre-migration fallback.
 
 import 'server-only'
-import { serviceClient } from '@/lib/supabase/service'
 import { createServerClient } from '@supabase/ssr'
-import type { NextRequest, NextResponse } from 'next/server'
 import { SUPABASE_COOKIE_OPTIONS } from '@/lib/edition'
-
+import { serviceClient } from '@/lib/supabase/service'
+import type { NextRequest, NextResponse } from 'next/server'
 
 /**
  * Writes Supabase `sb-*` session cookies onto `res` for the given restaurant.
@@ -33,17 +32,13 @@ export async function attachRestaurantSupabaseSession(
   const authSecret = secret?.auth_secret ?? ''
   if (!email || !authSecret) return 'not_provisioned'
 
-  const authed = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookieOptions: SUPABASE_COOKIE_OPTIONS,
-      cookies: {
-        getAll: () => req.cookies.getAll().map(c => ({ name: c.name, value: c.value })),
-        setAll: (list) => list.forEach(({ name, value, options }) => res.cookies.set(name, value, options)),
-      },
+  const authed = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    cookieOptions: SUPABASE_COOKIE_OPTIONS,
+    cookies: {
+      getAll: () => req.cookies.getAll().map(c => ({ name: c.name, value: c.value })),
+      setAll: list => list.forEach(({ name, value, options }) => res.cookies.set(name, value, options)),
     },
-  )
+  })
 
   const { error } = await authed.auth.signInWithPassword({ email, password: authSecret })
   if (error) {

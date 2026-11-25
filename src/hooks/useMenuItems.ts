@@ -2,21 +2,21 @@ import useSWR from 'swr'
 import { createClient } from '@/lib/supabase/client'
 
 interface CachedMenuItem {
-  id:            string
-  category_id:   string | null
-  name:          string
-  description:   string
-  price:         number
-  cost:          number
+  id: string
+  category_id: string | null
+  name: string
+  description: string
+  price: number
+  cost: number
   delivery_price: number | null
-  image_url:     string | null
-  available:     boolean
+  image_url: string | null
+  available: boolean
   has_modifiers: boolean
-  sort_order:    number
+  sort_order: number
 }
 
 interface MenuItemsData {
-  items:  CachedMenuItem[]
+  items: CachedMenuItem[]
   modMap: Map<string, string[]>
 }
 
