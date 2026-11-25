@@ -1,4 +1,5 @@
 'use client'
+import { fmtDate, fmtTime } from '@/lib/format'
 import { useState, useEffect, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
@@ -201,7 +202,7 @@ function OrderDetailModal({ record, onClose }: { record: KdsOrderRecord; onClose
                     )}
                     {item.sent_at && (
                       <span className="text-[10px] text-white/20">
-                        {new Date(item.sent_at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}
+                        {fmtTime(item.sent_at)}
                       </span>
                     )}
                   </div>
@@ -229,8 +230,8 @@ function OrderRow({ record }: { record: KdsOrderRecord }) {
   const avgCooking = cookingSecs.length ? Math.round(cookingSecs.reduce((a, b) => a + b, 0) / cookingSecs.length) : null
 
   const date = new Date(record.date)
-  const dateLabel = date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
-  const timeLabel = date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
+  const dateLabel = fmtDate(date)
+  const timeLabel = fmtTime(date)
 
   return (
     <div className="rounded-xl border border-white/8 bg-white/3 overflow-hidden">

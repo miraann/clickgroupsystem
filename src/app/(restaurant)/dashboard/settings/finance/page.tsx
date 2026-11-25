@@ -1,4 +1,5 @@
 'use client'
+import { fmtDayMonth, fmtTime } from '@/lib/format'
 import { useState, useEffect, useCallback } from 'react'
 import {
   Download,
@@ -569,9 +570,9 @@ export default function FinancePage() {
                               {tx.kind === 'sale' ? '+' : '−'}{formatPrice(tx.amount)}
                             </p>
                             <p className="text-[10px] text-white/30">
-                              {new Date(tx.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}
+                              {fmtDayMonth(tx.date)}
                               {' · '}
-                              {new Date(tx.date).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}
+                              {fmtTime(tx.date)}
                             </p>
                           </div>
                         </motion.div>

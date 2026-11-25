@@ -6,7 +6,8 @@ import { createClient } from '@/lib/supabase/client'
 import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
 import type { PayLater, Payment } from './types'
-import { STATUS_CFG, PAY_METHODS, fmtDate, isOverdue } from './types'
+import { STATUS_CFG, PAY_METHODS, isOverdue } from './types'
+import { fmtDate } from '@/lib/format'
 
 interface Props {
   record:     PayLater

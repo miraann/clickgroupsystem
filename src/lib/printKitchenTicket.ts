@@ -1,3 +1,4 @@
+import { fmtDateNumeric } from '@/lib/format'
 import { printViaRoute } from '@/lib/sendToPrinter'
 
 interface KitchenTicketParams {
@@ -16,7 +17,7 @@ interface KitchenTicketParams {
 export async function printKitchenTicket(params: KitchenTicketParams): Promise<void> {
   const now     = new Date()
   const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
-  const dateStr = now.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  const dateStr = fmtDateNumeric(now)
 
   await printViaRoute('/api/print/kitchen', { ...params, timeStr, dateStr }, 'Kitchen printer is not set up')
 }

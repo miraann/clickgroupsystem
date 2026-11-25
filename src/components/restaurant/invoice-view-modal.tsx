@@ -1,4 +1,5 @@
 'use client'
+import { fmtDateNumeric, fmtTime } from '@/lib/format'
 import { useState, useEffect } from 'react'
 import { X, Printer, Loader2, ImageIcon, CheckCircle2, AlertCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -336,8 +337,8 @@ ${qrHtml}
 
   const name = rs.shop_name || restaurantName || 'Restaurant'
   const date = new Date(invoice.created_at)
-  const dateStr = date.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })
-  const timeStr = date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
+  const dateStr = fmtDateNumeric(date)
+  const timeStr = fmtTime(date)
   const L = RECEIPT_LABELS[rs.language]
 
   if (loading) return (

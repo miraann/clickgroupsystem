@@ -1,3 +1,4 @@
+import { fmtDate } from '@/lib/format'
 import { NextResponse } from 'next/server'
 import { createWriteStream } from 'fs'
 import { rateLimit } from '@/lib/rate-limit'
@@ -28,7 +29,7 @@ function buildInvoiceBytes(printerName: string, paperWidth: number): Buffer {
   const div  = '='.repeat(cols)
   const thin = '-'.repeat(cols)
   const now  = new Date()
-  const dateStr = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+  const dateStr = fmtDate(now)
   const timeStr = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 
   const items = [

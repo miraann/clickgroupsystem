@@ -1,3 +1,4 @@
+import { fmtDateNumeric, fmtTime } from '@/lib/format'
 import { printViaRoute } from '@/lib/sendToPrinter'
 
 // Thin wrapper around POST /api/print/receipt + the physical dispatch.
@@ -62,8 +63,8 @@ export function reprintBodyFromInvoice(inv: StoredInvoiceLike, restaurantId: str
     invoiceNum:    inv.invoice_num,
     orderNum:      inv.order_num ?? '',
     cashier:       inv.cashier ?? '',
-    dateStr:       ts.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }),
-    timeStr:       ts.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }),
+    dateStr:       fmtDateNumeric(ts),
+    timeStr:       fmtTime(ts),
     items:         regular.map(it => ({ name: it.name, qty: it.qty, price: it.price })),
     subtotal:      Number(inv.subtotal),
     discount:      Number(inv.discount),

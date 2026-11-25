@@ -35,10 +35,6 @@ export const STATUS_CFG = {
 
 export const PAY_METHODS = ['Cash', 'Card', 'Bank Transfer', 'Online', 'Other']
 
-export function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
-}
-
 export function isOverdue(rec: PayLater) {
   if (rec.status === 'paid' || !rec.due_date) return false
   return new Date(rec.due_date) < new Date()

@@ -1,4 +1,5 @@
 'use client'
+import { fmtDateNumeric, fmtTime } from '@/lib/format'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import {
@@ -82,8 +83,8 @@ const SAMPLE_TOTAL = SAMPLE_SUBTOTAL - SAMPLE_DISCOUNT
 // ── Live Preview — uses the real InvoicePrintTemplate so it always matches ──
 function InvoicePreview({ s, restaurantName }: { s: RS; restaurantName: string }) {
   const now         = new Date()
-  const dateStr     = now.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })
-  const timeStr     = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
+  const dateStr     = fmtDateNumeric(now)
+  const timeStr     = fmtTime(now)
   const displayName = s.shop_name || restaurantName || 'Restaurant Name'
   const sym         = s.currency_symbol || '$'
 

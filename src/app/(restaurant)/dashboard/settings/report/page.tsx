@@ -16,6 +16,7 @@ const PAGE: Variants = {
 import { createClient } from '@/lib/supabase/client'
 import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { fmtDayMonth } from '@/lib/format'
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer, Cell, PieChart, Pie,
@@ -43,10 +44,6 @@ interface Expense {
 type Range = 'today' | 'week' | 'month' | 'custom'
 
 const PIE_COLORS = ['#f59e0b','#6366f1','#10b981','#ec4899','#3b82f6','#f97316','#8b5cf6']
-
-function fmtDay(iso: string) {
-  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
-}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function ChartTooltip({ active, payload, label, formatPrice }: any) {
@@ -133,7 +130,7 @@ export default function ReportPage() {
   // Daily revenue chart
   const dailyMap = new Map<string, number>()
   invoices.forEach(inv => {
-    const d = fmtDay(inv.created_at)
+    const d = fmtDayMonth(inv.created_at)
     dailyMap.set(d, (dailyMap.get(d) ?? 0) + inv.total)
   })
   const dailyData = Array.from(dailyMap.entries()).map(([date, revenue]) => ({ date, revenue }))

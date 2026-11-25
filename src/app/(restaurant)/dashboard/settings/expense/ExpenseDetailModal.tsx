@@ -1,4 +1,5 @@
 'use client'
+import { fmtTime } from '@/lib/format'
 import { useState, useEffect } from 'react'
 import { X, Trash2, Eye, Paperclip, LayoutGrid } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -81,7 +82,7 @@ export function ExpenseDetailModal({ expense, category, onClose, onDelete }: Pro
     ['Date',           <span key="d" className="text-white/70 tabular-nums">
                          {new Date(expense.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })}
                          {' · '}
-                         {new Date(expense.created_at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}
+                         {fmtTime(expense.created_at)}
                        </span>],
   ]
 

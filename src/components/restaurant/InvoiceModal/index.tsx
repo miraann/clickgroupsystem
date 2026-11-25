@@ -1,4 +1,5 @@
 'use client'
+import { fmtDateNumeric, fmtTime } from '@/lib/format'
 import { useEffect, useState } from 'react'
 import { X, Printer, Loader2, CheckCircle2, AlertCircle } from 'lucide-react'
 import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
@@ -27,8 +28,8 @@ export default function InvoiceModal({
     useInvoiceData({ restaurantId, orderId, invoiceNumProp, orderNumProp })
 
   const now     = new Date()
-  const dateStr = now.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })
-  const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
+  const dateStr = fmtDateNumeric(now)
+  const timeStr = fmtTime(now)
 
   const displayName = rs.shop_name || restaurantName || 'Restaurant'
 
@@ -60,8 +61,8 @@ export default function InvoiceModal({
       run: () => printReceiptBytes({
         restaurantId, tableNum, guests,
         invoiceNum, orderNum, cashier,
-        dateStr: ts.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }),
-        timeStr: ts.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }),
+        dateStr: fmtDateNumeric(ts),
+        timeStr: fmtTime(ts),
         items, subtotal, discount, surcharge, tip, total,
         paymentMethod, paymentMethodType, amountPaid, change: changeAmount,
         note: note ?? null, mode,

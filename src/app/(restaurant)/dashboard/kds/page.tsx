@@ -1,4 +1,5 @@
 'use client'
+import { fmtTime } from '@/lib/format'
 import { useState, useEffect, useCallback, useRef, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
@@ -900,7 +901,7 @@ function KdsPage() {
           <div>
             <h1 className="text-base font-bold text-white">Kitchen Display</h1>
             <p className="hidden sm:block text-xs text-white/40">
-              {now.toLocaleDateString('en-GB')} · {now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}
+              {now.toLocaleDateString('en-GB')} · {fmtTime(now)}
             </p>
           </div>
         </div>

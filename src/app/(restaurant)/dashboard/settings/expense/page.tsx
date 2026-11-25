@@ -31,10 +31,7 @@ import { BUILTIN_CATS, CAT_ICONS, STATUS_CFG } from './types'
 import { AddExpenseModal } from './AddExpenseModal'
 import { ExpenseDetailModal } from './ExpenseDetailModal'
 import { logAudit } from '@/lib/logAudit'
-
-function fmtDay(iso: string) {
-  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
-}
+import { fmtDayMonth } from '@/lib/format'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function ChartTooltip({ active, payload, label, formatPrice }: any) {
@@ -351,7 +348,7 @@ export default function ExpensePage() {
                         <span className={cn('inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg border text-[9px] font-bold', status.color)}>
                           <StatusIcon className="w-2.5 h-2.5" />{status.label}
                         </span>
-                        <span className="text-[9px] text-white/30">{fmtDay(exp.created_at)}</span>
+                        <span className="text-[9px] text-white/30">{fmtDayMonth(exp.created_at)}</span>
                       </div>
 
                       <span className="my-2 h-px w-full bg-white/8" />
