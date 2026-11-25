@@ -1,4 +1,5 @@
 'use client'
+import { Skel } from '@/components/ui/Skel'
 import { useState, useEffect, useCallback } from 'react'
 import {
   UserCircle, Plus, Pencil, Trash2, AlertCircle,
@@ -19,9 +20,6 @@ const CONTAINER: Variants = {
 const ITEM: Variants = {
   hidden: { opacity: 0, y: 18 },
   show:   { opacity: 1, y: 0, transition: { duration: 0.42, ease: 'circOut' as const } },
-}
-function Skel({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded-xl bg-white/8', className)} />
 }
 
 export default function CustomerPage() {

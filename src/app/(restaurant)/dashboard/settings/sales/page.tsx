@@ -1,4 +1,6 @@
 'use client'
+import { FadeSwitch } from '@/components/ui/FadeSwitch'
+import { Skel, SkelSection } from '@/components/ui/Skel'
 import { useState, useEffect, useCallback } from 'react'
 import { refetchOnRejoin } from '@/lib/realtimeResync'
 import {
@@ -8,7 +10,7 @@ import {
 } from 'lucide-react'
 import InvoiceModal from '@/components/restaurant/invoice-modal'
 import { cn } from '@/lib/utils'
-import { motion, AnimatePresence, type Variants } from 'framer-motion'
+import { motion, type Variants } from 'framer-motion'
 
 const PAGE: Variants = {
   hidden: { opacity: 0, y: 20 },
@@ -17,38 +19,6 @@ const PAGE: Variants = {
 const FIELD_ITEM: Variants = {
   hidden: { opacity: 0, y: -10 },
   show:   { opacity: 1, y: 0, transition: { duration: 0.55, ease: 'circOut' as const } },
-}
-function Skel({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded-xl bg-white/8', className)} />
-}
-function SkelSection({ lines = 2 }: { lines?: number }) {
-  return (
-    <div className="rounded-2xl border border-white/10 bg-white/3 overflow-hidden">
-      <div className="px-5 py-3.5 border-b border-white/8 bg-white/3">
-        <Skel className="h-3.5 w-36 rounded-md" />
-      </div>
-      <div className="p-5 space-y-3">
-        {Array.from({ length: lines }).map((_, i) => (
-          <Skel key={i} className={cn('h-11 rounded-xl', i === 1 ? 'w-3/4' : 'w-full')} />
-        ))}
-      </div>
-    </div>
-  )
-}
-function FadeSwitch({ id, children }: { id: string; children: React.ReactNode }) {
-  return (
-    <AnimatePresence mode="popLayout" initial={false}>
-      <motion.div
-        key={id}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.18 }}
-      >
-        {children}
-      </motion.div>
-    </AnimatePresence>
-  )
 }
 import { createClient } from '@/lib/supabase/client'
 import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'

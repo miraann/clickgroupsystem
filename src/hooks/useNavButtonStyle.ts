@@ -1,6 +1,7 @@
 'use client'
 import type { CSSProperties } from 'react'
 import { useRestaurant } from '@/hooks/useRestaurant'
+import { hexAlpha } from '@/lib/appearance'
 
 // Fill per button when the style is "vibrant"
 const VIBRANT: Record<string, string> = {
@@ -9,13 +10,6 @@ const VIBRANT: Record<string, string> = {
   refresh: '#10b981',
   driver:  '#8b5cf6',
   logout:  '#f43f5e',
-}
-
-function hexAlpha(hex: string, a: number) {
-  const r = parseInt(hex.slice(1, 3), 16)
-  const g = parseInt(hex.slice(3, 5), 16)
-  const b = parseInt(hex.slice(5, 7), 16)
-  return `rgba(${r},${g},${b},${a})`
 }
 
 /**

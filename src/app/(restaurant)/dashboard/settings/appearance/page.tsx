@@ -9,7 +9,7 @@ import { SettingsSection } from '@/components/ui/SettingsSection'
 import { motion, AnimatePresence, type Variants } from 'framer-motion'
 import {
   GRADIENT_PRESETS, LIGHT_BG, TEXT_ON_DARK, TEXT_ON_LIGHT,
-  applyAppearance, computeAnchor, computeBg, isLightBg,
+  applyAppearance, computeAnchor, computeBg, isLightBg, hexAlpha,
 } from '@/lib/appearance'
 
 // ── Types & defaults ────────────────────────────────────────────
@@ -99,14 +99,6 @@ const DEMO_TABLES: { n: string; status: string; shape: 'round' | 'square' | 'rec
   { n: 'T8', status: 'dirty',     shape: 'round'  },
   { n: 'T9', status: 'available', shape: 'square' },
 ]
-
-// ── Helpers ──────────────────────────────────────────────────────
-function hexAlpha(hex: string, a: number) {
-  const r = parseInt(hex.slice(1, 3), 16)
-  const g = parseInt(hex.slice(3, 5), 16)
-  const b = parseInt(hex.slice(5, 7), 16)
-  return `rgba(${r},${g},${b},${a})`
-}
 
 // ── Mini SVG for glow/table-shape preview ────────────────────────
 function MiniTableSvg({ shape, color }: { shape: 'round' | 'square' | 'rect'; color: string }) {

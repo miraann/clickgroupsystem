@@ -1,6 +1,8 @@
 'use client'
+import { FadeSwitch } from '@/components/ui/FadeSwitch'
+import { Skel, SkelSection } from '@/components/ui/Skel'
 import { useState, useRef } from 'react'
-import { motion, AnimatePresence, type Variants } from 'framer-motion'
+import { motion, type Variants } from 'framer-motion'
 import {
   SlidersHorizontal,
   Volume2, VolumeX, Clock, Globe, Bell, Play, Bike, Hand,
@@ -250,38 +252,6 @@ const FIELD_ITEM: Variants = {
 }
 
 // ── Skeleton helpers ─────────────────────────────────────────
-function Skel({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded-xl bg-white/8', className)} />
-}
-function SkelSection({ lines = 2 }: { lines?: number }) {
-  return (
-    <div className="rounded-2xl border border-white/10 bg-white/3 overflow-hidden">
-      <div className="px-5 py-3.5 border-b border-white/8 bg-white/3">
-        <Skel className="h-3.5 w-36 rounded-md" />
-      </div>
-      <div className="p-5 space-y-3">
-        {Array.from({ length: lines }).map((_, i) => (
-          <Skel key={i} className={cn('h-11 rounded-xl', i === 1 ? 'w-3/4' : 'w-full')} />
-        ))}
-      </div>
-    </div>
-  )
-}
-function FadeSwitch({ id, children }: { id: string; children: React.ReactNode }) {
-  return (
-    <AnimatePresence mode="popLayout" initial={false}>
-      <motion.div
-        key={id}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.18 }}
-      >
-        {children}
-      </motion.div>
-    </AnimatePresence>
-  )
-}
 
 const PUSH_ITEMS = [
   { key: 'push_notif_delivery' as const, icon: Truck,    labelKey: 'pref_push_delivery', descKey: 'pref_push_delivery_d' },

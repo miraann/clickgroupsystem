@@ -1,4 +1,5 @@
 ﻿'use client'
+import { Skel } from '@/components/ui/Skel'
 import { useState, useEffect } from 'react'
 import Image from 'next/image'
 import { cn } from '@/lib/utils'
@@ -10,9 +11,6 @@ import { createClient } from '@/lib/supabase/client'
 import { useOnlineMenuSettings } from '@/hooks/useOnlineMenuSettings'
 import { openInAppBrowser } from '@/lib/openInAppBrowser'
 
-function Skel({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded-xl bg-white/8', className)} />
-}
 function FadeSwitch({ id, children }: { id: string; children: React.ReactNode }) {
   return (
     <AnimatePresence mode="popLayout">

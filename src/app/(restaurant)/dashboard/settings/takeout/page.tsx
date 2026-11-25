@@ -1,5 +1,7 @@
 'use client'
-import { motion, AnimatePresence, type Variants } from 'framer-motion'
+import { FadeSwitch } from '@/components/ui/FadeSwitch'
+import { Skel } from '@/components/ui/Skel'
+import { motion, type Variants } from 'framer-motion'
 import { ShoppingBag, Clock, Package, ToggleLeft, ToggleRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
@@ -34,9 +36,6 @@ const FIELD_ITEM: Variants = {
 }
 
 // ── Skeleton helpers ─────────────────────────────────────────
-function Skel({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded-xl bg-white/8', className)} />
-}
 function SkelSection({ lines = 2 }: { lines?: number }) {
   return (
     <div className="rounded-2xl border border-white/10 bg-white/3 overflow-hidden">
@@ -46,21 +45,6 @@ function SkelSection({ lines = 2 }: { lines?: number }) {
         ))}
       </div>
     </div>
-  )
-}
-function FadeSwitch({ id, children }: { id: string; children: React.ReactNode }) {
-  return (
-    <AnimatePresence mode="popLayout" initial={false}>
-      <motion.div
-        key={id}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.18 }}
-      >
-        {children}
-      </motion.div>
-    </AnimatePresence>
   )
 }
 

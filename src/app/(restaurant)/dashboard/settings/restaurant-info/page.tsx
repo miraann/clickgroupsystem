@@ -1,6 +1,8 @@
 'use client'
+import { FadeSwitch } from '@/components/ui/FadeSwitch'
+import { Skel } from '@/components/ui/Skel'
 import { useState, useRef, useEffect, useCallback } from 'react'
-import { motion, AnimatePresence, type Variants } from 'framer-motion'
+import { motion, type Variants } from 'framer-motion'
 import { Store, Camera, Mail, Phone, MapPin, Globe, AlertCircle, Clock } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
@@ -76,30 +78,12 @@ const FIELD_ITEM: Variants = {
 }
 
 // ── Skeleton helpers ─────────────────────────────────────────
-function Skel({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded-xl bg-white/8', className)} />
-}
 function SkeletonField() {
   return (
     <div className="space-y-1.5">
       <Skel className="h-3.5 w-28 rounded-md" />
       <Skel className="h-11 w-full" />
     </div>
-  )
-}
-function FadeSwitch({ id, children }: { id: string; children: React.ReactNode }) {
-  return (
-    <AnimatePresence mode="popLayout" initial={false}>
-      <motion.div
-        key={id}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.18 }}
-      >
-        {children}
-      </motion.div>
-    </AnimatePresence>
   )
 }
 

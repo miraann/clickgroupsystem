@@ -24,6 +24,7 @@ import { Lang, LANG_META } from '@/lib/i18n/translations'
 import { useDashboardTables, SWR_KEY, type DashboardFullData, type FloorElement } from '@/hooks/useDashboardTables'
 import { refetchOnRejoin } from '@/lib/realtimeResync'
 import { useRestaurant } from '@/hooks/useRestaurant'
+import { hexAlpha } from '@/lib/appearance'
 import { usePermissions } from '@/lib/permissions/PermissionsContext'
 import { getStaffHome } from '@/lib/permissions/staffHome'
 import InvoiceModal from '@/components/restaurant/invoice-modal'
@@ -761,11 +762,6 @@ function GlowTableSvg({ shape, color }: { shape: 'round' | 'square' | 'rect', co
       <rect x={22} y={22} width={56} height={56} rx={7} style={table} />
     </svg>
   )
-}
-
-function hexAlpha(hex: string, a: number): string {
-  const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16)
-  return `rgba(${r},${g},${b},${a})`
 }
 
 // ── Enhanced Table Card ────────────────────────────────────────

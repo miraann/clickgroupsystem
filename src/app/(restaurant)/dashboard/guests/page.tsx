@@ -1,4 +1,5 @@
 'use client'
+import { Skel } from '@/components/ui/Skel'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Users, ArrowLeft, TrendingUp, Clock, Calendar, CalendarDays, CalendarRange } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -120,9 +121,6 @@ const CARD: Variants = {
 }
 
 // ── Skeleton helpers ───────────────────────────────────────────
-function Skel({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded-xl bg-white/8', className)} />
-}
 
 export default function GuestsPage() {
   const supabase = createClient()
