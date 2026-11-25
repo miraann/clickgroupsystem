@@ -9,7 +9,7 @@ import { fmtDate } from '@/lib/format'
 import { rateLimit } from '@/lib/rate-limit'
 import { requireAuth } from '@/lib/supabase/api-guard'
 
-// Same allow-list as devices/usb-paths — never write outside a real device node.
+// Only real printer device nodes (USB line printer / USB serial) — never write anywhere else.
 const SAFE_DEVICE_PATH = /^\/dev\/(usb\/lp\d{1,2}|ttyUSB\d{1,2}|ttyACM\d{1,2})$/
 
 // ── ESC/POS helpers ────────────────────────────────────────────
