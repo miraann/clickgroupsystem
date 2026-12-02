@@ -30,6 +30,7 @@ import {
 } from 'recharts'
 import { SkeletonList } from '@/components/ui/SkeletonList'
 import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
+import { toCsv } from '@/lib/csv'
 import { fmtDayMonth } from '@/lib/format'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
 import { createClient } from '@/lib/supabase/client'
@@ -227,7 +228,7 @@ export default function ReportPage() {
         i.total,
       ]),
     ]
-    const csv = rows.map(r => r.join(',')).join('\n')
+    const csv = toCsv(rows)
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
     a.download = `report-${new Date().toISOString().slice(0, 10)}.csv`

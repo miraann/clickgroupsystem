@@ -37,6 +37,7 @@ import {
   YoutubeIcon,
 } from '@/components/menu/SocialIcons'
 import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
+import { useItemsNeedingChoice } from '@/hooks/useItemsNeedingChoice'
 import { useRestaurantMenu } from '@/hooks/useRestaurantMenu'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
 import { textOnAccent } from '@/lib/menuAccent'
@@ -1034,6 +1035,7 @@ export default function DeliveryOrderPage() {
 
   // ── SWR: cached menu data (instant on repeat visits) ──────────
   const { data: menuData, isLoading: menuLoading } = useRestaurantMenu(restaurantId ?? null)
+  const needsChoice = useItemsNeedingChoice(restaurantId ?? null)
 
   useEffect(() => {
     if (menuLoading) return
@@ -1084,13 +1086,18 @@ export default function DeliveryOrderPage() {
     setLoading(false)
   }, [menuData, menuLoading])
 
-  const addOne = (id: string) =>
+  const addOne = (id: string) => {
+    if (needsChoice.has(id) && !cart.has(id)) {
+      setItemModalId(id)
+      return
+    }
     setCart(prev => {
       const next = new Map(prev)
       const e = next.get(id)
       next.set(id, e ? { ...e, qty: e.qty + 1 } : { qty: 1, selectedOptions: [], noteIds: [], customNote: '' })
       return next
     })
+  }
 
   const removeOne = (id: string) =>
     setCart(prev => {
@@ -2642,6 +2649,8 @@ function DeliveryItemModal({
     setLocal(e => {
       const already = e.selectedOptions.find(o => o.option_id === opt.id)
       if (already) return { ...e, selectedOptions: e.selectedOptions.filter(o => o.option_id !== opt.id) }
+      const inGroup = e.selectedOptions.filter(o => o.modifier_id === group.id).length
+      if (group.max_select > 1 && inGroup >= group.max_select) return e
       const filtered =
         group.max_select === 1 ? e.selectedOptions.filter(o => o.modifier_id !== group.id) : [...e.selectedOptions]
       return {
@@ -2663,6 +2672,11 @@ function DeliveryItemModal({
   const basePrice = deliveryPrice(item)
   const lineTotal = (basePrice + modPrice) * local.qty
   const isEditing = initial.qty > 0
+  const choicesComplete = modGroups.every(grp => {
+    if (grp.options.length === 0) return true
+    const need = Math.min(grp.options.length, Math.max(grp.min_select ?? 0, grp.required ? 1 : 0))
+    return local.selectedOptions.filter(o => o.modifier_id === grp.id).length >= need
+  })
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={onClose}>
@@ -2821,7 +2835,8 @@ function DeliveryItemModal({
         <div className="shrink-0 px-4 pb-4 pt-3 border-t border-gray-100">
           <button
             onClick={() => onConfirm(local)}
-            className="w-full py-3.5 rounded-2xl text-sm font-extrabold shadow-lg active:scale-[0.98] transition-all flex items-center justify-between px-4"
+            disabled={loadingMods || !choicesComplete}
+            className="w-full py-3.5 rounded-2xl text-sm font-extrabold shadow-lg active:scale-[0.98] transition-all flex items-center justify-between px-4 disabled:opacity-50 disabled:active:scale-100"
             style={{ background: accent, color: onAccent, boxShadow: `0 10px 15px -3px ${accent}4d` }}
           >
             <span>{isEditing ? t.gm_update : t.gm_add_to_order}</span>

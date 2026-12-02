@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { rateLimit } from '@/lib/rate-limit'
+import { rateLimit, tooManyFailures, recordFailure } from '@/lib/rate-limit'
 import { checkRestaurantPassword } from '@/lib/restaurant-password'
 import { attachRestaurantSupabaseSession } from '@/lib/supabase/session-bridge'
 
@@ -19,8 +19,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Email and password are required.' }, { status: 400 })
     }
 
+    // Failed passwords are counted per account, whatever IP they come from —
+    // the same counter as /api/restaurant/login, so both add up together.
+    const failKey = `restaurant/login:${email.trim().toLowerCase()}`
+    if (await tooManyFailures(failKey, 10, 10 * 60_000)) {
+      return NextResponse.json({ error: 'Too many attempts. Try again later.' }, { status: 429 })
+    }
+
     const check = await checkRestaurantPassword(email, password.trim())
     if (!check.ok) {
+      if (check.status === 401) await recordFailure(failKey, 10 * 60_000)
       return NextResponse.json({ error: check.error }, { status: check.status })
     }
     const { restaurant } = check

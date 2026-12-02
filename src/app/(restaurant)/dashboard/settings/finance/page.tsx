@@ -16,6 +16,7 @@ import { DailySalesModal } from '@/components/restaurant/daily-sales-modal'
 import { Skel } from '@/components/ui/Skel'
 import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
 import { useRestaurant } from '@/hooks/useRestaurant'
+import { toCsv } from '@/lib/csv'
 import { fmtDayMonth, fmtTime } from '@/lib/format'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
 import { createClient } from '@/lib/supabase/client'
@@ -361,7 +362,7 @@ export default function FinancePage() {
         e.created_at.slice(0, 10),
       ]),
     ]
-    const csv = rows.map(r => r.map(v => `"${v}"`).join(',')).join('\n')
+    const csv = toCsv(rows)
     const blob = new Blob([csv], { type: 'text/csv' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')

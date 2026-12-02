@@ -34,10 +34,11 @@ import { useRouter } from 'next/navigation'
 import { useState, useEffect, useCallback } from 'react'
 import { getAndroidTcp } from '@/lib/android-tcp'
 import { IS_OFFLINE_EDITION } from '@/lib/edition'
+import { escapeHtml } from '@/lib/html'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
 import { logAudit } from '@/lib/logAudit'
 import { printerPurposes } from '@/lib/printerPurpose'
-import { sendPrinterBytes } from '@/lib/sendToPrinter'
+import { ERR_IP_NEEDS_APP, sendPrinterBytes } from '@/lib/sendToPrinter'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 
@@ -112,6 +113,9 @@ const PAPER_WIDTHS = [
   { mm: 112, label: '112 mm', desc: 'Extra Wide' },
 ]
 
+// Names of USB / Bluetooth printers: same rule as the printers_name_safe check in the database.
+const LOCAL_PRINTER_NAME = /^[A-Za-z0-9 _.#()/-]{1,64}$/
+
 const EMPTY_PRINTER_FORM = {
   name: '',
   purposes: ['receipt'] as PrinterPurpose[],
@@ -173,8 +177,10 @@ function ScanPhaseBadge({ phase }: { phase: ScanPhase }) {
   )
 }
 
-function triggerTestPrint(printerName: string, paperWidth: number) {
-  const now = new Date().toLocaleString()
+function triggerTestPrint(rawPrinterName: string, rawPaperWidth: number) {
+  const printerName = escapeHtml(rawPrinterName)
+  const paperWidth = Number(rawPaperWidth) || 80
+  const now = escapeHtml(new Date().toLocaleString())
   const cols = paperWidth >= 80 ? 42 : paperWidth >= 58 ? 32 : 24
   const line = '-'.repeat(cols)
   // Chrome blocks window.print() called from window.onload in a popup (no user gesture).
@@ -235,6 +241,7 @@ function triggerTestPrint(printerName: string, paperWidth: number) {
     URL.revokeObjectURL(url)
     throw new Error('Popup blocked — allow popups for this site and try again.')
   }
+  win.opener = null
   setTimeout(() => URL.revokeObjectURL(url), 10000)
 }
 
@@ -375,6 +382,7 @@ export default function DevicePage() {
   const [prtEditId, setPrtEditId] = useState<string | null>(null)
   const [prtForm, setPrtForm] = useState(EMPTY_PRINTER_FORM)
   const [prtSaving, setPrtSaving] = useState(false)
+  const [prtSaveError, setPrtSaveError] = useState<string | null>(null)
   const [prtDeleteId, setPrtDeleteId] = useState<string | null>(null)
 
   // Test connection state: id → { status, message }
@@ -760,6 +768,7 @@ export default function DevicePage() {
       bt_address: conn === 'bluetooth' ? d.address : '',
       usb_path: conn === 'usb' ? d.address || '' : '',
     })
+    setPrtSaveError(null)
     setPrtModal(true)
   }
 
@@ -781,13 +790,16 @@ export default function DevicePage() {
         const result = await androidTcp.printBytes({ host: d.address, port: d.port ?? 9100, data: tJson.bytes })
         setDetectedTest(prev => ({ ...prev, [d.id]: result?.ok ? 'ok' : 'fail' }))
       } else {
-        const res = await fetch('/api/printer/print-test', {
+        // Desktop app / offline PC: same transport as every other print
+        const tRes = await fetch('/api/printer/test-escpos', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ip: d.address, port: d.port ?? 9100, name: d.name, paper_width: 80 }),
+          body: JSON.stringify({ restaurantId, name: d.name, paper_width: 80 }),
         })
-        const json = await res.json()
-        setDetectedTest(prev => ({ ...prev, [d.id]: json.ok ? 'ok' : 'fail' }))
+        const tJson = await tRes.json()
+        if (!tJson.ok) throw new Error(tJson.error)
+        await sendPrinterBytes({ bytes: tJson.bytes, connectionType: 'ip', ipAddress: d.address, port: d.port ?? 9100 })
+        setDetectedTest(prev => ({ ...prev, [d.id]: 'ok' }))
       }
     } catch {
       setDetectedTest(prev => ({ ...prev, [d.id]: 'fail' }))
@@ -879,6 +891,7 @@ export default function DevicePage() {
   const openPrtAdd = () => {
     setPrtEditId(null)
     setPrtForm(EMPTY_PRINTER_FORM)
+    setPrtSaveError(null)
     setPrtModal(true)
   }
   const openPrtEdit = (p: PrinterDevice) => {
@@ -895,6 +908,7 @@ export default function DevicePage() {
       active: p.active,
       category_ids: [...p.category_ids],
     })
+    setPrtSaveError(null)
     setPrtModal(true)
   }
   const togglePrtCategory = (catId: string) => {
@@ -915,8 +929,16 @@ export default function DevicePage() {
       }
     })
   }
+  const prtNameInvalid =
+    prtForm.connection_type !== 'ip' && prtForm.name.trim() !== '' && !LOCAL_PRINTER_NAME.test(prtForm.name.trim())
+
   const handlePrtSave = async () => {
     if (!prtForm.name.trim() || prtForm.purposes.length === 0 || !restaurantId) return
+    if (prtNameInvalid) {
+      setPrtSaveError(t.dev_printer_name_rule)
+      return
+    }
+    setPrtSaveError(null)
     setPrtSaving(true)
     const payload = {
       name: prtForm.name.trim(),
@@ -932,16 +954,28 @@ export default function DevicePage() {
       updated_at: new Date().toISOString(),
     }
     let printerId = prtEditId
+    let saveError: { code?: string; message?: string } | null = null
     if (prtEditId) {
-      await supabase.from('printers').update(payload).eq('id', prtEditId)
+      const { error } = await supabase.from('printers').update(payload).eq('id', prtEditId)
+      saveError = error
     } else {
       const nextOrder = printers.length > 0 ? Math.max(...printers.map(p => p.sort_order)) + 1 : 0
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('printers')
         .insert({ restaurant_id: restaurantId, ...payload, sort_order: nextOrder })
         .select('id')
         .single()
+      saveError = error
       printerId = data?.id ?? null
+    }
+    if (saveError) {
+      setPrtSaveError(
+        saveError.code === '23514' && saveError.message?.includes('printers_name_safe')
+          ? t.dev_printer_name_rule
+          : t.error,
+      )
+      setPrtSaving(false)
+      return
     }
     if (printerId) {
       await supabase.from('printer_categories').delete().eq('printer_id', printerId)
@@ -1075,27 +1109,33 @@ export default function DevicePage() {
               setTestResults(prev => ({ ...prev, [p.id]: { status: 'fail', message: e2?.message ?? 'Print error' } }))
             }
           } else {
-            // Plain web: route through server-side socket
-            const res = await fetch('/api/printer/print-test', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                ip: p.ip_address,
+            // Plain web: same transport as every other print (offline PC prints
+            // for the tablets; a cloud browser gets the "needs the app" message)
+            try {
+              const tRes = await fetch('/api/printer/test-escpos', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ restaurantId, name: p.name, paper_width: p.paper_width ?? 80 }),
+              })
+              const tJson = await tRes.json()
+              if (!tJson.ok) throw new Error(tJson.error ?? 'Failed to build test page')
+              await sendPrinterBytes({
+                bytes: tJson.bytes,
+                connectionType: 'ip',
+                ipAddress: p.ip_address,
                 port: p.port ?? 9100,
-                name: p.name,
-                paper_width: p.paper_width ?? 80,
-              }),
-            })
-            const json = await res.json()
-            setTestResults(prev => ({
-              ...prev,
-              [p.id]: {
-                status: json.ok ? 'ok' : 'fail',
-                message: json.ok
-                  ? `Test page sent to ${p.ip_address}:${p.port ?? 9100}`
-                  : (json.error ?? 'TCP print failed'),
-              },
-            }))
+              })
+              setTestResults(prev => ({
+                ...prev,
+                [p.id]: { status: 'ok', message: `Test page sent to ${p.ip_address}:${p.port ?? 9100}` },
+              }))
+            } catch (e2: unknown) {
+              const msg = e2 instanceof Error ? e2.message : 'Print error'
+              setTestResults(prev => ({
+                ...prev,
+                [p.id]: { status: 'fail', message: msg === ERR_IP_NEEDS_APP ? t.ivm_err_ip_browser : msg },
+              }))
+            }
           }
         }
       } catch (e: any) {
@@ -1997,6 +2037,7 @@ export default function DevicePage() {
                   placeholder="e.g. Kitchen Printer, Cashier Receipt…"
                   className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-white/25 focus:outline-none focus:border-amber-500/50 transition-colors"
                 />
+                {prtNameInvalid && <p className="mt-1.5 text-xs text-rose-400">{t.dev_printer_name_rule}</p>}
               </div>
 
               {/* Purpose — a printer can serve more than one role */}
@@ -2235,6 +2276,12 @@ export default function DevicePage() {
               </div>
             </div>
 
+            {prtSaveError && !prtNameInvalid && (
+              <div className="mt-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-400">
+                {prtSaveError}
+              </div>
+            )}
+
             <div className="flex gap-3 mt-6">
               <button
                 onClick={() => setPrtModal(false)}
@@ -2244,7 +2291,7 @@ export default function DevicePage() {
               </button>
               <button
                 onClick={handlePrtSave}
-                disabled={!prtForm.name.trim() || prtSaving}
+                disabled={!prtForm.name.trim() || prtSaving || prtNameInvalid}
                 className="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-40 text-white text-sm font-medium transition-all active:scale-95 flex items-center justify-center gap-2"
               >
                 {prtSaving && <Loader2 className="w-4 h-4 animate-spin" />}

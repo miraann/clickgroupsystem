@@ -22,6 +22,7 @@ import InvoiceModal from '@/components/restaurant/invoice-modal'
 import { FadeSwitch } from '@/components/ui/FadeSwitch'
 import { Skel, SkelSection } from '@/components/ui/Skel'
 import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
+import { toCsv } from '@/lib/csv'
 import { fmtDate, fmtTime } from '@/lib/format'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
 import { refetchOnRejoin } from '@/lib/realtimeResync'
@@ -220,7 +221,7 @@ export default function SalesPage() {
       r.total,
       new Date(r.created_at).toLocaleString(),
     ])
-    const csv = [headers, ...rows].map(r => r.join(',')).join('\n')
+    const csv = toCsv([headers, ...rows])
     const blob = new Blob([csv], { type: 'text/csv' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')

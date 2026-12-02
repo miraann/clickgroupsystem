@@ -31,6 +31,7 @@ import {
   YoutubeIcon,
 } from '@/components/menu/SocialIcons'
 import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
+import { useItemsNeedingChoice } from '@/hooks/useItemsNeedingChoice'
 import { useRestaurantMenu } from '@/hooks/useRestaurantMenu'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
 import { textOnAccent } from '@/lib/menuAccent'
@@ -304,6 +305,7 @@ export default function GuestPage() {
 
   // ── SWR: cached menu data (instant on repeat visits) ──────────
   const { data: menuData, isLoading: menuLoading } = useRestaurantMenu(restaurantId)
+  const needsChoice = useItemsNeedingChoice(restaurantId)
 
   // Cart: itemId → CartEntry
   const [cart, setCart] = useState<Map<string, CartEntry>>(new Map())
@@ -497,6 +499,10 @@ export default function GuestPage() {
   const getQty = (itemId: string) => cart.get(itemId)?.qty ?? 0
 
   const addOne = (itemId: string) => {
+    if (needsChoice.has(itemId) && !cart.has(itemId)) {
+      setItemModalId(itemId)
+      return
+    }
     setCart(prev => {
       const next = new Map(prev)
       const e = next.get(itemId)
@@ -1967,6 +1973,8 @@ function GuestItemModal({
     setLocal(e => {
       const already = e.selectedOptions.find(o => o.option_id === opt.id)
       if (already) return { ...e, selectedOptions: e.selectedOptions.filter(o => o.option_id !== opt.id) }
+      const inGroup = e.selectedOptions.filter(o => o.modifier_id === group.id).length
+      if (group.max_select > 1 && inGroup >= group.max_select) return e
       const filtered =
         group.max_select === 1 ? e.selectedOptions.filter(o => o.modifier_id !== group.id) : [...e.selectedOptions]
       return {
@@ -1987,6 +1995,11 @@ function GuestItemModal({
   const modPrice = local.selectedOptions.reduce((s, o) => s + o.price, 0)
   const lineTotal = (item.price + modPrice) * local.qty
   const isEditing = initial.qty > 0
+  const choicesComplete = modGroups.every(grp => {
+    if (grp.options.length === 0) return true
+    const need = Math.min(grp.options.length, Math.max(grp.min_select ?? 0, grp.required ? 1 : 0))
+    return local.selectedOptions.filter(o => o.modifier_id === grp.id).length >= need
+  })
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={onClose}>
@@ -2155,7 +2168,8 @@ function GuestItemModal({
         <div className="shrink-0 px-4 pb-4 pt-3 border-t border-gray-100">
           <button
             onClick={() => onConfirm(local)}
-            className="w-full py-3.5 rounded-2xl text-sm font-extrabold shadow-lg active:scale-[0.98] transition-all flex items-center justify-between px-4"
+            disabled={loadingMods || !choicesComplete}
+            className="w-full py-3.5 rounded-2xl text-sm font-extrabold shadow-lg active:scale-[0.98] transition-all flex items-center justify-between px-4 disabled:opacity-50 disabled:active:scale-100"
             style={{ background: accent, color: onAccent, boxShadow: `0 10px 15px -3px ${accent}4d` }}
           >
             <span>{isEditing ? t.gm_update : t.gm_add_to_order}</span>

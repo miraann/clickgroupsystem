@@ -3,6 +3,7 @@ import { X, Printer, Loader2, ImageIcon, CheckCircle2, AlertCircle } from 'lucid
 import { useState, useEffect } from 'react'
 import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
 import { fmtDateNumeric, fmtTime } from '@/lib/format'
+import { escapeHtml } from '@/lib/html'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
 import { pickPrinter, activePrinters } from '@/lib/printerPurpose'
 import { enqueuePrint } from '@/lib/printQueue'
@@ -106,7 +107,7 @@ export default function InvoiceViewModal({
         activePrinters(supabase, restaurantId),
       ])
       const printer = pickPrinter(printerRows, ['reprint', 'receipt'])
-      if (printer?.paper_width) setPaperWidth(printer.paper_width)
+      if (printer?.paper_width) setPaperWidth(Number(printer.paper_width) || 80)
       setRestaurantName(rest?.name ?? '')
       if (rsData) {
         setRs({
@@ -195,12 +196,12 @@ export default function InvoiceViewModal({
 
     const logoHtml =
       rs.show_logo && rs.logo_url
-        ? `<img src="${rs.logo_url}" style="width:${logoSizeMm}mm;height:${logoSizeMm}mm;border-radius:50%;object-fit:cover;display:block;margin:0 auto 1mm;" />`
+        ? `<img src="${escapeHtml(rs.logo_url)}" style="width:${logoSizeMm}mm;height:${logoSizeMm}mm;border-radius:50%;object-fit:cover;display:block;margin:0 auto 1mm;" />`
         : ''
 
     const qrHtml =
       rs.show_qr && rs.qr_url
-        ? `<hr class="d"/><div style="text-align:center;padding:2mm 0;"><img src="${rs.qr_url}" style="width:${qrSizeMm}mm;height:${qrSizeMm}mm;object-fit:contain;" /></div>`
+        ? `<hr class="d"/><div style="text-align:center;padding:2mm 0;"><img src="${escapeHtml(rs.qr_url)}" style="width:${qrSizeMm}mm;height:${qrSizeMm}mm;object-fit:contain;" /></div>`
         : ''
 
     const customerHtml =
@@ -208,8 +209,8 @@ export default function InvoiceViewModal({
         ? `
       <hr class="d"/>
       <div style="padding:1.5mm 0;">
-        ${invoice.customer_name ? `<div class="row"><span class="b">Customer</span><span class="xb">${invoice.customer_name}</span></div>` : ''}
-        ${invoice.customer_phone ? `<div class="row" style="margin-top:.5mm;"><span class="b">Phone</span><span class="xb">${invoice.customer_phone}</span></div>` : ''}
+        ${invoice.customer_name ? `<div class="row"><span class="b">Customer</span><span class="xb">${escapeHtml(invoice.customer_name)}</span></div>` : ''}
+        ${invoice.customer_phone ? `<div class="row" style="margin-top:.5mm;"><span class="b">Phone</span><span class="xb">${escapeHtml(invoice.customer_phone)}</span></div>` : ''}
       </div>`
         : ''
 
@@ -222,9 +223,9 @@ export default function InvoiceViewModal({
       .map(
         item => `
       <tr>
-        <td style="padding:1mm 0;font-weight:700;">${item.name}</td>
-        <td style="padding:1mm 0;text-align:center;font-weight:700;">${item.qty}</td>
-        <td style="padding:1mm 0;text-align:right;font-weight:700;">${formatPrice(item.price * item.qty)}</td>
+        <td style="padding:1mm 0;font-weight:700;">${escapeHtml(item.name)}</td>
+        <td style="padding:1mm 0;text-align:center;font-weight:700;">${escapeHtml(item.qty)}</td>
+        <td style="padding:1mm 0;text-align:right;font-weight:700;">${escapeHtml(formatPrice(item.price * item.qty))}</td>
       </tr>`,
       )
       .join('')
@@ -258,22 +259,22 @@ export default function InvoiceViewModal({
 <div class="sec">
   <div class="row sm">
     <div>
-      <div class="xb">${dateStr}</div>
-      <div class="xb">${timeStr}</div>
+      <div class="xb">${escapeHtml(dateStr)}</div>
+      <div class="xb">${escapeHtml(timeStr)}</div>
       <div class="b" style="margin-top:1mm;">Cashier</div>
-      <div class="xb">${invoice.cashier || '—'}</div>
+      <div class="xb">${escapeHtml(invoice.cashier || '—')}</div>
     </div>
     <div class="c" style="flex:1;padding:0 1mm;">
       ${logoHtml}
-      <div class="xb lg rest-name">${name}</div>
-      ${rs.show_phone && rs.phone ? `<div class="b">${rs.phone}</div>` : ''}
-      ${rs.show_address && rs.address ? `<div class="b">${rs.address}</div>` : ''}
+      <div class="xb lg rest-name">${escapeHtml(name)}</div>
+      ${rs.show_phone && rs.phone ? `<div class="b">${escapeHtml(rs.phone)}</div>` : ''}
+      ${rs.show_address && rs.address ? `<div class="b">${escapeHtml(rs.address)}</div>` : ''}
     </div>
     <div class="r sm">
       <div class="b">Invoice No.</div>
-      <div class="xb">${invoice.invoice_num}</div>
+      <div class="xb">${escapeHtml(invoice.invoice_num)}</div>
       <div class="b" style="margin-top:1mm;">Employee</div>
-      <div class="xb">${invoice.cashier || '—'}</div>
+      <div class="xb">${escapeHtml(invoice.cashier || '—')}</div>
     </div>
   </div>
 </div>
@@ -283,8 +284,8 @@ export default function InvoiceViewModal({
 <!-- ORDER INFO -->
 <div class="sec sm">
   <div class="row">
-    <span class="xb">${tableLabel}${guestsStr}</span>
-    ${invoice.order_num ? `<span class="b">${invoice.order_num}</span>` : ''}
+    <span class="xb">${escapeHtml(tableLabel + guestsStr)}</span>
+    ${invoice.order_num ? `<span class="b">${escapeHtml(invoice.order_num)}</span>` : ''}
   </div>
 </div>
 
@@ -295,7 +296,7 @@ ${customerHtml}
 <!-- PAYMENT METHOD -->
 <div class="sec c">
   <div class="sm b">Payment Method</div>
-  <div class="xb lg">${invoice.payment_method || '—'}</div>
+  <div class="xb lg">${escapeHtml(invoice.payment_method || '—')}</div>
 </div>
 
 <hr class="d"/>
@@ -312,15 +313,15 @@ ${customerHtml}
 
 <!-- TOTALS -->
 <div class="sec">
-  <div class="row b" style="margin-bottom:.5mm;"><span>Subtotal</span><span>${formatPrice(Number(invoice.subtotal))}</span></div>
-  ${printDeliveryFee > 0 ? `<div class="row b" style="margin-bottom:.5mm;"><span>Delivery Fee</span><span>+${formatPrice(printDeliveryFee)}</span></div>` : ''}
-  ${Number(invoice.discount) > 0 ? `<div class="row b" style="margin-bottom:.5mm;"><span>Discount</span><span>-${formatPrice(Number(invoice.discount))}</span></div>` : ''}
-  <div class="row xb lg" style="border-top:1px solid #999;padding-top:1mm;"><span>Total</span><span>${formatPrice(Number(invoice.total))}</span></div>
+  <div class="row b" style="margin-bottom:.5mm;"><span>Subtotal</span><span>${escapeHtml(formatPrice(Number(invoice.subtotal)))}</span></div>
+  ${printDeliveryFee > 0 ? `<div class="row b" style="margin-bottom:.5mm;"><span>Delivery Fee</span><span>+${escapeHtml(formatPrice(printDeliveryFee))}</span></div>` : ''}
+  ${Number(invoice.discount) > 0 ? `<div class="row b" style="margin-bottom:.5mm;"><span>Discount</span><span>-${escapeHtml(formatPrice(Number(invoice.discount)))}</span></div>` : ''}
+  <div class="row xb lg" style="border-top:1px solid #999;padding-top:1mm;"><span>Total</span><span>${escapeHtml(formatPrice(Number(invoice.total)))}</span></div>
   ${
     Number(invoice.amount_paid) > 0 && Number(invoice.amount_paid) > Number(invoice.total)
       ? `
-    <div class="row b" style="margin-top:.5mm;"><span>Paid</span><span>${formatPrice(Number(invoice.amount_paid))}</span></div>
-    <div class="row b"><span>Change</span><span>${formatPrice(Number(invoice.change_amount))}</span></div>`
+    <div class="row b" style="margin-top:.5mm;"><span>Paid</span><span>${escapeHtml(formatPrice(Number(invoice.amount_paid)))}</span></div>
+    <div class="row b"><span>Change</span><span>${escapeHtml(formatPrice(Number(invoice.change_amount)))}</span></div>`
       : ''
   }
 </div>
@@ -328,7 +329,7 @@ ${customerHtml}
 <!-- BIG TOTAL BOX -->
 <div style="border:1px solid #ddd;border-radius:2mm;padding:2mm;text-align:center;margin-bottom:2mm;">
   <div class="sm b">Total Amount</div>
-  <div class="xb xl">${formatPrice(Number(invoice.total))}</div>
+  <div class="xb xl">${escapeHtml(formatPrice(Number(invoice.total)))}</div>
 </div>
 
 ${qrHtml}
@@ -336,7 +337,7 @@ ${qrHtml}
 <!-- FOOTER -->
 <hr class="d"/>
 <div class="sec c">
-  ${rs.thank_you_msg ? `<div class="xb lg">${rs.thank_you_msg}</div>` : ''}
+  ${rs.thank_you_msg ? `<div class="xb lg">${escapeHtml(rs.thank_you_msg)}</div>` : ''}
   <div class="sm" style="margin-top:1mm;color:#666;">Powered by ClickGroup · 07701466787</div>
 </div>
 
@@ -354,6 +355,7 @@ ${qrHtml}
       alert('Allow pop-ups to print')
       return
     }
+    pw.opener = null
     pw.document.write(html)
     pw.document.close()
   }
