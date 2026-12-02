@@ -332,6 +332,7 @@ const ku: Record<keyof typeof en, string> = {
   dev_no_stations:      'هێشتا هیچ ئیستگەیەکی KDS نییە',
   dev_no_printers:      'هێشتا هیچ چاپەرێکی نییە',
   dev_active:           'چالاک',
+  dev_printer_name_rule: 'ناوی چاپەر تەنها دەتوانێت پیتی ئینگلیزی، ژمارە و - _ . # ( ) / بەکاربهێنێت (زۆرترین 64 پیت)',
   dev_inactive:         'ناچالاک',
   dev_categories:       'پۆلەکان',
 
@@ -1611,6 +1612,7 @@ const ku: Record<keyof typeof en, string> = {
   db_restoring:             'گەڕاندنەوەی داتا…',
   db_restore_complete:      'گەڕاندنەوە تەواوبوو!',
   db_restore_another:       'فایلێکی تر بگەڕێنەوە',
+  db_restore_unavailable: 'گەڕاندنەوە لە باکئەپ بۆ ماوەیەک بەردەست نییە. فایلی باکئەپەکەت بە سەلامەتی هەڵبگرە.',
   db_modal_title:           'سڕینەوەی داتای کڕیار',
   db_modal_subtitle:        'ئەم کردارە هەمیشەیی و ناگەڕێتەوەیە.',
   db_modal_will_delete:     'هەموو تۆمارەکان دەسڕێتەوە لە:',

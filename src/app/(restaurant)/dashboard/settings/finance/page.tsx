@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
+import { toCsv } from '@/lib/csv'
 import { motion, AnimatePresence, type Variants } from 'framer-motion'
 
 const CONTAINER: Variants = {
@@ -244,7 +245,7 @@ export default function FinancePage() {
       ...invoices.map(i => ['Sale',    i.invoice_num ?? '', i.payment_method ?? '',                                    String(i.total),  i.created_at.slice(0, 10)]),
       ...expenses.map(e => ['Expense', e.title,             allCats.find(c => c.id === e.category_id)?.name ?? 'Other', String(e.amount), e.created_at.slice(0, 10)]),
     ]
-    const csv  = rows.map(r => r.map(v => `"${v}"`).join(',')).join('\n')
+    const csv = toCsv(rows)
     const blob = new Blob([csv], { type: 'text/csv' })
     const url  = URL.createObjectURL(blob)
     const a    = document.createElement('a')

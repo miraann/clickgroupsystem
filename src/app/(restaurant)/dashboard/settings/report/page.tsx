@@ -14,6 +14,7 @@ const PAGE: Variants = {
   show:   { opacity: 1, y: 0, transition: { duration: 0.22, ease: 'circOut' as const } },
 }
 import { createClient } from '@/lib/supabase/client'
+import { toCsv } from '@/lib/csv'
 import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
 import {
@@ -193,9 +194,11 @@ export default function ReportPage() {
         i.total,
       ])
     ]
-    const csv = rows.map(r => r.join(',')).join('\n')
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
-    a.download = `report-${new Date().toISOString().slice(0, 10)}.csv`; a.click()
+    const csv = toCsv(rows)
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
+    a.download = `report-${new Date().toISOString().slice(0, 10)}.csv`
+    a.click()
   }
 
   const KPIs = [

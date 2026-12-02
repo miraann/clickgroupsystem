@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
+import { toCsv } from '@/lib/csv'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
 
 // ── Types ─────────────────────────────────────────────────────────
@@ -272,15 +273,17 @@ export default function AuditLogPage() {
     if (staffFilter  !== 'all') query = query.eq('staff_name', staffFilter)
     const { data } = await query
     if (!data?.length) return
-    const header = 'Timestamp,Action,Staff,Role,Details\n'
-    const rows = data.map(r => [
-      `"${r.created_at}"`,
-      `"${getLabel(r.action)}"`,
-      `"${r.staff_name ?? ''}"`,
-      `"${r.staff_role ?? ''}"`,
-      `"${buildDetail(r.action, r.metadata as Record<string,unknown>, tw)}"`,
-    ].join(','))
-    const blob = new Blob([header + rows.join('\n')], { type: 'text/csv' })
+    const csv = toCsv([
+      ['Timestamp', 'Action', 'Staff', 'Role', 'Details'],
+      ...data.map(r => [
+        r.created_at,
+        getLabel(r.action),
+        r.staff_name ?? '',
+        r.staff_role ?? '',
+        buildDetail(r.action, r.metadata as Record<string, unknown>, tw),
+      ]),
+    ])
+    const blob = new Blob([csv], { type: 'text/csv' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a'); a.href = url
     a.download = `audit-log-${new Date().toISOString().slice(0,10)}.csv`

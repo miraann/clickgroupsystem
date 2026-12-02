@@ -17,7 +17,6 @@ const EXPORT_TABLES = [
   'delivery_zones', 'inventory_categories', 'inventory_items',
 ]
 const GDPR_TABLES = ['customers', 'members', 'reservations', 'customer_feedback']
-const RESTORE_MAX_ROWS = 50_000
 
 export async function POST(req: NextRequest) {
   try {
@@ -28,7 +27,6 @@ export async function POST(req: NextRequest) {
       action?: 'export' | 'wipe-orders' | 'gdpr-delete' | 'restore'
       pin?: string
       retention_days?: number
-      tables?: Record<string, unknown[]>
     }
     const sb = serviceClient()
 
@@ -75,41 +73,11 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: true })
       }
 
-      case 'restore': {
-        if (!(await verifyOwnerPin(session, body.pin))) {
-          return NextResponse.json({ error: 'Incorrect owner PIN.' }, { status: 403 })
-        }
-        const tables = body.tables
-        if (!tables || typeof tables !== 'object') {
-          return NextResponse.json({ error: 'tables payload is required.' }, { status: 400 })
-        }
-        const total = Object.values(tables).reduce((n, r) => n + (Array.isArray(r) ? r.length : 0), 0)
-        if (total > RESTORE_MAX_ROWS) {
-          return NextResponse.json({ error: `Backup too large (>${RESTORE_MAX_ROWS} rows).` }, { status: 413 })
-        }
-        // Force restaurant_id on every row so a tampered backup can't inject into
-        // another tenant.
-        const stamp = (rows: unknown[]) =>
-          (rows as Record<string, unknown>[]).map(r => ({ ...r, restaurant_id: session.rid }))
-
-        for (const [table, rows] of Object.entries(tables)) {
-          if (!Array.isArray(rows) || rows.length === 0) continue
-          if (table === 'orders') {
-            const orderRows = stamp(rows.map((r) => {
-              const rest = { ...(r as Record<string, unknown>) }
-              delete rest.order_items
-              return rest
-            }))
-            const items = stamp(rows.flatMap((r) => ((r as Record<string, unknown>).order_items ?? []) as unknown[]))
-            await sb.from('orders').upsert(orderRows, { onConflict: 'id' })
-            if (items.length) await sb.from('order_items').upsert(items, { onConflict: 'id' })
-          } else {
-            await sb.from(table).upsert(stamp(rows), { onConflict: 'id' })
-          }
-        }
-        await logAuditServer(session, 'add', { entity: 'db_restore', rows: total })
-        return NextResponse.json({ ok: true })
-      }
+      case 'restore':
+        return NextResponse.json(
+          { error: 'Restore is temporarily unavailable.', code: 'restore_unavailable' },
+          { status: 400 },
+        )
 
       default:
         return NextResponse.json({ error: 'Unknown action.' }, { status: 400 })
