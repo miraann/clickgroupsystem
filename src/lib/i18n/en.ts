@@ -633,6 +633,7 @@ const en = {
   dev_no_stations:      'No KDS stations yet',
   dev_no_printers:      'No printers yet',
   dev_active:           'Active',
+  dev_printer_name_rule: 'Printer name can only use English letters, numbers and - _ . # ( ) / (max 64 characters)',
   dev_inactive:         'Inactive',
   dev_categories:       'Categories',
 
@@ -1219,6 +1220,7 @@ const en = {
   db_restoring:             'Restoring data…',
   db_restore_complete:      'Restore complete!',
   db_restore_another:       'Restore another file',
+  db_restore_unavailable: 'Restoring from a backup is temporarily unavailable. Keep your backup file safe.',
   db_modal_title:           'Delete Customer Data',
   db_modal_subtitle:        'This action is permanent and irreversible.',
   db_modal_will_delete:     'Will delete all records from:',

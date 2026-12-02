@@ -206,7 +206,11 @@ export default function DatabasePage() {
         body: JSON.stringify({ action: 'restore', pin: restorePin, tables: restoreData }),
       })
       const json = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(json?.error ?? 'Restore failed')
+      if (!res.ok) {
+        throw new Error(
+          json?.code === 'restore_unavailable' ? t.db_restore_unavailable : (json?.error ?? 'Restore failed'),
+        )
+      }
       setRestoreState('done')
     } catch (err) {
       setRestoreError(err instanceof Error ? err.message : 'Restore failed')

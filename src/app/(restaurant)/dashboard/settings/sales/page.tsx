@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import InvoiceModal from '@/components/restaurant/invoice-modal'
 import { cn } from '@/lib/utils'
+import { toCsv } from '@/lib/csv'
 import { motion, AnimatePresence, type Variants } from 'framer-motion'
 
 const PAGE: Variants = {
@@ -206,7 +207,7 @@ export default function SalesPage() {
       r.subtotal, r.discount ?? 0, r.total,
       new Date(r.created_at).toLocaleString(),
     ])
-    const csv = [headers, ...rows].map(r => r.join(',')).join('\n')
+    const csv = toCsv([headers, ...rows])
     const blob = new Blob([csv], { type: 'text/csv' })
     const url  = URL.createObjectURL(blob)
     const a    = document.createElement('a'); a.href = url; a.download = 'sales.csv'; a.click()

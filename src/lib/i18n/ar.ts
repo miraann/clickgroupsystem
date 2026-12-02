@@ -332,6 +332,7 @@ const ar: Record<keyof typeof en, string> = {
   dev_no_stations:      'لا توجد محطات KDS بعد',
   dev_no_printers:      'لا توجد طابعات بعد',
   dev_active:           'نشط',
+  dev_printer_name_rule: 'يمكن أن يحتوي اسم الطابعة على أحرف إنجليزية وأرقام و - _ . # ( ) / فقط (64 حرفًا كحد أقصى)',
   dev_inactive:         'غير نشط',
   dev_categories:       'الفئات',
 
@@ -1611,6 +1612,7 @@ const ar: Record<keyof typeof en, string> = {
   db_restoring:             'جارٍ استعادة البيانات…',
   db_restore_complete:      'اكتملت الاستعادة!',
   db_restore_another:       'استعادة ملف آخر',
+  db_restore_unavailable: 'الاستعادة من نسخة احتياطية غير متاحة مؤقتًا. احتفظ بملف النسخة الاحتياطية في مكان آمن.',
   db_modal_title:           'حذف بيانات العملاء',
   db_modal_subtitle:        'هذا الإجراء دائم ولا يمكن التراجع عنه.',
   db_modal_will_delete:     'سيحذف جميع السجلات من:',

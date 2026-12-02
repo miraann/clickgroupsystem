@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import { enqueuePrint } from '@/lib/printQueue'
 import { sendPrinterBytes } from '@/lib/sendToPrinter'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { escapeHtml } from '@/lib/html'
 
 // getDay(): 0 = Sunday … 6 = Saturday
 const WEEKDAY_NAMES: Record<'en' | 'ku' | 'ar', string[]> = {
@@ -253,8 +254,9 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
     if (!el) return
     const win = window.open('', '_blank', 'width=400,height=800')
     if (!win) return
+    win.opener = null
     win.document.write(`
-      <html><head><title>${t.dsr_title} - ${dateStr}</title>
+      <html><head><title>${escapeHtml(`${t.dsr_title} - ${dateStr}`)}</title>
       <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: 'Courier New', monospace; font-size: 11px; color: #111; background: #fff; padding: 12px; }
