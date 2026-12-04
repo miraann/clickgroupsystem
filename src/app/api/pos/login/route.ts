@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySecret } from '@/lib/crypto'
 import { IS_OFFLINE_EDITION, SECURE_COOKIES } from '@/lib/edition'
-import { devicePassFor, setDevicePass } from '@/lib/devicePass'
+import { devicePassFor, hasLoginSessionFor, setDevicePass } from '@/lib/devicePass'
 import { rateLimit, tooManyFailures, recordFailure } from '@/lib/rate-limit'
 import { createRestaurantToken, RESTAURANT_COOKIE, verifyPendingToken, RESTAURANT_PENDING_COOKIE } from '@/lib/session'
 import { staffIdsWithPin } from '@/lib/staffPin'
@@ -77,7 +77,8 @@ export async function POST(req: NextRequest) {
     const pendingCookie = req.cookies.get(RESTAURANT_PENDING_COOKIE)?.value
     const freshPassword = !!pendingCookie && (await verifyPendingToken(pendingCookie)) === restaurant.id
     const device = await devicePassFor(req, restaurant.id)
-    if (!IS_OFFLINE_EDITION && !device && !freshPassword) {
+    const knownDevice = !!device || freshPassword || (await hasLoginSessionFor(req, restaurant.id))
+    if (!IS_OFFLINE_EDITION && !knownDevice) {
       return NextResponse.json(
         { error: 'This device is not set up for this restaurant yet.', code: 'device_not_set_up' },
         { status: 403 },
