@@ -8,6 +8,7 @@ import {
 } from '@/lib/session'
 import { verifySecret } from '@/lib/crypto'
 import { attachRestaurantSupabaseSession } from '@/lib/supabase/session-bridge'
+import { isUsableStatus, suspendedResponse } from '@/lib/restaurantStatus'
 
 function serviceClient() {
   return createClient(
@@ -46,13 +47,14 @@ export async function POST(req: NextRequest) {
 
     const supabase = serviceClient()
     const [{ data: restaurant }, { data: secretRow }] = await Promise.all([
-      supabase.from('restaurants').select('id, name, menu_slug').eq('id', rid).maybeSingle(),
+      supabase.from('restaurants').select('id, name, menu_slug, status').eq('id', rid).maybeSingle(),
       supabase.from('restaurant_secrets').select('owner_pin_hash').eq('restaurant_id', rid).maybeSingle(),
     ])
 
     if (!restaurant) {
       return NextResponse.json({ error: 'Restaurant not found.' }, { status: 404 })
     }
+    if (!isUsableStatus(restaurant.status as string)) return suspendedResponse()
 
     // The owner PIN lives only in restaurant_secrets (service-role only). The
     // old settings.owner_pin fallback is gone: restaurants.settings is

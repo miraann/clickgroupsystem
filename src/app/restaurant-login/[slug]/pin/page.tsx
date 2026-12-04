@@ -19,6 +19,7 @@ export default function RestaurantPinPage() {
   const [pin, setPin]         = useState('')
   const [status, setStatus]   = useState<'idle' | 'checking' | 'success' | 'error'>('idle')
   const [shake, setShake]     = useState(false)
+  const [suspended, setSuspended] = useState(false)
 
   useEffect(() => {
     const name = sessionStorage.getItem('pending_restaurant_name') ?? ''
@@ -41,6 +42,8 @@ export default function RestaurantPinPage() {
     })
 
     if (!res.ok) {
+      const body = await res.json().catch(() => null)
+      setSuspended(body?.code === 'restaurant_suspended')
       setStatus('error')
       setShake(true)
       setTimeout(() => { setPin(''); setStatus('idle'); setShake(false) }, 700)
@@ -145,6 +148,10 @@ export default function RestaurantPinPage() {
               ))}
             </div>
 
+            {suspended && (
+              <p className="text-sm text-rose-400 font-medium text-center leading-relaxed mb-3">{t.rl_suspended}</p>
+            )}
+
             {/* Status */}
             <div className="text-center h-6 mb-6">
               {status === 'success' && (
@@ -152,7 +159,7 @@ export default function RestaurantPinPage() {
                   <CheckCircle2 className="w-4 h-4" /> {t.pl_welcome}
                 </p>
               )}
-              {status === 'error' && (
+              {status === 'error' && !suspended && (
                 <p className="text-sm text-rose-400 font-medium">{t.pl_incorrect}</p>
               )}
               {status === 'checking' && (

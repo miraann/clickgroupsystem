@@ -58,7 +58,7 @@ export default function RestaurantLoginPage() {
       router.push(`/pos/${restaurant.menu_slug}/login${pinQuery()}`)
     } else {
       const body = await res.json().catch(() => ({ error: t.rl_failed }))
-      setError(body.error ?? t.rl_failed)
+      setError(body.code === 'restaurant_suspended' ? t.rl_suspended : (body.error ?? t.rl_failed))
       setLoading(false)
     }
   }

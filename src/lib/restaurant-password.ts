@@ -1,6 +1,7 @@
 import 'server-only'
 import { serviceClient } from '@/lib/supabase/service'
 import { hashSecret, verifySecret, isLegacyPlaintext } from '@/lib/crypto'
+import { isUsableStatus, RESTAURANT_SUSPENDED } from '@/lib/restaurantStatus'
 
 export interface PasswordCheckOk {
   ok: true
@@ -11,6 +12,7 @@ export interface PasswordCheckFail {
   ok: false
   status: number
   error: string
+  code?: string
 }
 
 /**
@@ -27,7 +29,7 @@ export async function checkRestaurantPassword(
 
   const { data: restaurant } = await sb
     .from('restaurants')
-    .select('id, name, menu_slug')
+    .select('id, name, menu_slug, status')
     .eq('email', email.trim().toLowerCase())
     .maybeSingle()
 
@@ -57,9 +59,18 @@ export async function checkRestaurantPassword(
       .eq('restaurant_id', restaurant.id)
   }
 
+  if (!isUsableStatus(restaurant.status as string)) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'This restaurant account is suspended or has expired. Please contact support.',
+      code: RESTAURANT_SUSPENDED,
+    }
+  }
+
   return {
     ok: true,
-    restaurant: restaurant as PasswordCheckOk['restaurant'],
+    restaurant: { id: restaurant.id, name: restaurant.name, menu_slug: restaurant.menu_slug },
     hasOwnerPin: !!(secretRow?.owner_pin_hash as string | undefined),
   }
 }
