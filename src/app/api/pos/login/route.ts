@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { SECURE_COOKIES } from '@/lib/edition'
+import { IS_OFFLINE_EDITION, SECURE_COOKIES } from '@/lib/edition'
+import { devicePassFor, setDevicePass } from '@/lib/devicePass'
 import { createClient } from '@supabase/supabase-js'
 import { rateLimit, tooManyFailures, recordFailure } from '@/lib/rate-limit'
 import {
@@ -36,6 +37,7 @@ async function grantSession(
   body: Record<string, unknown>,
   clearPending: boolean,
   staff?: { sid: string; rlid: string | null },
+  deviceId?: string,
 ): Promise<NextResponse> {
   const token = await createRestaurantToken(restaurantId, role, {
     sid:  staff?.sid,
@@ -44,14 +46,16 @@ async function grantSession(
   const res = NextResponse.json(body)
   res.cookies.set(RESTAURANT_COOKIE, token, { ...COOKIE_OPTS, maxAge: 8 * 3600 })
   if (clearPending) res.cookies.set(RESTAURANT_PENDING_COOKIE, '', { ...COOKIE_OPTS, maxAge: 0 })
+  if (!IS_OFFLINE_EDITION) await setDevicePass(res, restaurantId, deviceId)
 
   const bridge = await attachRestaurantSupabaseSession(req, res, restaurantId)
   if (bridge !== 'ok') console.warn('[pos/login] supabase session not attached:', bridge)
   return res
 }
 
-const PIN_FAIL_LIMIT     = 30
-const PIN_FAIL_WINDOW_MS = 10 * 60_000
+const PIN_FAIL_LIMIT        = 30
+const DEVICE_PIN_FAIL_LIMIT = 10
+const PIN_FAIL_WINDOW_MS    = 10 * 60_000
 
 export async function POST(req: NextRequest) {
   if (!(await rateLimit(req, 'pos/login', 10, 60_000))) {
@@ -79,15 +83,31 @@ export async function POST(req: NextRequest) {
     }
     if (!isUsableStatus(restaurant.status as string)) return suspendedResponse()
 
-    // Wrong PINs are also counted per restaurant, whatever IP they come from —
-    // the per-IP limit above alone lets a guesser rotating IPs walk a 4-digit
-    // PIN space.
+    // PINs are only taken on the restaurant's own devices: a browser holding
+    // its device pass, or one that has just signed in with email + password.
+    const pendingCookie = req.cookies.get(RESTAURANT_PENDING_COOKIE)?.value
+    const freshPassword = !!pendingCookie && (await verifyPendingToken(pendingCookie)) === restaurant.id
+    const device = await devicePassFor(req, restaurant.id)
+    if (!IS_OFFLINE_EDITION && !device && !freshPassword) {
+      return NextResponse.json(
+        { error: 'This device is not set up for this restaurant yet.', code: 'device_not_set_up' },
+        { status: 403 },
+      )
+    }
+
+    // Wrong PINs are counted per restaurant (whatever IP they come from) and
+    // per device, so one device can't use up every other device's attempts.
     const failKey = `pos/login:${restaurant.id}`
-    if (await tooManyFailures(failKey, PIN_FAIL_LIMIT, PIN_FAIL_WINDOW_MS)) {
+    const deviceFailKey = `pos/login:${restaurant.id}:${device?.did ?? 'password'}`
+    if (
+      (await tooManyFailures(failKey, PIN_FAIL_LIMIT, PIN_FAIL_WINDOW_MS)) ||
+      (await tooManyFailures(deviceFailKey, DEVICE_PIN_FAIL_LIMIT, PIN_FAIL_WINDOW_MS))
+    ) {
       return NextResponse.json({ error: 'Too many wrong PINs. Try again in a few minutes.' }, { status: 429 })
     }
     const wrongPin = async () => {
       await recordFailure(failKey, PIN_FAIL_WINDOW_MS)
+      await recordFailure(deviceFailKey, PIN_FAIL_WINDOW_MS)
       return NextResponse.json({ error: 'Incorrect PIN.' }, { status: 401 })
     }
 
@@ -109,17 +129,13 @@ export async function POST(req: NextRequest) {
       restaurant: { id: restaurant.id, name: restaurant.name, menu_slug: restaurant.menu_slug },
     }
 
-    // ── Owner PIN path (pending cookie present) ─────────────────────
-    const pendingCookie = req.cookies.get(RESTAURANT_PENDING_COOKIE)?.value
-    if (pendingCookie) {
-      const rid = await verifyPendingToken(pendingCookie)
-      if (rid === restaurant.id) {
-        if (!ownerPinConfigured) {
-          return NextResponse.json({ error: 'No owner PIN configured. Ask your administrator.' }, { status: 403 })
-        }
-        if (!(await checkOwnerPin(enteredPin))) return wrongPin()
-        return grantSession(req, restaurant.id, 'owner', ownerBody, true)
+    // ── Owner PIN path (just signed in with email + password) ───────
+    if (freshPassword) {
+      if (!ownerPinConfigured) {
+        return NextResponse.json({ error: 'No owner PIN configured. Ask your administrator.' }, { status: 403 })
       }
+      if (!(await checkOwnerPin(enteredPin))) return wrongPin()
+      return grantSession(req, restaurant.id, 'owner', ownerBody, true, undefined, device?.did)
     }
 
     // ── Staff PIN path ─────────────────────────────────────────────
@@ -138,7 +154,7 @@ export async function POST(req: NextRequest) {
     if (!staffRow) {
       // Fallback: owner PIN directly (no pending cookie required on re-login)
       if (ownerPinConfigured && await checkOwnerPin(enteredPin)) {
-        return grantSession(req, restaurant.id, 'owner', ownerBody, false)
+        return grantSession(req, restaurant.id, 'owner', ownerBody, false, undefined, device?.did)
       }
       return wrongPin()
     }
@@ -162,7 +178,7 @@ export async function POST(req: NextRequest) {
         permissions: rolePermissions,
         roleName,
       },
-    }, false, { sid: staffRow.id as string, rlid: (staffRow.role_id as string | null) ?? null })
+    }, false, { sid: staffRow.id as string, rlid: (staffRow.role_id as string | null) ?? null }, device?.did)
   } catch {
     return NextResponse.json({ error: 'Internal error.' }, { status: 500 })
   }
