@@ -54,6 +54,7 @@ export default function POSLoginPage() {
   const [pin, setPin] = useState('')
   const [status, setStatus] = useState<'idle' | 'checking' | 'success' | 'error'>('idle')
   const [shake, setShake] = useState(false)
+  const [suspended, setSuspended] = useState(false)
   const [time, setTime] = useState<Date | null>(null)
   const [deferredInstall, setDeferredInstall] = useState<any>(null)
   const [installed, setInstalled] = useState(false)
@@ -117,6 +118,8 @@ export default function POSLoginPage() {
       })
 
       if (!res.ok) {
+        const body = await res.json().catch(() => null)
+        setSuspended(body?.code === 'restaurant_suspended')
         setStatus('error')
         setShake(true)
         setTimeout(() => {
@@ -307,13 +310,17 @@ export default function POSLoginPage() {
             ))}
           </div>
 
+          {suspended && (
+            <p className="text-sm text-rose-400 font-medium text-center leading-snug px-4">{t.rl_suspended}</p>
+          )}
+
           <div className={styles.status} role="status" aria-live="polite">
             {status === 'success' && (
               <span className="text-emerald-400 font-medium inline-flex items-center gap-1.5">
                 <CheckCircle2 /> {t.pl_welcome}
               </span>
             )}
-            {status === 'error' && <span className="text-rose-400 font-medium">{t.pl_incorrect}</span>}
+            {status === 'error' && !suspended && <span className="text-rose-400 font-medium">{t.pl_incorrect}</span>}
             {status === 'checking' && (
               <span className="text-amber-400/70 font-medium inline-flex items-center gap-1.5">
                 <Loader2 className="animate-spin" /> {t.pl_verifying}

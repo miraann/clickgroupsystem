@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
       const check = await checkRestaurantPassword(email, body.password)
       if (!check.ok) {
         if (check.status === 401) await recordFailure(failKey, 10 * 60_000)
-        return NextResponse.json({ error: check.error }, { status: check.status })
+        return NextResponse.json({ error: check.error, code: check.code }, { status: check.status })
       }
       if (check.restaurant.id !== rid) {
         return NextResponse.json({ error: 'That email belongs to a different restaurant online.' }, { status: 403 })

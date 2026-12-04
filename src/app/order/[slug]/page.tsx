@@ -18,8 +18,7 @@ import {
   Search,
   ChevronDown,
   ChevronUp,
-  User,
-  Phone,
+  RefreshCw,
 } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import NextImage from 'next/image'
@@ -39,6 +38,7 @@ import {
 import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
 import { useItemsNeedingChoice } from '@/hooks/useItemsNeedingChoice'
 import { useRestaurantMenu } from '@/hooks/useRestaurantMenu'
+import { deviceOrderIds, rememberDeviceOrder } from '@/lib/deviceOrders'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
 import { textOnAccent } from '@/lib/menuAccent'
 import { sendPush } from '@/lib/push'
@@ -388,8 +388,6 @@ function AnimDelivered({ color }: { color: string }) {
 interface TrackOrder {
   id: string
   order_number: number | null
-  customer_name: string
-  address_text: string | null
   delivery_fee: number
   status: string
   created_at: string
@@ -424,7 +422,6 @@ function TrackOrderSection({
   const { t } = useLanguage()
   const supabase = createClient()
   const [open, setOpen] = useState(false)
-  const [phone, setPhone] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [orders, setOrders] = useState<TrackOrder[] | null>(null)
@@ -435,24 +432,22 @@ function TrackOrderSection({
   const bodyText = isDark ? 'rgba(255,255,255,0.85)' : '#111827'
   const cardBg = isDark ? 'rgba(255,255,255,0.05)' : '#fff'
   const cardBorder = isDark ? 'rgba(255,255,255,0.10)' : '#e5e7eb'
-  const inputBg = isDark ? 'rgba(255,255,255,0.07)' : '#f9fafb'
 
-  const search = async () => {
-    const raw = phone.trim()
-    if (!raw) {
-      setError(t.gm_err_enter_phone)
+  // Orders placed from this browser (last 24 h), looked up server-side by id:
+  // anon has no SELECT on delivery_orders.
+  const load = async () => {
+    const ids = deviceOrderIds(restaurantId)
+    setError(null)
+    if (ids.length === 0) {
+      setOrders(null)
+      setError(t.gm_track_none_device)
       return
     }
     setLoading(true)
-    setError(null)
-    setOrders(null)
 
-    // Server-side (SECURITY DEFINER) phone match — RLS can't verify a
-    // client-supplied filter, so the lookup itself must happen in the DB
-    // function rather than as a raw anon SELECT on delivery_orders.
-    const { data: rows, error: dErr } = await supabase.rpc('guest_track_delivery_orders', {
+    const { data: rows, error: dErr } = await supabase.rpc('guest_track_delivery_orders_by_ids', {
       p_restaurant_id: restaurantId,
-      p_phone: raw,
+      p_order_ids: ids,
     })
 
     if (dErr) {
@@ -463,8 +458,6 @@ function TrackOrderSection({
     const delivRows = (rows ?? []) as {
       id: string
       order_id: string
-      customer_name: string
-      address_text: string | null
       delivery_fee: number
       status: string
       created_at: string
@@ -474,16 +467,15 @@ function TrackOrderSection({
       items: { item_name: string; qty: number; item_price: number }[]
     }[]
     if (delivRows.length === 0) {
-      setError(t.gm_err_no_orders)
+      setOrders(null)
+      setError(t.gm_track_none_device)
       setLoading(false)
       return
     }
 
-    const allResult: TrackOrder[] = delivRows.map(d => ({
+    const result: TrackOrder[] = delivRows.map(d => ({
       id: d.id,
       order_number: d.order_number ?? null,
-      customer_name: d.customer_name,
-      address_text: d.address_text,
       delivery_fee: d.delivery_fee,
       status: d.status,
       created_at: d.created_at,
@@ -492,17 +484,8 @@ function TrackOrderSection({
       items: d.items ?? [],
     }))
 
-    const todayStr = new Date().toDateString()
-    const result = allResult.filter(r => new Date(r.created_at).toDateString() === todayStr)
-
-    if (result.length === 0) {
-      setError(t.gm_err_no_orders_today)
-      setLoading(false)
-      return
-    }
-
     setOrders(result)
-    if (result.length > 0) setExpanded(result[0].id)
+    setExpanded(result[0].id)
     setLoading(false)
   }
 
@@ -512,8 +495,8 @@ function TrackOrderSection({
   }
 
   // ── Live tracking ──────────────────────────────────────────
-  // Re-runs the same phone lookup on a timer so a status change shows up
-  // without the customer re-submitting. (Realtime can't be used: anon has no
+  // Re-runs the same lookup on a timer so a status change shows up
+  // without the customer refreshing. (Realtime can't be used: anon has no
   // SELECT on delivery_orders / delivery_notifications, so it never gets
   // their change events.)
   const trackedIds = orders?.map(o => o.id) ?? []
@@ -523,13 +506,13 @@ function TrackOrderSection({
 
   useEffect(() => {
     if (trackedIds.length === 0) return
-    const raw = phone.trim()
+    const ids = deviceOrderIds(restaurantId)
     const poll = async () => {
       const current = ordersRef.current ?? []
       if (current.every(o => o.status === 'delivered' || o.status === 'cancelled')) return
-      const { data } = await supabase.rpc('guest_track_delivery_orders', {
+      const { data } = await supabase.rpc('guest_track_delivery_orders_by_ids', {
         p_restaurant_id: restaurantId,
-        p_phone: raw,
+        p_order_ids: ids,
       })
       if (!Array.isArray(data)) return
       const statusById = new Map((data as { id: string; status: string }[]).map(d => [d.id, d.status]))
@@ -553,7 +536,11 @@ function TrackOrderSection({
     <div className="w-full max-w-sm mt-3 mx-auto px-4">
       {/* Toggle header */}
       <button
-        onClick={() => setOpen(o => !o)}
+        onClick={() => {
+          const next = !open
+          setOpen(next)
+          if (next) load()
+        }}
         className="w-full flex items-center justify-between px-5 py-3.5 rounded-2xl transition-all active:scale-[0.98]"
         style={{
           background: open ? `${primaryColor}15` : isDark ? 'rgba(255,255,255,0.06)' : '#f3f4f6',
@@ -593,40 +580,18 @@ function TrackOrderSection({
           className="mt-2 rounded-2xl px-4 py-4 space-y-3"
           style={{ background: cardBg, border: `1px solid ${cardBorder}` }}
         >
-          {/* Hint */}
-          <p className="text-xs" style={{ color: dimText }}>
-            {t.gm_track_hint}
-          </p>
-
-          {/* Phone input */}
-          <div className="flex gap-2">
-            <div className="relative flex-1">
-              <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: dimText }} />
-              <input
-                type="tel"
-                inputMode="tel"
-                value={phone}
-                onChange={e => {
-                  setPhone(e.target.value)
-                  setError(null)
-                }}
-                onKeyDown={e => e.key === 'Enter' && search()}
-                placeholder={t.gm_phone_ph}
-                className="w-full pl-10 pr-3 py-2.5 rounded-xl text-sm outline-none"
-                style={{
-                  background: inputBg,
-                  border: `1px solid ${error ? 'rgba(239,68,68,0.4)' : isDark ? 'rgba(255,255,255,0.12)' : '#e5e7eb'}`,
-                  color: bodyText,
-                }}
-              />
-            </div>
+          {/* Hint + refresh */}
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs" style={{ color: dimText }}>
+              {t.gm_track_hint_device}
+            </p>
             <button
-              onClick={search}
+              onClick={load}
               disabled={loading}
-              className="px-4 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-95 disabled:opacity-60 flex items-center gap-1.5"
+              className="p-2.5 rounded-xl transition-all active:scale-95 disabled:opacity-60 shrink-0"
               style={{ background: primaryColor, color: primaryColor === '#39ff14' ? '#000' : '#fff' }}
             >
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
             </button>
           </div>
 
@@ -770,22 +735,6 @@ function TrackOrderSection({
                               )
                             })}
                           </div>
-                        </div>
-                      )}
-
-                      {/* Customer info */}
-                      <div className="flex items-center gap-2 pt-1">
-                        <User className="w-3.5 h-3.5 shrink-0" style={{ color: dimText }} />
-                        <span className="text-xs" style={{ color: bodyText }}>
-                          {order.customer_name}
-                        </span>
-                      </div>
-                      {order.address_text && (
-                        <div className="flex items-start gap-2">
-                          <MapPin className="w-3.5 h-3.5 shrink-0 mt-0.5" style={{ color: dimText }} />
-                          <span className="text-xs leading-relaxed line-clamp-2" style={{ color: dimText }}>
-                            {order.address_text}
-                          </span>
                         </div>
                       )}
 
@@ -1152,7 +1101,7 @@ export default function DeliveryOrderPage() {
       }
     })
 
-    const { error } = await supabase.rpc('guest_place_delivery_order', {
+    const { data: placed, error } = await supabase.rpc('guest_place_delivery_order', {
       p_restaurant_id: restaurant.id,
       p_items: items,
       p_customer: { name: custName, phone: custPhone, lat, lng, address, selfie_url: selfieUrl },
@@ -1164,6 +1113,8 @@ export default function DeliveryOrderPage() {
       setPlacing(false)
       return
     }
+    const placedId = (placed as { order_id?: string } | null)?.order_id
+    if (placedId) rememberDeviceOrder(restaurant.id, placedId)
 
     sendPush(restaurant.id, 'delivery')
 

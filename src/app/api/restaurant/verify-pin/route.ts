@@ -5,6 +5,7 @@ import { rateLimit, tooManyFailures, recordFailure } from '@/lib/rate-limit'
 import { verifyPendingToken, RESTAURANT_PENDING_COOKIE, createRestaurantToken, RESTAURANT_COOKIE } from '@/lib/session'
 import { serviceClient } from '@/lib/supabase/service'
 import { attachRestaurantSupabaseSession } from '@/lib/supabase/session-bridge'
+import { isUsableStatus, suspendedResponse } from '@/lib/restaurantStatus'
 
 export async function POST(req: NextRequest) {
   if (!(await rateLimit(req, 'restaurant/verify-pin', 5, 60_000))) {
@@ -35,13 +36,14 @@ export async function POST(req: NextRequest) {
 
     const supabase = serviceClient()
     const [{ data: restaurant }, { data: secretRow }] = await Promise.all([
-      supabase.from('restaurants').select('id, name, menu_slug').eq('id', rid).maybeSingle(),
+      supabase.from('restaurants').select('id, name, menu_slug, status').eq('id', rid).maybeSingle(),
       supabase.from('restaurant_secrets').select('owner_pin_hash').eq('restaurant_id', rid).maybeSingle(),
     ])
 
     if (!restaurant) {
       return NextResponse.json({ error: 'Restaurant not found.' }, { status: 404 })
     }
+    if (!isUsableStatus(restaurant.status as string)) return suspendedResponse()
 
     // The owner PIN lives only in restaurant_secrets (service-role only). The
     // old settings.owner_pin fallback is gone: restaurants.settings is

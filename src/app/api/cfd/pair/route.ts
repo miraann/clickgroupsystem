@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
     const check = await checkRestaurantPassword(email, password.trim())
     if (!check.ok) {
       if (check.status === 401) await recordFailure(failKey, 10 * 60_000)
-      return NextResponse.json({ error: check.error }, { status: check.status })
+      return NextResponse.json({ error: check.error, code: check.code }, { status: check.status })
     }
     const { restaurant } = check
 
