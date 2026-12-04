@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { SECURE_COOKIES } from '@/lib/edition'
+import { IS_OFFLINE_EDITION, SECURE_COOKIES } from '@/lib/edition'
+import { devicePassFor, setDevicePass } from '@/lib/devicePass'
 import { createClient } from '@supabase/supabase-js'
 import { rateLimit, tooManyFailures, recordFailure } from '@/lib/rate-limit'
 import {
@@ -101,6 +102,10 @@ export async function POST(req: NextRequest) {
     const bridge = await attachRestaurantSupabaseSession(req, res, restaurant.id)
     if (bridge !== 'ok') console.warn('[verify-pin] supabase session not attached:', bridge)
 
+    if (!IS_OFFLINE_EDITION) {
+      const existing = await devicePassFor(req, restaurant.id)
+      await setDevicePass(res, restaurant.id, existing?.did)
+    }
     return res
   } catch {
     return NextResponse.json({ error: 'Internal error.' }, { status: 500 })

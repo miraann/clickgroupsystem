@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { SECURE_COOKIES } from '@/lib/edition'
+import { IS_OFFLINE_EDITION, SECURE_COOKIES } from '@/lib/edition'
+import { devicePassFor, setDevicePass } from '@/lib/devicePass'
 import { rateLimit, tooManyFailures, recordFailure } from '@/lib/rate-limit'
 import { createPendingToken, RESTAURANT_PENDING_COOKIE } from '@/lib/session'
 import { checkRestaurantPassword } from '@/lib/restaurant-password'
@@ -43,6 +44,12 @@ export async function POST(req: NextRequest) {
       path:     '/',
       maxAge:   5 * 60,
     })
+    // Signing in with the restaurant password also makes this browser one of
+    // the restaurant's devices (staff can then use the PIN pad here).
+    if (!IS_OFFLINE_EDITION) {
+      const existing = await devicePassFor(req, restaurant.id)
+      await setDevicePass(res, restaurant.id, existing?.did)
+    }
     return res
   } catch {
     return NextResponse.json({ error: 'Internal error.' }, { status: 500 })

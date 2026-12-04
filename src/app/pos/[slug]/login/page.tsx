@@ -50,6 +50,8 @@ export default function POSLoginPage() {
   const [status, setStatus] = useState<'idle' | 'checking' | 'success' | 'error'>('idle')
   const [shake, setShake]   = useState(false)
   const [suspended, setSuspended] = useState(false)
+  // Is this browser one of the restaurant's devices? ('checking' still shows the keypad.)
+  const [device, setDevice] = useState<'checking' | 'ok' | 'missing' | 'setup_failed'>('checking')
   const [time, setTime]     = useState<Date | null>(null)
   const [deferredInstall, setDeferredInstall] = useState<any>(null)
   const [installed, setInstalled]             = useState(false)
@@ -84,6 +86,40 @@ export default function POSLoginPage() {
     setDeferredInstall(null)
   }
 
+  // Device check. A setup QR (?setup=…) registers this browser first; the code
+  // is taken out of the address bar straight away.
+  useEffect(() => {
+    if (!slug) return
+    let cancelled = false
+    const run = async () => {
+      const params = new URLSearchParams(window.location.search)
+      const setupCode = params.get('setup')
+      if (setupCode) {
+        params.delete('setup')
+        const rest = params.toString()
+        window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}`)
+        const r = await fetch('/api/pos/device', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: setupCode }),
+        })
+        if (!r.ok) {
+          const body = await r.json().catch(() => null)
+          if (cancelled) return
+          if (body?.code === 'restaurant_suspended') { setSuspended(true); setDevice('missing'); return }
+          setDevice('setup_failed')
+          return
+        }
+      }
+      const r = await fetch(`/api/pos/device?slug=${encodeURIComponent(slug)}`)
+      const body = await r.json().catch(() => null)
+      if (!cancelled) setDevice(body?.registered === false ? 'missing' : 'ok')
+    }
+    // On a network problem keep the keypad: the server still decides.
+    run().catch(() => { if (!cancelled) setDevice('ok') })
+    return () => { cancelled = true }
+  }, [slug])
+
   // Clock tick — first value is set on mount so SSR and client markup match (no hydration mismatch)
   useEffect(() => {
     setTime(new Date())
@@ -105,6 +141,7 @@ export default function POSLoginPage() {
     if (!res.ok) {
       const body = await res.json().catch(() => null)
       setSuspended(body?.code === 'restaurant_suspended')
+      if (body?.code === 'device_not_set_up') { setPin(''); setStatus('idle'); setDevice('missing'); return }
       setStatus('error')
       setShake(true)
       setTimeout(() => { setPin(''); setStatus('idle'); setShake(false) }, 700)
@@ -222,6 +259,26 @@ export default function POSLoginPage() {
           <p className="text-white/35 text-sm sm:text-base md:text-lg mt-1">{t.pl_pin_subtitle}</p>
         </div>
 
+        {device === 'missing' || device === 'setup_failed' ? (
+          <div className="rounded-3xl border border-white/10 bg-white/4 backdrop-blur-2xl p-6 sm:p-8 text-center space-y-4 shadow-2xl shadow-black/40">
+            {suspended ? (
+              <p className="text-sm text-rose-400 font-medium leading-relaxed">{t.rl_suspended}</p>
+            ) : (
+              <>
+                <p className="text-base sm:text-lg font-semibold text-white">
+                  {device === 'setup_failed' ? t.pl_setup_expired : t.pl_device_title}
+                </p>
+                <p className="text-sm text-white/50 leading-relaxed">{t.pl_device_body}</p>
+                <button
+                  onClick={() => router.replace(`/restaurant-login${nextDest ? `?next=${encodeURIComponent(nextDest)}` : ''}`)}
+                  className="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white text-sm sm:text-base font-semibold transition-all active:scale-95"
+                >
+                  {t.pl_device_signin}
+                </button>
+              </>
+            )}
+          </div>
+        ) : (<>
         {/* PIN dots */}
         <div className={cn('flex justify-center gap-5 sm:gap-6 md:gap-8 mb-8 md:mb-10', shake && 'animate-[pinShake_0.45s_ease-in-out]')}>
           {[0, 1, 2, 3, 4, 5].map(i => (
@@ -284,6 +341,7 @@ export default function POSLoginPage() {
             })}
           </div>
         </div>
+        </>)}
 
         <p className="text-center text-xs text-white/15 mt-5">
           {t.pl_forgot}

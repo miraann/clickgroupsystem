@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
@@ -553,6 +553,30 @@ export default function UsersPage() {
   const [showInstallModal, setShowInstallModal] = useState(false)
 
   const [restaurantSlug, setRestaurantSlug] = useState<string | null>(null)
+  // Setup code in the POS login QR: scanning it makes that tablet / phone one
+  // of the restaurant's devices (valid 15 minutes, several devices may use it).
+  const [setupCode, setSetupCode] = useState<{ token: string; expiresAt: number } | null>(null)
+  const loadSetupCode = useCallback(async () => {
+    try {
+      const res = await fetch('/api/settings/device-setup', { method: 'POST' })
+      setSetupCode(res.ok ? await res.json() : null)
+    } catch {
+      setSetupCode(null)
+    }
+  }, [])
+  useEffect(() => {
+    if (!(showQR || showInstallModal)) return
+    if (setupCode && setupCode.expiresAt - Date.now() > 60_000) return
+    let cancelled = false
+    fetch('/api/settings/device-setup', { method: 'POST' })
+      .then(res => (res.ok ? res.json() : null))
+      .then(code => { if (!cancelled) setSetupCode(code) })
+      .catch(() => { if (!cancelled) setSetupCode(null) })
+    return () => { cancelled = true }
+  }, [showQR, showInstallModal]) // eslint-disable-line react-hooks/exhaustive-deps
+  const posLoginUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/pos/${restaurantSlug}/login${
+    setupCode ? `?setup=${encodeURIComponent(setupCode.token)}` : ''
+  }`
 
   useEffect(() => {
     const rid = localStorage.getItem('restaurant_id') ?? ''
@@ -1318,7 +1342,7 @@ export default function UsersPage() {
                 <div className="flex flex-col items-center gap-2">
                   <div className="p-3 bg-white rounded-2xl shadow-lg">
                     <QRCodeSVG
-                      value={`${typeof window !== 'undefined' ? window.location.origin : ''}/pos/${restaurantSlug}/login`}
+                      value={posLoginUrl}
                       size={160}
                       bgColor="#ffffff"
                       fgColor="#0d1220"
@@ -1327,6 +1351,7 @@ export default function UsersPage() {
                     />
                   </div>
                   <p className="text-[11px] text-white/35 text-center">Scan on your device to open the POS login</p>
+                  {setupCode && <p className="text-[11px] text-amber-400/80 text-center">{t.usr_setup_valid}</p>}
                 </div>
               )}
 
@@ -1400,7 +1425,7 @@ export default function UsersPage() {
             <div className="flex flex-col items-center p-8 gap-5">
               <div className="p-4 bg-white rounded-2xl shadow-xl">
                 <QRCodeSVG
-                  value={`${typeof window !== 'undefined' ? window.location.origin : ''}/pos/${restaurantSlug}/login`}
+                  value={posLoginUrl}
                   size={200}
                   bgColor="#ffffff"
                   fgColor="#0d1220"
@@ -1408,6 +1433,18 @@ export default function UsersPage() {
                   includeMargin={false}
                 />
               </div>
+
+              {setupCode && (
+                <div className="flex items-center gap-3">
+                  <p className="text-xs text-amber-400/80">{t.usr_setup_valid}</p>
+                  <button
+                    onClick={loadSetupCode}
+                    className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-white/70 transition-all active:scale-95"
+                  >
+                    {t.usr_setup_new}
+                  </button>
+                </div>
+              )}
 
               {/* URL label */}
               <div className="w-full bg-white/4 border border-white/8 rounded-xl px-4 py-3 text-center">

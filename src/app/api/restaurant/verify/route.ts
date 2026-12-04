@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { RESTAURANT_COOKIE, verifyRestaurantToken } from '@/lib/session'
 import { isUsableStatus, RESTAURANT_SUSPENDED } from '@/lib/restaurantStatus'
+import { IS_OFFLINE_EDITION } from '@/lib/edition'
+import { devicePassFor, setDevicePass } from '@/lib/devicePass'
 
 export async function GET(req: NextRequest) {
   const token = req.cookies.get(RESTAURANT_COOKIE)?.value
@@ -27,9 +29,15 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: false, code: RESTAURANT_SUSPENDED }, { status: 403 })
   }
 
-  return NextResponse.json({
+  const res = NextResponse.json({
     ok: true,
     restaurant: { id: data.id, name: data.name, menu_slug: data.menu_slug },
     role: session.role,
   })
+  // A device that is logged in already belongs to the restaurant: make sure it
+  // holds its device pass (devices signed in before passes existed get one here).
+  if (!IS_OFFLINE_EDITION && !(await devicePassFor(req, data.id))) {
+    await setDevicePass(res, data.id)
+  }
+  return res
 }
