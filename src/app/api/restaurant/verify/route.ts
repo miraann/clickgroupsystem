@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { RESTAURANT_COOKIE, verifyRestaurantToken } from '@/lib/session'
+import { isUsableStatus, RESTAURANT_SUSPENDED } from '@/lib/restaurantStatus'
 
 export async function GET(req: NextRequest) {
   const token = req.cookies.get(RESTAURANT_COOKIE)?.value
@@ -17,11 +18,18 @@ export async function GET(req: NextRequest) {
 
   const { data } = await supabase
     .from('restaurants')
-    .select('id, name, menu_slug')
+    .select('id, name, menu_slug, status')
     .eq('id', session.rid)
     .maybeSingle()
 
   if (!data) return NextResponse.json({ ok: false }, { status: 401 })
+  if (!isUsableStatus(data.status as string)) {
+    return NextResponse.json({ ok: false, code: RESTAURANT_SUSPENDED }, { status: 403 })
+  }
 
-  return NextResponse.json({ ok: true, restaurant: data, role: session.role })
+  return NextResponse.json({
+    ok: true,
+    restaurant: { id: data.id, name: data.name, menu_slug: data.menu_slug },
+    role: session.role,
+  })
 }

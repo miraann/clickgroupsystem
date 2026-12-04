@@ -11,6 +11,7 @@ import {
   verifyRestaurantToken, RESTAURANT_COOKIE, type RestaurantSession,
   verifySellerToken, SELLER_COOKIE,
 } from '@/lib/session'
+import { restaurantIsUsable, suspendedResponse } from '@/lib/restaurantStatus'
 
 export type Guard<T> =
   | { session: T; error: null }
@@ -28,6 +29,9 @@ export async function requireRestaurant(restaurantId?: string): Promise<Guard<Re
   }
   if (restaurantId && session.rid !== restaurantId) {
     return { session: null, error: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
+  }
+  if (!(await restaurantIsUsable(session.rid))) {
+    return { session: null, error: suspendedResponse() }
   }
   return { session, error: null }
 }

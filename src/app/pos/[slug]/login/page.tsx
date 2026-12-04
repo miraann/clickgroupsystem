@@ -49,6 +49,7 @@ export default function POSLoginPage() {
   const [pin, setPin]   = useState('')
   const [status, setStatus] = useState<'idle' | 'checking' | 'success' | 'error'>('idle')
   const [shake, setShake]   = useState(false)
+  const [suspended, setSuspended] = useState(false)
   const [time, setTime]     = useState<Date | null>(null)
   const [deferredInstall, setDeferredInstall] = useState<any>(null)
   const [installed, setInstalled]             = useState(false)
@@ -102,6 +103,8 @@ export default function POSLoginPage() {
     })
 
     if (!res.ok) {
+      const body = await res.json().catch(() => null)
+      setSuspended(body?.code === 'restaurant_suspended')
       setStatus('error')
       setShake(true)
       setTimeout(() => { setPin(''); setStatus('idle'); setShake(false) }, 700)
@@ -233,6 +236,10 @@ export default function POSLoginPage() {
           ))}
         </div>
 
+        {suspended && (
+          <p className="text-sm text-rose-400 font-medium text-center leading-relaxed mb-3">{t.rl_suspended}</p>
+        )}
+
         {/* Status message */}
         <div className="text-center h-6 mb-6">
           {status === 'success' && (
@@ -240,7 +247,7 @@ export default function POSLoginPage() {
               <CheckCircle2 className="w-4 h-4" /> {t.pl_welcome}
             </p>
           )}
-          {status === 'error' && (
+          {status === 'error' && !suspended && (
             <p className="text-sm text-rose-400 font-medium">{t.pl_incorrect}</p>
           )}
           {status === 'checking' && (

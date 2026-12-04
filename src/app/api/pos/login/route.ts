@@ -9,6 +9,7 @@ import {
 import { verifySecret } from '@/lib/crypto'
 import { attachRestaurantSupabaseSession } from '@/lib/supabase/session-bridge'
 import { staffIdsWithPin } from '@/lib/staffPin'
+import { isUsableStatus, suspendedResponse } from '@/lib/restaurantStatus'
 
 function serviceClient() {
   return createClient(
@@ -69,13 +70,14 @@ export async function POST(req: NextRequest) {
 
     const { data: restaurant } = await supabase
       .from('restaurants')
-      .select('id, name, menu_slug')
+      .select('id, name, menu_slug, status')
       .eq('menu_slug', slug.trim())
       .maybeSingle()
 
     if (!restaurant) {
       return NextResponse.json({ error: 'Restaurant not found.' }, { status: 404 })
     }
+    if (!isUsableStatus(restaurant.status as string)) return suspendedResponse()
 
     // Wrong PINs are also counted per restaurant, whatever IP they come from —
     // the per-IP limit above alone lets a guesser rotating IPs walk a 4-digit
