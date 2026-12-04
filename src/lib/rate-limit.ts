@@ -103,6 +103,19 @@ async function redisGet(key: string): Promise<number | null> {
   }
 }
 
+/**
+ * Resolves true while `key` — not tied to any IP — is within `limit` hits per
+ * fixed window, false once over. For caps that cover a whole restaurant.
+ */
+export async function limitByKey(key: string, limit: number, windowMs: number): Promise<boolean> {
+  const k = `rlk:${key}:${Math.floor(Date.now() / windowMs)}`
+  if (REDIS_URL && REDIS_TOKEN) {
+    const n = await redisIncr(k, windowMs)
+    if (n !== null) return n <= limit
+  }
+  return memoryHit(k, limit, windowMs)
+}
+
 function failureKey(key: string, windowMs: number): string {
   return `rlf:${key}:${Math.floor(Date.now() / windowMs)}`
 }
