@@ -55,6 +55,8 @@ export default function POSLoginPage() {
   const [status, setStatus] = useState<'idle' | 'checking' | 'success' | 'error'>('idle')
   const [shake, setShake] = useState(false)
   const [suspended, setSuspended] = useState(false)
+  // Is this browser one of the restaurant's devices? ('checking' still shows the keypad.)
+  const [device, setDevice] = useState<'checking' | 'ok' | 'missing' | 'setup_failed'>('checking')
   const [time, setTime] = useState<Date | null>(null)
   const [deferredInstall, setDeferredInstall] = useState<any>(null)
   const [installed, setInstalled] = useState(false)
@@ -98,6 +100,48 @@ export default function POSLoginPage() {
     setDeferredInstall(null)
   }
 
+  // Device check. A setup QR (?setup=…) registers this browser first; the code
+  // is taken out of the address bar straight away.
+  useEffect(() => {
+    if (!slug) return
+    let cancelled = false
+    const run = async () => {
+      const params = new URLSearchParams(window.location.search)
+      const setupCode = params.get('setup')
+      if (setupCode) {
+        params.delete('setup')
+        const rest = params.toString()
+        window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}`)
+        const r = await fetch('/api/pos/device', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: setupCode }),
+        })
+        if (!r.ok) {
+          const body = await r.json().catch(() => null)
+          if (cancelled) return
+          if (body?.code === 'restaurant_suspended') {
+            setSuspended(true)
+            setDevice('missing')
+            return
+          }
+          setDevice('setup_failed')
+          return
+        }
+      }
+      const r = await fetch(`/api/pos/device?slug=${encodeURIComponent(slug)}`)
+      const body = await r.json().catch(() => null)
+      if (!cancelled) setDevice(body?.registered === false ? 'missing' : 'ok')
+    }
+    // On a network problem keep the keypad: the server still decides.
+    run().catch(() => {
+      if (!cancelled) setDevice('ok')
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [slug])
+
   // Clock tick — first value is set on mount so SSR and client markup match (no hydration mismatch)
   useEffect(() => {
     setTime(new Date())
@@ -120,6 +164,12 @@ export default function POSLoginPage() {
       if (!res.ok) {
         const body = await res.json().catch(() => null)
         setSuspended(body?.code === 'restaurant_suspended')
+        if (body?.code === 'device_not_set_up') {
+          setPin('')
+          setStatus('idle')
+          setDevice('missing')
+          return
+        }
         setStatus('error')
         setShake(true)
         setTimeout(() => {
@@ -218,6 +268,8 @@ export default function POSLoginPage() {
     time?.toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit', hour12: true }) ?? ' '
   const formattedDate = time?.toLocaleDateString(dateLocale, { weekday: 'long', month: 'long', day: 'numeric' }) ?? ' '
 
+  const deviceReady = device !== 'missing' && device !== 'setup_failed'
+
   return (
     // Sizing / layout lives in login.module.css: the screen always fits the
     // viewport (browser, PWA, APK WebView, Electron) with no scrolling.
@@ -289,76 +341,109 @@ export default function POSLoginPage() {
           <h1 className={cn(styles.title, 'font-bold text-white')}>{t.pl_enter_pin}</h1>
           <p className={cn(styles.subtitle, 'text-white/35')}>{t.pl_pin_subtitle}</p>
 
-          <div className={cn(styles.dots, shake && styles.shake)} dir="ltr">
-            {[0, 1, 2, 3, 4, 5].map(i => (
-              <div
-                key={i}
-                className={cn(
-                  styles.dot,
-                  'rounded-full border-2 transition-all duration-150',
-                  status === 'success'
-                    ? 'bg-emerald-400 border-emerald-400 scale-110'
-                    : status === 'error'
-                      ? 'bg-rose-400 border-rose-400'
-                      : status === 'checking' && i < pin.length
-                        ? 'bg-amber-400 border-amber-400 scale-110 animate-pulse'
-                        : i < pin.length
-                          ? 'bg-white border-white scale-110'
-                          : 'bg-transparent border-white/20',
+          {deviceReady && (
+            <>
+              <div className={cn(styles.dots, shake && styles.shake)} dir="ltr">
+                {[0, 1, 2, 3, 4, 5].map(i => (
+                  <div
+                    key={i}
+                    className={cn(
+                      styles.dot,
+                      'rounded-full border-2 transition-all duration-150',
+                      status === 'success'
+                        ? 'bg-emerald-400 border-emerald-400 scale-110'
+                        : status === 'error'
+                          ? 'bg-rose-400 border-rose-400'
+                          : status === 'checking' && i < pin.length
+                            ? 'bg-amber-400 border-amber-400 scale-110 animate-pulse'
+                            : i < pin.length
+                              ? 'bg-white border-white scale-110'
+                              : 'bg-transparent border-white/20',
+                    )}
+                  />
+                ))}
+              </div>
+
+              {suspended && (
+                <p className="text-sm text-rose-400 font-medium text-center leading-snug px-4">{t.rl_suspended}</p>
+              )}
+
+              <div className={styles.status} role="status" aria-live="polite">
+                {status === 'success' && (
+                  <span className="text-emerald-400 font-medium inline-flex items-center gap-1.5">
+                    <CheckCircle2 /> {t.pl_welcome}
+                  </span>
                 )}
-              />
-            ))}
-          </div>
-
-          {suspended && (
-            <p className="text-sm text-rose-400 font-medium text-center leading-snug px-4">{t.rl_suspended}</p>
+                {status === 'error' && !suspended && (
+                  <span className="text-rose-400 font-medium">{t.pl_incorrect}</span>
+                )}
+                {status === 'checking' && (
+                  <span className="text-amber-400/70 font-medium inline-flex items-center gap-1.5">
+                    <Loader2 className="animate-spin" /> {t.pl_verifying}
+                  </span>
+                )}
+                {status === 'idle' && pin.length === 0 && <span className="text-white/20">{t.pl_tap_numbers}</span>}
+              </div>
+            </>
           )}
-
-          <div className={styles.status} role="status" aria-live="polite">
-            {status === 'success' && (
-              <span className="text-emerald-400 font-medium inline-flex items-center gap-1.5">
-                <CheckCircle2 /> {t.pl_welcome}
-              </span>
-            )}
-            {status === 'error' && !suspended && <span className="text-rose-400 font-medium">{t.pl_incorrect}</span>}
-            {status === 'checking' && (
-              <span className="text-amber-400/70 font-medium inline-flex items-center gap-1.5">
-                <Loader2 className="animate-spin" /> {t.pl_verifying}
-              </span>
-            )}
-            {status === 'idle' && pin.length === 0 && <span className="text-white/20">{t.pl_tap_numbers}</span>}
-          </div>
         </div>
 
-        {/* Number pad — fills the height that is left */}
+        {/* Number pad — fills the height that is left (or the device setup notice) */}
         <div className={styles.padArea}>
-          <div
-            className={cn(styles.pad, 'border border-white/10 bg-white/4 backdrop-blur-2xl shadow-2xl shadow-black/40')}
-            dir="ltr"
-          >
-            {KEYS.map(key => {
-              const isAction = key === 'del' || key === 'clr'
-              const disabled = status === 'checking' || status === 'success'
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => handleKey(key)}
-                  disabled={disabled}
-                  className={cn(
-                    styles.key,
-                    isAction && styles.keyAction,
-                    'font-semibold transition-all duration-100 touch-manipulation active:scale-[0.92] disabled:opacity-40',
-                    isAction
-                      ? 'bg-white/5 border border-white/8 text-white/45 hover:bg-white/10 hover:text-white/70'
-                      : 'bg-white/8 border border-white/12 text-white hover:bg-white/14 hover:border-white/20 active:bg-white/20 shadow-sm',
-                  )}
-                >
-                  {key === 'del' ? <Delete /> : key === 'clr' ? t.pl_clr : key}
-                </button>
-              )
-            })}
-          </div>
+          {deviceReady ? (
+            <div
+              className={cn(
+                styles.pad,
+                'border border-white/10 bg-white/4 backdrop-blur-2xl shadow-2xl shadow-black/40',
+              )}
+              dir="ltr"
+            >
+              {KEYS.map(key => {
+                const isAction = key === 'del' || key === 'clr'
+                const disabled = status === 'checking' || status === 'success'
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => handleKey(key)}
+                    disabled={disabled}
+                    className={cn(
+                      styles.key,
+                      isAction && styles.keyAction,
+                      'font-semibold transition-all duration-100 touch-manipulation active:scale-[0.92] disabled:opacity-40',
+                      isAction
+                        ? 'bg-white/5 border border-white/8 text-white/45 hover:bg-white/10 hover:text-white/70'
+                        : 'bg-white/8 border border-white/12 text-white hover:bg-white/14 hover:border-white/20 active:bg-white/20 shadow-sm',
+                    )}
+                  >
+                    {key === 'del' ? <Delete /> : key === 'clr' ? t.pl_clr : key}
+                  </button>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="w-full max-w-md mx-auto rounded-3xl border border-white/10 bg-white/4 backdrop-blur-2xl p-6 text-center space-y-4 shadow-2xl shadow-black/40">
+              {suspended ? (
+                <p className="text-sm text-rose-400 font-medium leading-relaxed">{t.rl_suspended}</p>
+              ) : (
+                <>
+                  <p className="text-base font-semibold text-white">
+                    {device === 'setup_failed' ? t.pl_setup_expired : t.pl_device_title}
+                  </p>
+                  <p className="text-sm text-white/50 leading-relaxed">{t.pl_device_body}</p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      router.replace(`/restaurant-login${nextDest ? `?next=${encodeURIComponent(nextDest)}` : ''}`)
+                    }
+                    className="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold transition-all active:scale-95"
+                  >
+                    {t.pl_device_signin}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Forgot hint, switch account, install */}

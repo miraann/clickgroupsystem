@@ -90,7 +90,11 @@ export async function verifyRestaurantToken(token: string): Promise<RestaurantSe
   try {
     const raw = await unsign(token)
     if (!raw) return null
-    const session = JSON.parse(raw) as RestaurantSession
+    const session = JSON.parse(raw) as RestaurantSession & { typ?: unknown }
+    // Login sessions only (owner / staff); other token kinds have their own verifiers.
+    if (session.typ !== undefined) return null
+    if (session.role !== 'owner' && session.role !== 'staff') return null
+    if (typeof session.rid !== 'string' || typeof session.exp !== 'number') return null
     if (Date.now() / 1000 > session.exp) return null
     return session
   } catch {
@@ -116,8 +120,77 @@ export async function verifyPendingToken(token: string): Promise<string | null> 
   try {
     const raw = await unsign(token)
     if (!raw) return null
-    const s = JSON.parse(raw) as PendingSession
+    const s = JSON.parse(raw) as PendingSession & { role?: unknown; typ?: unknown }
+    if (s.role !== undefined || s.typ !== undefined) return null
+    if (typeof s.rid !== 'string' || typeof s.exp !== 'number') return null
     if (Date.now() / 1000 > s.exp) return null
+    return s.rid
+  } catch {
+    return null
+  }
+}
+
+// ── Device pass (this browser may use the restaurant's staff PIN pad) ──
+
+export const DEVICE_COOKIE = '__pos_device'
+export const DEVICE_TTL_SECONDS = 180 * 24 * 3600
+
+interface DeviceToken {
+  typ: 'device'
+  rid: string
+  did: string
+  exp: number
+}
+
+export async function createDeviceToken(rid: string, did?: string): Promise<string> {
+  const payload: DeviceToken = {
+    typ: 'device',
+    rid,
+    did: did ?? crypto.randomUUID(),
+    exp: Math.floor(Date.now() / 1000) + DEVICE_TTL_SECONDS,
+  }
+  return sign(toBase64Url(enc.encode(JSON.stringify(payload))))
+}
+
+export async function verifyDeviceToken(token: string): Promise<{ rid: string; did: string } | null> {
+  try {
+    const raw = await unsign(token)
+    if (!raw) return null
+    const d = JSON.parse(raw) as Partial<DeviceToken>
+    if (d.typ !== 'device' || typeof d.rid !== 'string' || typeof d.did !== 'string') return null
+    if (typeof d.exp !== 'number' || Date.now() / 1000 > d.exp) return null
+    return { rid: d.rid, did: d.did }
+  } catch {
+    return null
+  }
+}
+
+// ── Device setup code (the owner shows it as a QR; short-lived) ───────
+
+export const DEVICE_SETUP_TTL_SECONDS = 15 * 60
+
+interface DeviceSetupToken {
+  typ: 'device_setup'
+  rid: string
+  exp: number
+}
+
+export async function createDeviceSetupToken(rid: string): Promise<{ token: string; exp: number }> {
+  const payload: DeviceSetupToken = {
+    typ: 'device_setup',
+    rid,
+    exp: Math.floor(Date.now() / 1000) + DEVICE_SETUP_TTL_SECONDS,
+  }
+  return { token: await sign(toBase64Url(enc.encode(JSON.stringify(payload)))), exp: payload.exp }
+}
+
+export async function verifyDeviceSetupToken(token: string): Promise<string | null> {
+  try {
+    const raw = await unsign(token)
+    if (!raw) return null
+    const s = JSON.parse(raw) as Partial<DeviceSetupToken>
+    if (s.typ !== 'device_setup' || typeof s.rid !== 'string') return null
+    if (typeof s.exp !== 'number' || Date.now() / 1000 > s.exp) return null
     return s.rid
   } catch {
     return null

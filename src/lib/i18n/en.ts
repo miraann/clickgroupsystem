@@ -1479,6 +1479,13 @@ const en = {
   pl_clr: 'CLR',
   pl_forgot: 'Contact your manager if you forgot your PIN.',
   pl_change_account: 'Change restaurant account',
+  pl_device_title: 'This device is not set up yet',
+  pl_device_body:
+    "Sign in once on this device with the restaurant email and password, or scan the setup QR from Settings → Users on the owner's device.",
+  pl_device_signin: 'Sign in with email & password',
+  pl_setup_expired: 'This setup QR has expired. Ask for a new one.',
+  usr_setup_valid: 'Setup QR — valid for 15 minutes',
+  usr_setup_new: 'New QR',
   pl_install_app: 'Install App',
   pl_install_android: 'Install Android App',
   pl_app_installed: 'App Installed',
