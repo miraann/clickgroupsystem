@@ -1,7 +1,14 @@
 import 'server-only'
 import type { NextRequest, NextResponse } from 'next/server'
 import { SECURE_COOKIES } from '@/lib/edition'
-import { createDeviceToken, DEVICE_COOKIE, DEVICE_TTL_SECONDS, verifyDeviceToken } from '@/lib/session'
+import {
+  createDeviceToken,
+  DEVICE_COOKIE,
+  DEVICE_TTL_SECONDS,
+  RESTAURANT_COOKIE,
+  verifyDeviceToken,
+  verifyRestaurantToken,
+} from '@/lib/session'
 
 // A device pass marks a browser as one of the restaurant's own devices: it is
 // set when someone signs in there with the restaurant email + password, or
@@ -16,6 +23,17 @@ export async function setDevicePass(res: NextResponse, restaurantId: string, dev
     path: '/',
     maxAge: DEVICE_TTL_SECONDS,
   })
+}
+
+/**
+ * Whether the browser still holds a valid login session for `restaurantId`
+ * (signed in there within the last hours): such a browser is one of the
+ * restaurant's devices too, so it may be given its pass.
+ */
+export async function hasLoginSessionFor(req: NextRequest, restaurantId: string): Promise<boolean> {
+  const token = req.cookies.get(RESTAURANT_COOKIE)?.value
+  const session = token ? await verifyRestaurantToken(token) : null
+  return session?.rid === restaurantId
 }
 
 /** The browser's device pass, if it belongs to `restaurantId`. */

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { devicePassFor, setDevicePass } from '@/lib/devicePass'
+import { devicePassFor, hasLoginSessionFor, setDevicePass } from '@/lib/devicePass'
 import { IS_OFFLINE_EDITION } from '@/lib/edition'
 import { rateLimit } from '@/lib/rate-limit'
 import { isUsableStatus, suspendedResponse } from '@/lib/restaurantStatus'
@@ -24,7 +24,14 @@ export async function GET(req: NextRequest) {
     .maybeSingle()
   if (!restaurant) return NextResponse.json({ error: 'Restaurant not found.' }, { status: 404 })
 
-  return NextResponse.json({ ok: true, registered: !!(await devicePassFor(req, restaurant.id as string)) })
+  const rid = restaurant.id as string
+  if (await devicePassFor(req, rid)) return NextResponse.json({ ok: true, registered: true })
+  if (await hasLoginSessionFor(req, rid)) {
+    const res = NextResponse.json({ ok: true, registered: true })
+    await setDevicePass(res, rid)
+    return res
+  }
+  return NextResponse.json({ ok: true, registered: false })
 }
 
 export async function POST(req: NextRequest) {
