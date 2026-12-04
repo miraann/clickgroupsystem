@@ -567,7 +567,12 @@ export default function UsersPage() {
   useEffect(() => {
     if (!(showQR || showInstallModal)) return
     if (setupCode && setupCode.expiresAt - Date.now() > 60_000) return
-    loadSetupCode()
+    let cancelled = false
+    fetch('/api/settings/device-setup', { method: 'POST' })
+      .then(res => (res.ok ? res.json() : null))
+      .then(code => { if (!cancelled) setSetupCode(code) })
+      .catch(() => { if (!cancelled) setSetupCode(null) })
+    return () => { cancelled = true }
   }, [showQR, showInstallModal]) // eslint-disable-line react-hooks/exhaustive-deps
   const posLoginUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/pos/${restaurantSlug}/login${
     setupCode ? `?setup=${encodeURIComponent(setupCode.token)}` : ''
