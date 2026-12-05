@@ -390,8 +390,6 @@ export default function PaymentScreen({
         customerPhone: selectedMember?.phone ?? selectedCustomer?.phone ?? null,
         tableNum,
         guests,
-        staffId: typeof window !== 'undefined' ? (localStorage.getItem('pos_staff_id') ?? null) : null,
-        isOwner: typeof window !== 'undefined' ? localStorage.getItem('owner_session') === 'true' : false,
       }),
     })
 

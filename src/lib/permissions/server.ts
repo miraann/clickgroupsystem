@@ -68,3 +68,27 @@ export async function requirePermission(permKey: string, restaurantId?: string):
   }
   return { session, error: null }
 }
+
+/** For a session already checked by requirePermission: may it also do `permKey`? */
+export async function sessionCan(session: RestaurantSession, permKey: string): Promise<boolean> {
+  if (session.role === 'owner') return true
+  if (permKey === OWNER_ONLY || !session.rlid) return false
+  const perms = await loadRolePermissions(session.rlid)
+  return !!perms && hasPermission(perms, permKey)
+}
+
+export { forbidden as forbiddenResponse }
+
+/** Display name of the signed-in person (staff name from the session, or the owner label). */
+export async function staffNameFor(session: RestaurantSession): Promise<string> {
+  if (session.sid) {
+    const { data } = await serviceClient()
+      .from('staff')
+      .select('name')
+      .eq('id', session.sid)
+      .eq('restaurant_id', session.rid)
+      .maybeSingle()
+    if (data?.name) return data.name as string
+  }
+  return session.role === 'owner' ? 'SuperAdmin' : 'Staff'
+}

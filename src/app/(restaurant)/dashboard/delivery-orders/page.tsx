@@ -420,102 +420,22 @@ export default function DeliveryOrdersPage() {
     customer_phone: order.customer_phone,
   })
 
-  const createDeliveryInvoice = useCallback(async (orderId: string, order: DeliveryOrder, restId: string) => {
-    // Never invoice the same order twice (double tap, second device)
-    if (order.order_num) {
-      const { data: existing } = await supabase
-        .from('invoices')
-        .select('*')
-        .eq('restaurant_id', restId)
-        .eq('order_num', order.order_num)
-        .maybeSingle()
-      if (existing) {
-        await supabase.from('orders').update({ status: 'paid', updated_at: new Date().toISOString() }).eq('id', orderId)
-        return existing
-      }
+  // The server builds the invoice from the stored order (number, totals,
+  // cashier) and returns the existing one on a second tap / second device.
+  const createDeliveryInvoice = useCallback(async (orderId: string, restId: string) => {
+    try {
+      const res = await fetch('/api/payment/delivery', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId, restaurantId: restId }),
+      })
+      if (!res.ok) return null
+      const { invoice } = await res.json()
+      return invoice ?? null
+    } catch {
+      return null
     }
-
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-    const { data: profile } = user
-      ? await supabase.from('profiles').select('full_name').eq('id', user.id).maybeSingle()
-      : { data: null }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const cashier = (profile as any)?.full_name ?? 'Staff'
-
-    const { data: invData } = await supabase
-      .from('invoice_number_settings')
-      .select('prefix, current_num, start_num')
-      .eq('restaurant_id', restId)
-      .maybeSingle()
-
-    let invNum = `INV-${orderId.slice(-5).toUpperCase()}`
-    if (invData) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const d = invData as any
-      const num = d.current_num ?? d.start_num ?? 1001
-      invNum = `${d.prefix ?? 'INV-'}${num}`
-      await supabase
-        .from('invoice_number_settings')
-        .update({ current_num: num + 1, updated_at: new Date().toISOString() })
-        .eq('restaurant_id', restId)
-    }
-
-    const { subtotal: itemsSubtotal, discount, items } = invoiceLines(order)
-
-    const payload = {
-      restaurant_id: restId,
-      invoice_num: invNum,
-      order_num: order.order_num,
-      table_num: 'Delivery',
-      guests: 0,
-      cashier,
-      payment_method: 'Delivery',
-      items,
-      subtotal: itemsSubtotal,
-      discount,
-      total: order.order_total,
-      amount_paid: order.order_total,
-      change_amount: 0,
-      customer_name: order.customer_name,
-      customer_phone: order.customer_phone,
-    }
-
-    const first = await supabase.from('invoices').insert(payload).select().single()
-    // Retry without the customer columns in case this database predates them
-    const saved = !first.error
-      ? first.data
-      : (
-          await supabase
-            .from('invoices')
-            .insert({
-              restaurant_id: restId,
-              invoice_num: invNum,
-              order_num: order.order_num,
-              table_num: 'Delivery',
-              guests: 0,
-              cashier,
-              payment_method: 'Delivery',
-              items,
-              subtotal: itemsSubtotal,
-              discount,
-              total: order.order_total,
-              amount_paid: order.order_total,
-              change_amount: 0,
-            })
-            .select()
-            .single()
-        ).data
-    if (!saved) return null
-
-    await supabase
-      .from('orders')
-      .update({ status: 'paid', total: order.order_total, updated_at: new Date().toISOString() })
-      .eq('id', orderId)
-
-    return saved
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [])
 
   // Paid = the money is in hand. This is what writes the invoice (so it
   // counts in sales / reports) and marks the order paid — dispatching or
@@ -524,7 +444,7 @@ export default function DeliveryOrdersPage() {
     if (!restaurantId) return
     const k = `${order.delivery_id}-paid`
     setProc(k, true)
-    const inv = await createDeliveryInvoice(order.order_id, order, restaurantId)
+    const inv = await createDeliveryInvoice(order.order_id, restaurantId)
     setProc(k, false)
     if (!inv) {
       alert(t.do_paid_failed)
