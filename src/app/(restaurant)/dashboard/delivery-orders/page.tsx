@@ -42,6 +42,7 @@ function Skel({ className }: { className?: string }) {
   return <div className={cn('animate-pulse rounded-2xl bg-white/8', className)} />
 }
 import InvoiceViewModal from '@/components/restaurant/invoice-view-modal'
+import { orderItemAction } from '@/lib/orderActions'
 
 // ── Types ──────────────────────────────────────────────────────
 type DeliveryStatus = 'pending' | 'confirmed' | 'preparing' | 'out_for_delivery' | 'delivered' | 'cancelled'
@@ -527,13 +528,10 @@ export default function DeliveryOrdersPage() {
       }
     }
 
-    // If cancelled → void all active order_items (pending, sent, cooking)
-    if (newStatus === 'cancelled') {
-      await supabase
-        .from('order_items')
-        .update({ status: 'void', void_reason: 'Delivery cancelled' })
-        .eq('order_id', orderId)
-        .in('status', ['pending', 'sent', 'cooking'])
+    // If cancelled → void all active order_items (pending, sent, cooking), on the server
+    if (newStatus === 'cancelled' && restaurantId) {
+      const res = await orderItemAction(restaurantId, { action: 'cancel_delivery', orderId })
+      if (!res.ok) alert(res.error)
     }
 
     // Audit log

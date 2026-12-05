@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 import InvoiceModal from './invoice-modal'
 import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
 import { usePermissions } from '@/lib/permissions/PermissionsContext'
-import { logAudit } from '@/lib/logAudit'
+import { postOrderAction } from '@/lib/orderActions'
 import { ConfirmPayDialog } from './payment/ConfirmPayDialog'
 import { MemberPicker }     from './payment/MemberPicker'
 import { CustomerPicker }   from './payment/CustomerPicker'
@@ -217,53 +217,27 @@ export default function PaymentScreen({ orderId, restaurantId, orderNum: orderNu
     if (!plName.trim()) { setPayError(t.pay_name_required); return }
     setPayingLater(true)
     setPayError(null)
-    const now = new Date().toISOString()
 
-    // Re-calculate total server-side before saving to pay_later
-    const { data: liveItems } = await supabase
-      .from('order_items')
-      .select('item_price, qty')
-      .eq('order_id', orderId)
-      .neq('status', 'void')
-    const verifiedTotal = liveItems
-      ? Math.max(0, liveItems.reduce((s, i) => s + (i.item_price ?? 0) * (i.qty ?? 1), 0) - discountAmount + surchargeAmount + tipAmount)
-      : finalTotal
-
-    const { error: orderErr } = await supabase
-      .from('orders')
-      .update({ status: 'closed', total: verifiedTotal, updated_at: now })
-      .eq('id', orderId)
-    if (orderErr) {
-      setPayError(`${t.pay_order_error} ${orderErr.message}`)
-      setPayingLater(false)
-      return
-    }
-
-    const { data: orderRecord } = await supabase.from('orders').select('order_num').eq('id', orderId).maybeSingle()
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const ordNum = (orderRecord as any)?.order_num ?? ''
-
-    const { error: plErr } = await supabase.from('pay_later').insert({
-      restaurant_id:   restaurantId,
-      customer_name:   plName.trim(),
-      customer_phone:  plPhone.trim() || null,
-      order_ref:       ordNum || null,
-      table_num:       tableNum,
-      original_amount: verifiedTotal,
-      paid_amount:     0,
-      due_date:        plDueDate || null,
-      note:            plNote.trim() || null,
-      status:          'pending',
-      created_by:      cashier,
+    // The amount is worked out on the server from the order and the chosen extras.
+    const res = await postOrderAction('/api/orders/pay-later', {
+      orderId,
+      restaurantId,
+      discountId:    appliedDiscount?.id  ?? null,
+      surchargeId:   appliedSurcharge?.id ?? null,
+      tipAmount,
+      customerName:  plName.trim(),
+      customerPhone: plPhone.trim() || null,
+      dueDate:       plDueDate || null,
+      note:          plNote.trim() || null,
+      tableNum,
     })
-    if (plErr) {
-      setPayError(`${t.pay_save_error} ${plErr.message}`)
+    if (!res.ok) {
+      setPayError(`${t.pay_save_error} ${res.error}`)
       setPayingLater(false)
       return
     }
 
     try { localStorage.removeItem(CUSTOMER_KEY) } catch { }
-    logAudit(restaurantId, 'pay_later', { customer: plName.trim(), table: tableNum, amount: verifiedTotal, order_num: ordNum || undefined })
     setPayingLater(false)
     setPaidLater(true)
     setTimeout(() => onPaid(), 1500)

@@ -1,5 +1,4 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { assignOrderNumber } from '@/lib/orderNumber'
 import { sendToKitchenAtomic } from '@/lib/orderSend'
 
 export interface QueuedItem {
@@ -9,6 +8,7 @@ export interface QueuedItem {
   qty:          number
   note:         string | null
   station_id:   string | null
+  option_ids?:  string[]
 }
 
 export interface QueuedOrder {
@@ -66,78 +66,19 @@ export async function syncAllQueued(
 
   for (const bundle of queue) {
     try {
-      // Preferred: one atomic RPC — find/create order + number + items under a
-      // per-table lock, so a replay can't double-open a table another device
-      // opened while we were offline.
+      // One atomic RPC — find/create order + number + items under a per-table
+      // lock, so a replay can't double-open a table another device opened
+      // while we were offline. Lines are priced on the server.
       const atomic = await sendToKitchenAtomic(supabase, {
         restaurantId: bundle.restaurant_id,
         tableNumber:  bundle.table_number,
         guests:       bundle.guests,
         items: bundle.items.map(i => ({
           menu_item_id: i.menu_item_id, item_name: i.item_name, item_price: i.item_price,
-          qty: i.qty, note: i.note, station_id: i.station_id,
+          qty: i.qty, note: i.note, station_id: i.station_id, option_ids: i.option_ids ?? [],
         })),
       })
-      if (atomic) { dequeueOrder(bundle.local_id); synced++; continue }
-
-      // ── Fallback: legacy replay (pre-migration only) ──────────────────────
-      // Find or create an active order for this table
-      const { data: existing } = await supabase
-        .from('orders')
-        .select('id')
-        .eq('restaurant_id', bundle.restaurant_id)
-        .eq('table_number', bundle.table_number)
-        .eq('status', 'active')
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle()
-
-      let oid: string
-      if (existing) {
-        oid = existing.id
-      } else {
-        const { data: newOrder, error } = await supabase
-          .from('orders')
-          .insert({
-            restaurant_id: bundle.restaurant_id,
-            table_number:  bundle.table_number,
-            guests:        bundle.guests,
-            status:        'active',
-            total:         0,
-          })
-          .select('id')
-          .single()
-        if (error || !newOrder) { failed++; continue }
-        oid = newOrder.id
-        await assignOrderNumber(supabase, bundle.restaurant_id, oid)
-      }
-
-      const rows = bundle.items.map(item => ({
-        order_id:     oid,
-        menu_item_id: item.menu_item_id,
-        item_name:    item.item_name,
-        item_price:   item.item_price,
-        qty:          item.qty,
-        status:       'sent',
-        sent_at:      bundle.queued_at,
-        note:         item.note,
-        station_id:   item.station_id,
-      }))
-
-      const { error: insertErr } = await supabase.from('order_items').insert(rows)
-      if (insertErr) { failed++; continue }
-
-      // Recalculate total from all non-void items
-      const { data: allItems } = await supabase
-        .from('order_items')
-        .select('item_price, qty')
-        .eq('order_id', oid)
-        .neq('status', 'void')
-      const total = (allItems ?? []).reduce((s, i) => s + i.item_price * i.qty, 0)
-      await supabase.from('orders').update({ total, updated_at: new Date().toISOString() }).eq('id', oid)
-
-      dequeueOrder(bundle.local_id)
-      synced++
+      if (atomic) { dequeueOrder(bundle.local_id); synced++ } else { failed++ }
     } catch {
       failed++
     }
