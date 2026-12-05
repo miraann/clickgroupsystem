@@ -35,10 +35,27 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: false, code: RESTAURANT_SUSPENDED }, { status: 403 })
   }
 
+  // Who is signed in, with the live role permissions (staff only).
+  let staff: { id: string; name: string; roleName: string | null; permissions: Record<string, boolean> } | null = null
+  if (session.role !== 'owner') {
+    if (!session.sid) return NextResponse.json({ ok: false }, { status: 401 })
+    const { data: s } = await supabase
+      .from('staff')
+      .select('id, name, status, restaurant_roles(name, permissions)')
+      .eq('id', session.sid)
+      .eq('restaurant_id', session.rid)
+      .maybeSingle()
+    if (!s || s.status !== 'active') return NextResponse.json({ ok: false }, { status: 401 })
+    const raw = s.restaurant_roles as unknown
+    const role = (Array.isArray(raw) ? raw[0] : raw) as { name: string | null; permissions: Record<string, boolean> | null } | null
+    staff = { id: s.id as string, name: s.name as string, roleName: role?.name ?? null, permissions: role?.permissions ?? {} }
+  }
+
   const res = NextResponse.json({
     ok: true,
     restaurant: { id: data.id, name: data.name, menu_slug: data.menu_slug },
     role: session.role,
+    staff,
   })
   // A device that is logged in already belongs to the restaurant: make sure it
   // holds its device pass (devices signed in before passes existed get one here).

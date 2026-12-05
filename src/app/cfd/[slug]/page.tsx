@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { cfdChannel } from '@/lib/cfdSync'
 import { Monitor, ArrowRight, Maximize2, LayoutDashboard, MonitorCheck, MonitorOff } from 'lucide-react'
 import { useWakeLock } from '@/hooks/useWakeLock'
 
@@ -53,8 +54,7 @@ export default function CFDSetup() {
   // Subscribe to POS broadcasts — auto-navigate when staff opens payment screen
   useEffect(() => {
     if (!restaurantId) return
-    const channel = supabase
-      .channel(`cfd-sync-${restaurantId}`)
+    const channel = cfdChannel(supabase, restaurantId)
       .on('broadcast', { event: 'table_change' }, ({ payload }) => {
         if (payload?.table) router.push(`/cfd/${slug}/${payload.table}`)
       })

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { rateLimit } from '@/lib/rate-limit'
 import { serverError } from '@/lib/api-auth'
-import { requirePermission, staffNameFor, OWNER_ONLY } from '@/lib/permissions/server'
+import { requirePermission, requireModule, staffNameFor, OWNER_ONLY } from '@/lib/permissions/server'
 import { serviceClient } from '@/lib/supabase/service'
 import { logAuditServer } from '@/lib/logAudit.server'
 
@@ -24,6 +24,8 @@ export async function POST(req: NextRequest) {
     if (!action || !(action in PERM)) return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
     const { session, error: authErr } = await requirePermission(PERM[action], body.restaurantId)
     if (authErr) return authErr
+    const modErr = await requireModule(session.rid, 'pay_later')
+    if (modErr) return modErr
 
     const sb = serviceClient()
     const by = await staffNameFor(session)

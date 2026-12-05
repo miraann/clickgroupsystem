@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Image from 'next/image'
 import { createClient } from '@/lib/supabase/client'
+import { cfdChannel } from '@/lib/cfdSync'
 import { QRCodeSVG } from 'qrcode.react'
 import { Star, Check, ChefHat, UtensilsCrossed } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -116,8 +117,7 @@ export default function CFDPage() {
   //    and live-update the bill as a discount/surcharge/tip is applied ──
   useEffect(() => {
     if (!restaurantId) return
-    const channel = supabase
-      .channel(`cfd-sync-${restaurantId}`)
+    const channel = cfdChannel(supabase, restaurantId)
       .on('broadcast', { event: 'table_change' }, ({ payload }) => {
         if (!payload?.table) return
         if (payload.table === 'idle') {
