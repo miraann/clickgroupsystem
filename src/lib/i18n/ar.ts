@@ -2100,6 +2100,20 @@ const ar: Record<keyof typeof en, string> = {
   off_cloud_sign_in:   'سجّل الدخول ببريد المطعم وكلمة المرور. يحتاج الإنترنت الآن؛ بعد ذلك تُرسل المبيعات كلما توفر الإنترنت.',
   off_cloud_confirm_off: 'أدخل كلمة مرور المطعم لإيقاف استخدام الإنترنت.',
   off_cloud_working:   'جارٍ الربط…',
+
+  // ── Signed-in devices ─────────────────────────────────────────
+  dev_sessions_title: 'الأجهزة المسجّلة الدخول',
+  dev_sessions_desc: 'كل الأجهزة المسجّلة الدخول إلى هذا المطعم. سجّل خروج جهاز مفقود أو موظف غادر.',
+  dev_sessions_this: 'هذا الجهاز',
+  dev_sessions_owner: 'المالك',
+  dev_sessions_display: 'شاشة العميل',
+  dev_sessions_sign_out: 'تسجيل الخروج',
+  dev_sessions_sign_out_all: 'تسجيل خروج جميع الأجهزة الأخرى',
+  dev_sessions_confirm_all: 'تسجيل خروج كل الأجهزة الأخرى؟ سيحتاج الموظفون إلى إدخال رمز PIN مرة أخرى، ويجب إعادة ربط شاشات العملاء.',
+  dev_sessions_last_active: 'آخر نشاط',
+  dev_sessions_none: 'لا توجد أجهزة مسجّلة الدخول.',
+  dev_sessions_error: 'تعذّر تحميل الأجهزة. حاول مرة أخرى.',
+  dev_sessions_refresh: 'تحديث',
 }
 
 export default ar

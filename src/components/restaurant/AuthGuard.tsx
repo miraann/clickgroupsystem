@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import { signOutSession } from '@/lib/signOut'
 
 const STAFF_KEYS = [
   'pos_staff_id', 'pos_staff_name', 'pos_staff_role', 'pos_staff_color',
@@ -47,17 +48,31 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
       // (or a cleared/expired cookie) bounces to login.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setReady(true)
-      fetch('/api/restaurant/verify')
-        .then(async r => { try { return await r.json() } catch { return null } })
-        .then(data => {
-          if (data && data.ok === false) {
+      // Checked again every minute and when the screen comes back, so a device
+      // signed out elsewhere (staff removed, PIN changed, "sign out all
+      // devices") leaves the dashboard promptly.
+      let stopped = false
+      const check = () => {
+        fetch('/api/restaurant/verify')
+          .then(async r => { try { return await r.json() } catch { return null } })
+          .then(async data => {
+            if (stopped || !data || data.ok !== false) return
+            stopped = true
             clearStaffSession()
-            fetch('/api/restaurant/logout', { method: 'POST' }).catch(() => {})
+            await signOutSession()
             router.replace(`/pos/${slug}/login`)
-          }
-        })
-        .catch(() => { /* offline / transient — proxy.ts still gates the route */ })
-      return
+          })
+          .catch(() => { /* offline / transient — proxy.ts still gates the route */ })
+      }
+      check()
+      const timer = setInterval(check, 60_000)
+      const onVisible = () => { if (document.visibilityState === 'visible') check() }
+      document.addEventListener('visibilitychange', onVisible)
+      return () => {
+        stopped = true
+        clearInterval(timer)
+        document.removeEventListener('visibilitychange', onVisible)
+      }
     }
 
     // No active session (fresh app open or session expired) → PIN screen
@@ -68,7 +83,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const logout = useCallback(async () => {
     const slug = localStorage.getItem('restaurant_slug')
     clearStaffSession()
-    await fetch('/api/restaurant/logout', { method: 'POST' }).catch(() => {})
+    await signOutSession()
     router.replace(slug ? `/pos/${slug}/login` : '/restaurant-login')
   }, [router])
 

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
+import { signOutSession } from '@/lib/signOut'
 import { logAudit, type AuditAction } from '@/lib/logAudit'
 import { printKitchenTicket } from '@/lib/printKitchenTicket'
 import { enqueuePrint } from '@/lib/printQueue'
@@ -682,8 +683,7 @@ export default function DeliveryOrdersPage() {
               // way out of the app, so it has to live on this one locked screen.
               <button
                 onClick={async () => {
-                  const supabase = createClient()
-                  await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+                  await signOutSession()
                   const slug = localStorage.getItem('restaurant_slug')
                   const keys = ['restaurant_id', 'restaurant_slug', 'restaurant_name', 'owner_session', 'pos_staff_id', 'pos_staff_name', 'pos_staff_role', 'pos_staff_color', 'pos_role_permissions', 'pos_role_name']
                   keys.forEach(k => localStorage.removeItem(k))

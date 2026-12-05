@@ -18,6 +18,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { signOutSession } from '@/lib/signOut'
 import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
 import { Lang, LANG_META } from '@/lib/i18n/translations'
@@ -2165,8 +2166,7 @@ export default function TablesPage() {
 
             <button
               onClick={async () => {
-                const supabase = createClient()
-                await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+                await signOutSession()
                 const slug = localStorage.getItem('restaurant_slug')
                 const keys = ['restaurant_id','restaurant_slug','restaurant_name','owner_session','pos_staff_id','pos_staff_name','pos_staff_role','pos_staff_color','pos_role_permissions','pos_role_name']
                 keys.forEach(k => localStorage.removeItem(k))

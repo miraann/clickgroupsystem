@@ -2101,6 +2101,20 @@ const ku: Record<keyof typeof en, string> = {
   off_cloud_sign_in:   'بە ئیمەیڵ و وشەی نهێنی ڕێستۆرانت بچۆ ژوورەوە. ئێستا ئینتەرنێتی پێویستە؛ دواتر هەر کاتێک ئینتەرنێت هەبێت فرۆشتنەکان دەنێردرێن.',
   off_cloud_confirm_off: 'وشەی نهێنی ڕێستۆرانت بنووسە بۆ ڕاگرتنی بەکارهێنانی ئینتەرنێت.',
   off_cloud_working:   'دەبەسترێتەوە…',
+
+  // ── Signed-in devices ─────────────────────────────────────────
+  dev_sessions_title: 'ئامێرە چووە ژوورەوەکان',
+  dev_sessions_desc: 'هەموو ئەو ئامێرانەی چوونەتە ژوورەوەی ئەم چێشتخانەیە. ئامێرێکی ونبوو یان کارمەندێک کە ڕۆیشتووە دەربکە.',
+  dev_sessions_this: 'ئەم ئامێرە',
+  dev_sessions_owner: 'خاوەن',
+  dev_sessions_display: 'شاشەی کڕیار',
+  dev_sessions_sign_out: 'دەرکردن',
+  dev_sessions_sign_out_all: 'دەرکردنی هەموو ئامێرەکانی تر',
+  dev_sessions_confirm_all: 'هەموو ئامێرەکانی تر دەربکرێن؟ کارمەندان دەبێت دووبارە PIN بنووسن، و شاشەی کڕیار دەبێت دووبارە ببەسترێتەوە.',
+  dev_sessions_last_active: 'دوایین چالاکی',
+  dev_sessions_none: 'هیچ ئامێرێک نەچووەتە ژوورەوە.',
+  dev_sessions_error: 'ئامێرەکان بار نەکران. تکایە دووبارە هەوڵ بدەرەوە.',
+  dev_sessions_refresh: 'نوێکردنەوە',
 }
 
 export default ku

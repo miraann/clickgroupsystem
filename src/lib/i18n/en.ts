@@ -2089,6 +2089,20 @@ const en = {
   off_cloud_sign_in:   'Sign in with the restaurant email and password. It needs internet now; after that, sales upload whenever there is internet.',
   off_cloud_confirm_off: 'Enter the restaurant password to stop using the internet.',
   off_cloud_working:   'Connecting…',
+
+  // ── Signed-in devices ─────────────────────────────────────────
+  dev_sessions_title: 'Signed-in devices',
+  dev_sessions_desc: 'Every device signed in to this restaurant. Sign out a lost device or a staff member who has left.',
+  dev_sessions_this: 'This device',
+  dev_sessions_owner: 'Owner',
+  dev_sessions_display: 'Customer display',
+  dev_sessions_sign_out: 'Sign out',
+  dev_sessions_sign_out_all: 'Sign out all other devices',
+  dev_sessions_confirm_all: 'Sign out every other device? Staff will need to enter their PIN again, and customer displays must be paired again.',
+  dev_sessions_last_active: 'last active',
+  dev_sessions_none: 'No devices are signed in.',
+  dev_sessions_error: 'Could not load devices. Please try again.',
+  dev_sessions_refresh: 'Refresh',
 } as const
 
 export default en
