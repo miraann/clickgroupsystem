@@ -8,6 +8,7 @@ import {
   DollarSign, TrendingUp, Users,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { postOrderAction } from '@/lib/orderActions'
 import { motion, AnimatePresence, type Variants } from 'framer-motion'
 
 const CONTAINER: Variants = {
@@ -83,8 +84,10 @@ export default function PayLaterPage() {
     return true
   })
 
+  // Deleting a debt is owner only; the server checks and records it.
   const handleDelete = async (id: string) => {
-    await supabase.from('pay_later').delete().eq('id', id)
+    const res = await postOrderAction('/api/pay-later', { action: 'delete', restaurantId, id })
+    if (!res.ok) { alert(res.error); return }
     setRecords(prev => prev.filter(r => r.id !== id))
     setViewRec(null)
   }

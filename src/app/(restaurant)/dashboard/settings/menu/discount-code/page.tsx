@@ -5,6 +5,7 @@ import { Plus, Trash2, Pencil, Ticket, Check, X, Loader2, AlertCircle, ToggleLef
 import { createClient } from '@/lib/supabase/client'
 import { motion, AnimatePresence, type Variants } from 'framer-motion'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { postOrderAction } from '@/lib/orderActions'
 
 interface DiscountCode {
   id: string
@@ -126,19 +127,11 @@ export default function DiscountCodePage() {
       expires_at:       form.expires_at ? new Date(form.expires_at + 'T23:59:59').toISOString() : null,
       active:           form.active,
     }
-    if (editId) {
-      const { error: err } = await supabase.from('discount_codes').update(payload).eq('id', editId)
-      if (err) { setSaveError(err.message); setSaving(false); return }
-      setCodes(cs => cs.map(c => c.id === editId ? { ...c, ...payload } : c))
-    } else {
-      const { data, error: err } = await supabase
-        .from('discount_codes')
-        .insert({ ...payload, used_count: 0 })
-        .select()
-        .single()
-      if (err) { setSaveError(err.message); setSaving(false); return }
-      if (data) setCodes(cs => [data as DiscountCode, ...cs])
-    }
+    // Saved on the server, which checks the role and records the change.
+    const res = await postOrderAction('/api/discount-codes', { ...payload, action: 'save', restaurantId, id: editId })
+    if (!res.ok) { setSaveError(res.error); setSaving(false); return }
+    const saved = res.data.code as DiscountCode
+    setCodes(cs => editId ? cs.map(c => c.id === editId ? saved : c) : [saved, ...cs])
     setSaving(false)
     setShowModal(false)
   }
@@ -146,7 +139,8 @@ export default function DiscountCodePage() {
   const toggle = async (c: DiscountCode) => {
     const newVal = !c.active
     setCodes(cs => cs.map(x => x.id === c.id ? { ...x, active: newVal } : x))
-    await supabase.from('discount_codes').update({ active: newVal }).eq('id', c.id)
+    const res = await postOrderAction('/api/discount-codes', { action: 'toggle', restaurantId, id: c.id, active: newVal })
+    if (!res.ok) setCodes(cs => cs.map(x => x.id === c.id ? { ...x, active: c.active } : x))
   }
 
   const handleDelete = async (id: string) => {
@@ -155,8 +149,8 @@ export default function DiscountCodePage() {
       setTimeout(() => setDeleteId(d => d === id ? null : d), 3000)
       return
     }
-    const { error: err } = await supabase.from('discount_codes').delete().eq('id', id)
-    if (!err) setCodes(cs => cs.filter(c => c.id !== id))
+    const res = await postOrderAction('/api/discount-codes', { action: 'delete', restaurantId, id })
+    if (res.ok) setCodes(cs => cs.filter(c => c.id !== id))
     setDeleteId(null)
   }
 
