@@ -1303,6 +1303,9 @@ const en = {
   tbl_print:           'Print QR',
   tbl_print_ok:        'Sent to the receipt printer',
   tbl_print_failed:    'Print failed',
+  tbl_new_qr: 'New QR code',
+  tbl_new_qr_confirm: 'The old QR stops working. Tap again to confirm',
+  tbl_new_qr_failed: 'Could not make a new QR code',
 
   // ── Menu: Payment Method ──────────────────────────────────────
   pm_title:             'Payment Methods',
