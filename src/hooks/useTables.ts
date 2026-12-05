@@ -10,13 +10,14 @@ export interface CachedTable {
   group_id: string | null
   shape: 'Square' | 'Round' | 'Rectangle'
   active: boolean
+  qr_token: string
 }
 
 async function fetchTables(restaurantId: string): Promise<CachedTable[]> {
   const supabase = createClient()
   const { data, error } = await supabase
     .from('tables')
-    .select('id, seq, table_number, name, capacity, group_id, shape, active')
+    .select('id, seq, table_number, name, capacity, group_id, shape, active, qr_token')
     .eq('restaurant_id', restaurantId)
     .order('seq')
   if (error) throw error

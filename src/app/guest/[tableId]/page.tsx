@@ -12,7 +12,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useItemsNeedingChoice } from '@/hooks/useItemsNeedingChoice'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
 import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
-import { sendToKitchenAtomic, type SendResult } from '@/lib/orderSend'
+import type { SendResult } from '@/lib/orderSend'
 import { sendPush } from '@/lib/push'
 import { useRestaurantMenu } from '@/hooks/useRestaurantMenu'
 import MenuLanguageSwitcher from '@/components/menu/MenuLanguageSwitcher'
@@ -20,7 +20,7 @@ import HorizontalItemRail from '@/components/menu/HorizontalItemRail'
 import { textOnAccent } from '@/lib/menuAccent'
 
 interface Restaurant { id: string; name: string; logo_url: string | null; settings: Record<string, string> }
-interface TableInfo  { id: string; restaurant_id: string; seq: number; table_number: string; name: string | null; group_id: string | null }
+interface TableInfo  { restaurant_id: string; seq: number; table_number: string; name: string | null }
 interface Category   { id: string; name: string; color: string; icon: string | null; sort_order: number }
 interface EventOffer { id: string; title: string; description: string | null; date_label: string | null; image_url: string | null }
 interface MenuItem  { id: string; name: string; description: string | null; price: number; image_url: string | null; category_id: string | null }
@@ -157,6 +157,8 @@ const TEMPLATE_CONFIGS: Record<TemplateId, TplCfg> = {
   },
 }
 
+const isOff = (v: unknown) => v === false || v === 'false'
+
 function buildSocialHref(key: string, value: string): string {
   if (!value) return '#'
   if (value.startsWith('http://') || value.startsWith('https://')) return value
@@ -173,7 +175,8 @@ function buildSocialHref(key: string, value: string): string {
 }
 
 export default function GuestPage() {
-  const { tableId } = useParams<{ tableId: string }>()
+  // The QR link carries the table's code, not its id.
+  const { tableId: qrCode } = useParams<{ tableId: string }>()
   const { t, isRTL } = useLanguage()
   const supabase = createClient()
   const { formatPrice } = useDefaultCurrency()
@@ -249,7 +252,7 @@ export default function GuestPage() {
     if (waiterCooldown || waiterLoading || !table || !restaurant) return
     setWaiterLoading(true)
     // Server-side: the label comes from the table, one open call per table.
-    const { data, error } = await supabase.rpc('guest_call_waiter', { p_table_id: table.id })
+    const { data, error } = await supabase.rpc('guest_call_waiter', { p_token: qrCode })
     setWaiterLoading(false)
     if (error) return
     // Only a new call notifies staff; pressing again while one is open does not.
@@ -280,19 +283,16 @@ export default function GuestPage() {
     return result
   }, [cart, menuItems])
 
-  // Step 1: fetch table info to get restaurant_id (fast, single row)
+  // Step 1: the table behind this QR code (gives restaurant_id)
   useEffect(() => {
     supabase
-      .from('tables')
-      .select('id, restaurant_id, seq, table_number, name, group_id')
-      .eq('id', tableId)
-      .maybeSingle()
+      .rpc('guest_table', { p_token: qrCode })
       .then(({ data: t }) => {
         if (!t) { setLoading(false); return }
         setTable(t as TableInfo)
         setRestaurantId((t as TableInfo).restaurant_id)
       })
-  }, [tableId]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [qrCode]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Step 2: fetch kds_station_categories scoped to this restaurant via kds_stations
   useEffect(() => {
@@ -430,21 +430,16 @@ export default function GuestPage() {
     let orderId: string | undefined
     let insertedItems: { id: string; item_name: string; qty: number; status: string }[] | null = null
 
-    let atomic: SendResult | null = null
-    try {
-      atomic = await sendToKitchenAtomic(supabase, {
-        restaurantId: restaurant.id,
-        tableNumber:  table.seq,
-        guests:       0,
-        items:        itemInputs,
-        source:       'guest',
-        itemStatus:   'pending',
-      })
-    } catch (e) {
-      setPlaceError(e instanceof Error ? e.message : t.gm_err_create)
+    const { data: sent, error: sendErr } = await supabase.rpc('guest_send_to_kitchen', {
+      p_token: qrCode,
+      p_items: itemInputs,
+    })
+    if (sendErr) {
+      setPlaceError(t.gm_err_create)
       setPlacing(false)
       return
     }
+    const atomic = sent as SendResult | null
 
     // No client-side fallback: guests can't read orders / order_items, so the
     // old multi-step path can't work anymore — the RPC is the only way in.
@@ -1131,7 +1126,7 @@ export default function GuestPage() {
       )}
 
       {/* ── Call Waiter button ── */}
-      {table && !showCart && (restaurant?.settings?.show_call_waiter !== 'false') && (
+      {table && !showCart && !isOff(restaurant?.settings?.show_call_waiter) && (
         <div className={`fixed z-40 transition-all duration-300 ${cartCount > 0 ? 'bottom-24' : 'bottom-6'} right-4`}>
           <button
             onClick={callWaiter}
@@ -1267,7 +1262,7 @@ export default function GuestPage() {
               {placeError && (
                 <p className="text-xs text-rose-500 text-center">{placeError}</p>
               )}
-              {restaurant?.settings?.enable_qr_ordering === 'false' ? (
+              {isOff(restaurant?.settings?.enable_qr_ordering) ? (
                 <div className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl bg-white/8 border border-white/10 text-white/40 text-sm font-semibold">
                   <UtensilsCrossed className="w-4 h-4" />
                   {t.gm_ordering_unavailable}
