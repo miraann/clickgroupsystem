@@ -12,6 +12,7 @@ import { useLanguage } from '@/lib/i18n/LanguageContext'
 import { useCheckoutData } from '@/hooks/useCheckoutData'
 import { SWR_KEY as DASH_KEY } from '@/hooks/useDashboardTables'
 import { orderItemAction } from '@/lib/orderActions'
+import { cfdSend } from '@/lib/cfdSync'
 
 import { useOrderState } from './useOrderState'
 import { OrderHeader }      from './components/OrderHeader'
@@ -91,18 +92,14 @@ function OrderPage() {
     const wasShowing = showPaymentRef.current
     showPaymentRef.current = showPayment
     if (wasShowing && !showPayment && order.restaurantId) {
-      order.supabase.channel(`cfd-sync-${order.restaurantId}`)
-        .send({ type: 'broadcast', event: 'table_change', payload: { table: 'idle' } })
-        .catch(() => {})
+      cfdSend(order.supabase, order.restaurantId, 'table_change', { table: 'idle' })
     }
   }, [showPayment, order.restaurantId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     return () => {
       if (showPaymentRef.current && order.restaurantId) {
-        order.supabase.channel(`cfd-sync-${order.restaurantId}`)
-          .send({ type: 'broadcast', event: 'table_change', payload: { table: 'idle' } })
-          .catch(() => {})
+        cfdSend(order.supabase, order.restaurantId, 'table_change', { table: 'idle' })
       }
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -333,9 +330,7 @@ function OrderPage() {
           onPaid={() => {
             const rid = order.restaurantId
             if (rid) {
-              order.supabase.channel(`cfd-sync-${rid}`)
-                .send({ type: 'broadcast', event: 'table_change', payload: { table: 'idle' } })
-                .catch(() => {})
+              cfdSend(order.supabase, rid, 'table_change', { table: 'idle' })
               // force the dashboard to re-pull fresh table status on arrival
               swrMutate(DASH_KEY(rid))
             }
