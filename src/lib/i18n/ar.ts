@@ -562,6 +562,9 @@ const ar: Record<keyof typeof en, string> = {
   tbl_print: 'طباعة QR',
   tbl_print_ok: 'أُرسلت إلى طابعة الإيصال',
   tbl_print_failed: 'فشلت الطباعة',
+  tbl_new_qr: 'رمز QR جديد',
+  tbl_new_qr_confirm: 'سيتوقف رمز QR القديم عن العمل. اضغط مرة أخرى للتأكيد',
+  tbl_new_qr_failed: 'تعذّر إنشاء رمز QR جديد',
 
   // ── Menu: Payment Method ──────────────────────────
   pm_title: 'طرق الدفع',

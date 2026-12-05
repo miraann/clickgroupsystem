@@ -14,8 +14,10 @@ import {
   Copy,
   Check,
   Printer,
+  RefreshCw,
 } from 'lucide-react'
-import { useState } from 'react'
+import QRCode from 'qrcode'
+import { useEffect, useState } from 'react'
 import { useTableGroups } from '@/hooks/useTableGroups'
 import { useTables, type CachedTable } from '@/hooks/useTables'
 import { IS_OFFLINE_EDITION } from '@/lib/edition'
@@ -29,6 +31,10 @@ import { cn } from '@/lib/utils'
 type Table = CachedTable
 
 const SHAPE_ICONS: Record<string, string> = { Square: '⬜', Round: '⭕', Rectangle: '▬' }
+
+// Guest menu link for a table's QR code.
+const qrUrlFor = (tb: CachedTable) =>
+  typeof window !== 'undefined' ? `${window.location.origin}/guest/${tb.qr_token}` : `/guest/${tb.qr_token}`
 
 const EMPTY_FORM = {
   table_number: '',
@@ -68,6 +74,52 @@ export default function TablePage() {
   const [copied, setCopied] = useState(false)
   const [qrPrinting, setQrPrinting] = useState(false)
   const [qrPrintMsg, setQrPrintMsg] = useState<string | null>(null)
+  const [qrImage, setQrImage] = useState<string | null>(null)
+  const [qrRenewAsk, setQrRenewAsk] = useState(false)
+  const [qrRenewing, setQrRenewing] = useState(false)
+
+  // QR image drawn in the browser.
+  useEffect(() => {
+    if (!qrTable) return
+    let live = true
+    QRCode.toDataURL(qrUrlFor(qrTable), { width: 280, margin: 2 }).then(
+      url => {
+        if (live) setQrImage(url)
+      },
+      () => {
+        if (live) setQrImage(null)
+      },
+    )
+    return () => {
+      live = false
+    }
+  }, [qrTable])
+
+  const closeQr = () => {
+    setQrTable(null)
+    setQrPrintMsg(null)
+    setQrImage(null)
+    setQrRenewAsk(false)
+  }
+
+  // New code for this table; the old printed QR stops working.
+  const renewQr = async () => {
+    if (!qrTable) return
+    if (!qrRenewAsk) {
+      setQrRenewAsk(true)
+      return
+    }
+    setQrRenewing(true)
+    const { data, error: rpcErr } = await supabase.rpc('rotate_table_qr_token', { p_table_id: qrTable.id })
+    setQrRenewing(false)
+    setQrRenewAsk(false)
+    if (rpcErr || !data) {
+      setQrPrintMsg(t.tbl_new_qr_failed)
+      return
+    }
+    setQrTable({ ...qrTable, qr_token: data as string })
+    mutateTables()
+  }
 
   // ── Open add/edit ──────────────────────────────────────────
   const openAdd = () => {
@@ -434,9 +486,8 @@ export default function TablePage() {
       {/* ── QR Code Modal ── */}
       {qrTable &&
         (() => {
-          const guestUrl =
-            typeof window !== 'undefined' ? `${window.location.origin}/guest/${qrTable.id}` : `/guest/${qrTable.id}`
-          const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=${encodeURIComponent(guestUrl)}&format=png&margin=12`
+          const guestUrl = qrUrlFor(qrTable)
+          const qrSrc = qrImage
           const label = qrTable.name ? `${qrTable.table_number} · ${qrTable.name}` : qrTable.table_number
 
           const handleCopy = () => {
@@ -461,8 +512,8 @@ export default function TablePage() {
           }
 
           const handleDownload = async () => {
+            if (!qrSrc) return
             const img = new Image()
-            img.crossOrigin = 'anonymous'
             img.src = qrSrc
             await new Promise(r => {
               img.onload = r
@@ -513,10 +564,7 @@ export default function TablePage() {
                     <span className="text-sm font-semibold text-white">{t.tbl_qr}</span>
                   </div>
                   <button
-                    onClick={() => {
-                      setQrTable(null)
-                      setQrPrintMsg(null)
-                    }}
+                    onClick={closeQr}
                     className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/50 hover:text-white transition-all active:scale-95"
                   >
                     <X className="w-4 h-4" />
@@ -526,8 +574,14 @@ export default function TablePage() {
                 {/* QR */}
                 <div className="flex flex-col items-center px-6 py-6 gap-4">
                   <div className="bg-white rounded-2xl p-3 shadow-xl shadow-black/40">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={qrSrc} alt={`QR for ${label}`} width={200} height={200} className="block" />
+                    {qrSrc ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={qrSrc} alt={`QR for ${label}`} width={200} height={200} className="block" />
+                    ) : (
+                      <div className="w-[200px] h-[200px] flex items-center justify-center">
+                        <Loader2 className="w-6 h-6 text-gray-300 animate-spin" />
+                      </div>
+                    )}
                   </div>
                   <div className="text-center">
                     <p className="text-base font-bold text-white">{label}</p>
@@ -568,6 +622,23 @@ export default function TablePage() {
                   >
                     {qrPrinting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />}
                     {t.tbl_print}
+                  </button>
+                  <button
+                    onClick={renewQr}
+                    disabled={qrRenewing}
+                    className={cn(
+                      'w-full flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-medium transition-all active:scale-95 disabled:opacity-50',
+                      qrRenewAsk
+                        ? 'bg-rose-500/15 border border-rose-500/30 text-rose-300'
+                        : 'text-white/40 hover:text-white/70',
+                    )}
+                  >
+                    {qrRenewing ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <RefreshCw className="w-3.5 h-3.5" />
+                    )}
+                    {qrRenewAsk ? t.tbl_new_qr_confirm : t.tbl_new_qr}
                   </button>
                   {qrPrintMsg === 'ok' ? (
                     <p className="text-xs text-emerald-400 flex items-center gap-1.5">

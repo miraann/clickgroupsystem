@@ -562,6 +562,9 @@ const ku: Record<keyof typeof en, string> = {
   tbl_print: 'چاپکردنی QR',
   tbl_print_ok: 'نێردرا بۆ پرینتەری وەسڵ',
   tbl_print_failed: 'چاپکردن سەرکەوتوو نەبوو',
+  tbl_new_qr: 'QR ـی نوێ',
+  tbl_new_qr_confirm: 'QR ـە کۆنەکە کار ناکات. دووبارە دابگرە بۆ دڵنیابوونەوە',
+  tbl_new_qr_failed: 'دروستکردنی QR ـی نوێ سەرکەوتوو نەبوو',
 
   // ── Menu: Payment Method ──────────────────────────
   pm_title: 'شێوازی پارەدان',
