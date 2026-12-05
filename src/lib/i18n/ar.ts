@@ -105,6 +105,7 @@ const ar: Record<keyof typeof en, string> = {
   ri_basic_info: 'المعلومات الأساسية',
   ri_name: 'اسم المطعم',
   ri_email: 'البريد الإلكتروني',
+  ri_email_locked: 'بريد تسجيل الدخول. اطلب من مزوّد الخدمة تغييره',
   ri_location: 'الموقع / العنوان',
   ri_day_start: 'وقت بدء يوم العمل',
   ri_day_start_hint:

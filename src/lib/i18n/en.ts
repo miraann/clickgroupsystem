@@ -482,6 +482,7 @@ const en = {
   ri_basic_info: 'Basic Information',
   ri_name: 'Restaurant Name',
   ri_email: 'Email Address',
+  ri_email_locked: 'Sign-in email. Ask your provider to change it',
   ri_location: 'Location / Address',
   ri_day_start: 'Business Day Start Time',
   ri_day_start_hint:

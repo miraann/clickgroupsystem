@@ -105,6 +105,7 @@ const ku: Record<keyof typeof en, string> = {
   ri_basic_info: 'زانیاری بنچینەیی',
   ri_name: 'ناوی چێشتخانە',
   ri_email: 'ئیمەیڵ',
+  ri_email_locked: 'ئیمەیڵی چوونەژوورەوە. بۆ گۆڕینی داوا لە دابینکەرەکەت بکە',
   ri_location: 'شوێن / ناونیشان',
   ri_day_start: 'کاتی دەستپێکردنی ڕۆژی کار',
   ri_day_start_hint:
