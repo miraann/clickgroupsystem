@@ -247,15 +247,15 @@ export default function PaymentScreen({
     const nextLog = [...printLog, { at: new Date().toISOString(), by: cashier }]
     setPrintCount(next)
     setPrintLog(nextLog)
-    // .then() is what actually fires the request — a builder that's built
-    // and dropped without being awaited/chained never sends anything.
-    supabase
-      .from('orders')
-      .update({ print_count: next, last_printed_at: new Date().toISOString(), print_log: nextLog })
-      .eq('id', orderId)
-      .then(({ error }) => {
-        if (error) console.error('Failed to record receipt print count:', error.message)
-      })
+    // Counted on the server (only ever goes up); show its numbers when back.
+    postOrderAction('/api/orders/print-count', { restaurantId, orderId }).then(res => {
+      if (!res.ok) {
+        console.error('Failed to record receipt print count:', res.error)
+        return
+      }
+      setPrintCount(Number(res.data.printCount) || next)
+      if (Array.isArray(res.data.printLog)) setPrintLog(res.data.printLog as typeof nextLog)
+    })
   }
 
   // Reference data (methods / discounts / surcharges / invoice #) comes from

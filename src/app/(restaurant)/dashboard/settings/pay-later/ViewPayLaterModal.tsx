@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
 import { fmtDate } from '@/lib/format'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { postOrderAction } from '@/lib/orderActions'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 import { STATUS_CFG, PAY_METHODS, isOverdue } from './types'
@@ -61,43 +62,37 @@ export function ViewPayLaterModal({ record, cashier, onClose, onDelete, onUpdate
     setSaving(true)
     setErr(null)
 
-    const newPaid = record.paid_amount + amt
-    const newStatus: PayLater['status'] = newPaid >= record.original_amount - 0.001 ? 'paid' : 'partial'
-
-    await supabase.from('pay_later_payments').insert({
-      pay_later_id: record.id,
+    // Payment and new balance are saved together on the server.
+    const res = await postOrderAction('/api/pay-later', {
+      action: 'pay',
+      restaurantId: record.restaurant_id,
+      id: record.id,
       amount: amt,
-      payment_method: payMethod,
+      method: payMethod,
       note: payNote.trim() || null,
-      created_by: cashier,
     })
 
-    const { data: updated } = await supabase
-      .from('pay_later')
-      .update({ paid_amount: newPaid, status: newStatus, updated_at: new Date().toISOString() })
-      .eq('id', record.id)
-      .select()
-      .single()
-
     setSaving(false)
-    if (updated) {
-      onUpdated(updated as PayLater)
-      setPayments(prev => [
-        {
-          id: crypto.randomUUID(),
-          pay_later_id: record.id,
-          amount: amt,
-          payment_method: payMethod,
-          note: payNote || null,
-          created_by: cashier,
-          created_at: new Date().toISOString(),
-        },
-        ...prev,
-      ])
-      setPayAmount('')
-      setPayNote('')
-      setShowPayForm(false)
+    if (!res.ok) {
+      setErr(res.error)
+      return
     }
+    onUpdated(res.data.record as PayLater)
+    setPayments(prev => [
+      {
+        id: String(res.data.paymentId ?? crypto.randomUUID()),
+        pay_later_id: record.id,
+        amount: amt,
+        payment_method: payMethod,
+        note: payNote || null,
+        created_by: cashier,
+        created_at: new Date().toISOString(),
+      },
+      ...prev,
+    ])
+    setPayAmount('')
+    setPayNote('')
+    setShowPayForm(false)
   }
 
   return (

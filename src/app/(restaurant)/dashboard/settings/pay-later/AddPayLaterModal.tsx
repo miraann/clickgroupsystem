@@ -2,7 +2,7 @@
 import { CreditCard, Plus, X, Loader2, AlertCircle, User, Phone, Hash, Calendar, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
-import { createClient } from '@/lib/supabase/client'
+import { postOrderAction } from '@/lib/orderActions'
 import type { PayLater } from './types'
 
 interface Props {
@@ -12,8 +12,8 @@ interface Props {
   onSaved: (r: PayLater) => void
 }
 
-export function AddPayLaterModal({ restaurantId, cashier, onClose, onSaved }: Props) {
-  const supabase = createClient()
+// The person who added it is taken from the session on the server.
+export function AddPayLaterModal({ restaurantId, onClose, onSaved }: Props) {
   const { t } = useLanguage()
 
   const [name, setName] = useState('')
@@ -38,29 +38,23 @@ export function AddPayLaterModal({ restaurantId, cashier, onClose, onSaved }: Pr
     }
     setSaving(true)
     setErr(null)
-    const { data, error } = await supabase
-      .from('pay_later')
-      .insert({
-        restaurant_id: restaurantId,
-        customer_name: name.trim(),
-        customer_phone: phone.trim() || null,
-        order_ref: orderRef.trim() || null,
-        table_num: tableNum.trim() || null,
-        original_amount: amt,
-        paid_amount: 0,
-        due_date: dueDate || null,
-        note: note.trim() || null,
-        status: 'pending',
-        created_by: cashier,
-      })
-      .select()
-      .single()
+    const res = await postOrderAction('/api/pay-later', {
+      action: 'add',
+      restaurantId,
+      customerName: name.trim(),
+      customerPhone: phone.trim() || null,
+      orderRef: orderRef.trim() || null,
+      tableNum: tableNum.trim() || null,
+      amount: amt,
+      dueDate: dueDate || null,
+      note: note.trim() || null,
+    })
     setSaving(false)
-    if (error) {
-      setErr(error.message)
+    if (!res.ok) {
+      setErr(res.error)
       return
     }
-    onSaved(data as PayLater)
+    onSaved(res.data.record as PayLater)
   }
 
   return (

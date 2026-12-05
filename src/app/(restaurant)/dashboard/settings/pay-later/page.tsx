@@ -6,6 +6,7 @@ import { Skel } from '@/components/ui/Skel'
 import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
 import { fmtDate } from '@/lib/format'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { postOrderAction } from '@/lib/orderActions'
 import { refetchOnRejoin } from '@/lib/realtimeResync'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
@@ -94,8 +95,13 @@ export default function PayLaterPage() {
     return true
   })
 
+  // Deleting a debt is owner only; the server checks and records it.
   const handleDelete = async (id: string) => {
-    await supabase.from('pay_later').delete().eq('id', id)
+    const res = await postOrderAction('/api/pay-later', { action: 'delete', restaurantId, id })
+    if (!res.ok) {
+      alert(res.error)
+      return
+    }
     setRecords(prev => prev.filter(r => r.id !== id))
     setViewRec(null)
   }
