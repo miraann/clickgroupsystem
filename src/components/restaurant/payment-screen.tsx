@@ -418,14 +418,7 @@ export default function PaymentScreen({
     setGeneratedInvoiceNum(invNum)
     setGeneratedOrderNum(ordNum)
 
-    logAudit(restaurantId, 'payment', {
-      table: tableNum,
-      order_id: orderId,
-      total: verifiedTotal,
-      amount_paid: paidAmt,
-      change: serverChange,
-      method: data.paymentMethodName,
-    })
+    // The payment's activity entry is written by the server.
 
     // Update customer stats using the server-verified total
     if (selectedCustomer) {

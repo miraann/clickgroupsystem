@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { serverError } from '@/lib/api-auth'
+import { logAuditServer } from '@/lib/logAudit.server'
 import { requirePermission, staffNameFor } from '@/lib/permissions/server'
 import { rateLimit } from '@/lib/rate-limit'
 import { serviceClient } from '@/lib/supabase/service'
@@ -29,6 +30,27 @@ export async function POST(req: NextRequest) {
     if (error) {
       if (error.code === '22023') return NextResponse.json({ error: error.message }, { status: 400 })
       return serverError(error)
+    }
+    const inv = data as {
+      already?: boolean
+      order_num?: string
+      customer_name?: string
+      total?: number
+      invoice_num?: string
+    }
+    if (!inv.already) {
+      await logAuditServer(
+        session,
+        'delivery_paid',
+        {
+          order_id: orderId,
+          order_num: inv.order_num,
+          customer: inv.customer_name,
+          invoice: inv.invoice_num,
+          amount: inv.total,
+        },
+        orderId,
+      )
     }
     return NextResponse.json({ invoice: data })
   } catch (e) {

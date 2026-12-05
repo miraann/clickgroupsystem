@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { serverError } from '@/lib/api-auth'
+import { logAuditServer } from '@/lib/logAudit.server'
 import { requirePermission, sessionCan, staffNameFor, forbiddenResponse } from '@/lib/permissions/server'
 import { rateLimit } from '@/lib/rate-limit'
 import { serviceClient } from '@/lib/supabase/service'
@@ -80,6 +81,30 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: false, error: msg.charAt(0).toUpperCase() + msg.slice(1) }, { status: 400 })
       }
       return serverError(error)
+    }
+    const paid = data as {
+      already?: boolean
+      finalTotal?: number
+      amountPaid?: number
+      changeAmount?: number
+      paymentMethodName?: string
+      invoiceNum?: string
+    }
+    if (!paid.already) {
+      await logAuditServer(
+        session,
+        'payment',
+        {
+          table: body.tableNum,
+          order_id: orderId,
+          invoice: paid.invoiceNum,
+          total: paid.finalTotal,
+          amount_paid: paid.amountPaid,
+          change: paid.changeAmount,
+          method: paid.paymentMethodName,
+        },
+        orderId,
+      )
     }
     return NextResponse.json(data)
   } catch (err: unknown) {
