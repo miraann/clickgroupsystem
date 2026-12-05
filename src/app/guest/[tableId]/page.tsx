@@ -248,16 +248,13 @@ export default function GuestPage() {
   const callWaiter = async () => {
     if (waiterCooldown || waiterLoading || !table || !restaurant) return
     setWaiterLoading(true)
-    await supabase.from('waiter_calls').insert({
-      restaurant_id: restaurant.id,
-      table_id:      table.id,
-      table_number:  table.table_number || String(table.seq),
-      table_name:    table.name || null,
-      status:        'pending',
-    })
-    // The 'waiter_call' audit entry is written by a trigger on waiter_calls.
-    sendPush(restaurant.id, 'waiter')
+    // Server-side: the label comes from the table, one open call per table.
+    const { data, error } = await supabase.rpc('guest_call_waiter', { p_table_id: table.id })
     setWaiterLoading(false)
+    if (error) return
+    // Only a new call notifies staff; pressing again while one is open does not.
+    // The 'waiter_call' audit entry is written by a trigger on waiter_calls.
+    if (!(data as { already?: boolean } | null)?.already) sendPush(restaurant.id, 'waiter')
     setWaiterCalled(true)
     setWaiterCooldown(true)
     setTimeout(() => setWaiterCalled(false),   4000)

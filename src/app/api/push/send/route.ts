@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import webpush from 'web-push'
 import { createClient as createServiceClient } from '@supabase/supabase-js'
-import { rateLimit } from '@/lib/rate-limit'
+import { limitByKey, rateLimit } from '@/lib/rate-limit'
 import { getRestaurantSession } from '@/lib/api-auth'
 
 // ── VAPID (browser web push) ──────────────────────────────────────
@@ -224,8 +224,8 @@ export async function POST(req: NextRequest) {
     if (!restaurant) return NextResponse.json({ error: 'Restaurant not found' }, { status: 404 })
 
     if (!trusted) {
-      // Per-restaurant throttle for the public path.
-      if (!(await rateLimit(req, `push/send:rid:${restaurant_id}`, 12, 60_000))) {
+      // Per-restaurant throttle for the public path (whatever IP it comes from).
+      if (!(await limitByKey(`push/public:${restaurant_id}:${type}`, 6, 60_000))) {
         return NextResponse.json({ error: 'Too many requests' }, { status: 429 })
       }
       // Tie the notification to a real, recent event so it can't be used as a

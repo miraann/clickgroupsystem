@@ -8,7 +8,6 @@ import {
   Truck, Clock, Package, Crosshair, Eye,
   ShieldCheck, ChevronRight, User, Phone, Tag,
 } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
 
 // Lazy-load the map to avoid SSR
@@ -1060,23 +1059,35 @@ export default function DeliveryCheckout({
   const applyCoupon = async () => {
     if (!couponCode.trim()) return
     setCouponLoading(true); setCouponErr(null)
-    // Looked up server-side (security definer) — customers are anon and must
-    // not be able to list a restaurant's discount codes.
-    const sb = createClient()
-    const { data } = await sb
-      .rpc('guest_validate_discount_code', { p_restaurant_id: restaurantId, p_code: couponCode.trim() })
+    // Checked on the server (customers must not be able to list a restaurant's codes).
+    const res = await fetch('/api/guest/coupon', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ restaurant_id: restaurantId, code: couponCode.trim() }),
+    }).catch(() => null)
+    const data = res ? await res.json().catch(() => null) as {
+      ok: boolean; reason?: string; id?: string; code?: string
+      discount_type?: string; discount_value?: number; min_order_amount?: number
+    } | null : null
 
-    if (!data) { setCouponErr(t.dck_err_coupon_invalid); setCouponLoading(false); return }
-    if (data.expires_at && new Date(data.expires_at) < new Date()) { setCouponErr(t.dck_err_coupon_expired); setCouponLoading(false); return }
-    if (data.max_uses !== null && data.used_count >= data.max_uses) { setCouponErr(t.dck_err_coupon_limit); setCouponLoading(false); return }
-    if (data.min_order_amount > 0 && cartTotal < data.min_order_amount) {
-      setCouponErr(`Minimum order of ${formatPrice(data.min_order_amount)} required`)
+    if (!data || !data.ok) {
+      setCouponErr(
+        data?.reason === 'expired' ? t.dck_err_coupon_expired
+          : data?.reason === 'used_up' ? t.dck_err_coupon_limit
+          : t.dck_err_coupon_invalid,
+      )
+      setCouponLoading(false); return
+    }
+    const minOrder = Number(data.min_order_amount ?? 0)
+    const value = Number(data.discount_value ?? 0)
+    if (minOrder > 0 && cartTotal < minOrder) {
+      setCouponErr(`Minimum order of ${formatPrice(minOrder)} required`)
       setCouponLoading(false); return
     }
     const disc = data.discount_type === 'percentage'
-      ? Math.min((cartTotal * data.discount_value) / 100, cartTotal)
-      : Math.min(data.discount_value, cartTotal)
-    setAppliedCoupon({ id: data.id, code: data.code, discount: disc })
+      ? Math.min((cartTotal * value) / 100, cartTotal)
+      : Math.min(value, cartTotal)
+    setAppliedCoupon({ id: data.id ?? '', code: data.code ?? couponCode.trim(), discount: disc })
     setCouponLoading(false)
   }
 
