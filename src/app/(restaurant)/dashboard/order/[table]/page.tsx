@@ -11,6 +11,7 @@ import { usePermissions } from '@/lib/permissions/PermissionsContext'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
 import { useCheckoutData } from '@/hooks/useCheckoutData'
 import { SWR_KEY as DASH_KEY } from '@/hooks/useDashboardTables'
+import { orderItemAction } from '@/lib/orderActions'
 
 import { useOrderState } from './useOrderState'
 import { OrderHeader }      from './components/OrderHeader'
@@ -269,24 +270,26 @@ function OrderPage() {
           currentTable={table}
           supabase={order.supabase}
           formatPrice={formatPrice}
-          onVoid={reason => { order.voidItem(order.actionItem!.id, reason); order.setActionItem(null) }}
-          onPriceChange={newPrice => {
-            order.supabase.from('order_items')
-              .update({ item_price: newPrice, updated_at: new Date().toISOString() })
-              .eq('id', order.actionItem!.id)
-              .then(() => {
-                order.setDbItems(prev => prev.map(i => i.id === order.actionItem!.id ? { ...i, item_price: newPrice } : i))
-                order.setActionItem(null)
-              })
+          onVoid={async reason => {
+            const err = await order.voidItem(order.actionItem!.id, reason)
+            if (!err) order.setActionItem(null)
+            return err
           }}
-          onDiscount={discountedPrice => {
-            order.supabase.from('order_items')
-              .update({ item_price: discountedPrice, updated_at: new Date().toISOString() })
-              .eq('id', order.actionItem!.id)
-              .then(() => {
-                order.setDbItems(prev => prev.map(i => i.id === order.actionItem!.id ? { ...i, item_price: discountedPrice } : i))
-                order.setActionItem(null)
-              })
+          onPriceChange={async newPrice => {
+            const itemId = order.actionItem!.id
+            const res = await orderItemAction(order.restaurantId, { action: 'price', itemId, price: newPrice })
+            if (!res.ok) return res.error
+            order.setDbItems(prev => prev.map(i => i.id === itemId ? { ...i, item_price: newPrice } : i))
+            order.setActionItem(null)
+            return null
+          }}
+          onDiscount={async discountedPrice => {
+            const itemId = order.actionItem!.id
+            const res = await orderItemAction(order.restaurantId, { action: 'discount', itemId, price: discountedPrice })
+            if (!res.ok) return res.error
+            order.setDbItems(prev => prev.map(i => i.id === itemId ? { ...i, item_price: discountedPrice } : i))
+            order.setActionItem(null)
+            return null
           }}
           onTransferred={() => { order.setDbItems(prev => prev.filter(i => i.id !== order.actionItem!.id)); order.setActionItem(null) }}
           onClose={() => order.setActionItem(null)}

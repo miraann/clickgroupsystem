@@ -5,10 +5,11 @@ import { logAuditServer } from '@/lib/logAudit.server'
 import type { AuditAction } from '@/lib/logAudit'
 
 // Activity entries sent by the dashboard. The person comes from the session.
-// Payments and public events are recorded by their own server code, not here.
+// Payments, line changes, pay later and public events are recorded by their
+// own server code, not here.
 const CLIENT_ACTIONS: ReadonlySet<AuditAction> = new Set<AuditAction>([
   'add', 'edit', 'delete', 'toggle', 'update_settings', 'print',
-  'void_item', 'edit_price', 'apply_discount', 'transfer_item', 'send_to_kitchen', 'print_bill', 'pay_later',
+  'send_to_kitchen', 'print_bill',
   'kds_cooking', 'kds_ready',
   'delivery_confirmed', 'delivery_out', 'delivery_delivered', 'delivery_cancelled',
   'pending_approved', 'pending_declined',
