@@ -9,6 +9,7 @@ import {
   verifyDeviceToken,
   verifyRestaurantToken,
 } from '@/lib/session'
+import { posSessionState } from '@/lib/posSession.server'
 
 // A device pass marks a browser as one of the restaurant's own devices: it is
 // set when someone signs in there with the restaurant email + password, or
@@ -33,7 +34,8 @@ export async function setDevicePass(res: NextResponse, restaurantId: string, dev
 export async function hasLoginSessionFor(req: NextRequest, restaurantId: string): Promise<boolean> {
   const token = req.cookies.get(RESTAURANT_COOKIE)?.value
   const session = token ? await verifyRestaurantToken(token) : null
-  return session?.rid === restaurantId
+  if (session?.rid !== restaurantId) return false
+  return (await posSessionState(session)) === 'alive'
 }
 
 /** The browser's device pass, if it belongs to `restaurantId`. */

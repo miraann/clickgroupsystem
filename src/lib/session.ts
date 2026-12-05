@@ -64,6 +64,7 @@ export interface RestaurantSession {
   exp:   number          // unix seconds
   sid?:  string          // staff_id — set for staff PIN sessions only
   rlid?: string          // role_id  — set for staff PIN sessions only; keys server-side permission checks
+  asid:  string          // the sign-in session this cookie belongs to (pos_sessions.id)
 }
 
 interface RestaurantTokenOpts {
@@ -75,10 +76,11 @@ interface RestaurantTokenOpts {
 export async function createRestaurantToken(
   rid: string,
   role: RestaurantRole,
+  asid: string,
   opts: RestaurantTokenOpts = {},
 ): Promise<string> {
   const { sid, rlid, ttlMs = 8 * 3600 * 1000 } = opts
-  const payload: RestaurantSession = { rid, role, exp: Math.floor((Date.now() + ttlMs) / 1000) }
+  const payload: RestaurantSession = { rid, role, asid, exp: Math.floor((Date.now() + ttlMs) / 1000) }
   if (sid)  payload.sid  = sid
   if (rlid) payload.rlid = rlid
   return sign(toBase64Url(enc.encode(JSON.stringify(payload))))
@@ -93,6 +95,7 @@ export async function verifyRestaurantToken(token: string): Promise<RestaurantSe
     if (session.typ !== undefined) return null
     if (session.role !== 'owner' && session.role !== 'staff') return null
     if (typeof session.rid !== 'string' || typeof session.exp !== 'number') return null
+    if (typeof session.asid !== 'string' || !session.asid) return null
     if (Date.now() / 1000 > session.exp) return null
     return session
   } catch {

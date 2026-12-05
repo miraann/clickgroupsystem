@@ -1,14 +1,13 @@
 'use client'
 import { useRouter } from 'next/navigation'
 import { ShieldOff, LogOut } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
+import { signOutSession } from '@/lib/signOut'
 
 export default function UnauthorizedPage() {
   const router = useRouter()
 
   const handleLogout = async () => {
-    const supabase = createClient()
-    await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+    await signOutSession()
     const slug = localStorage.getItem('restaurant_slug')
     const keys = [
       'restaurant_id', 'restaurant_slug', 'restaurant_name', 'owner_session',

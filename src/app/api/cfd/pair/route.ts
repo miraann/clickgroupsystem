@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { rateLimit, tooManyFailures, recordFailure } from '@/lib/rate-limit'
 import { checkRestaurantPassword } from '@/lib/restaurant-password'
-import { attachRestaurantSupabaseSession } from '@/lib/supabase/session-bridge'
+import { startPosSession } from '@/lib/posSession.server'
 
 // Pairs a Customer Facing Display with a restaurant. Unlike the dashboard
 // login there is no PIN step and no __pos_restaurant cookie — the display gets
@@ -37,9 +37,7 @@ export async function POST(req: NextRequest) {
       ok: true,
       restaurant: { name: restaurant.name, menu_slug: restaurant.menu_slug },
     })
-    const bridge = await attachRestaurantSupabaseSession(req, res, restaurant.id)
-    if (bridge !== 'ok') {
-      console.error('[cfd/pair] supabase session not attached:', bridge)
+    if (!(await startPosSession(req, res, { restaurantId: restaurant.id, kind: 'display' }))) {
       return NextResponse.json({ error: 'This restaurant is not fully set up yet. Contact support.' }, { status: 503 })
     }
     return res

@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback, useRef, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { signOutSession } from '@/lib/signOut'
 import { ChefHat, RefreshCw, Check, CheckCheck, Clock, Wifi, WifiOff, Flame, Bell, Layers, AlertTriangle, X, Volume2, Truck, LogOut } from 'lucide-react'
 import { logAudit } from '@/lib/logAudit'
 import { ModuleGate } from '@/components/ModuleGate'
@@ -863,7 +864,7 @@ function KdsPage() {
   // KDS has no Home / nav — this is the only way off the screen, whether it's
   // running in the native single-screen kiosk shell or the regular dashboard.
   const logout = async () => {
-    await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+    await signOutSession()
     const slug = localStorage.getItem('restaurant_slug')
     const keys = ['restaurant_id', 'restaurant_slug', 'restaurant_name', 'owner_session', 'pos_staff_id', 'pos_staff_name', 'pos_staff_role', 'pos_staff_color', 'pos_role_permissions', 'pos_role_name']
     keys.forEach(k => localStorage.removeItem(k))

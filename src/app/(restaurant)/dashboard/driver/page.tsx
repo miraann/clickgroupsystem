@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { signOutSession } from '@/lib/signOut'
 import { useDeliveryOrders } from '@/hooks/useDeliveryOrders'
 import { useWebPush } from '@/hooks/useWebPush'
 import DriverOrderAlert from '@/components/delivery/DriverOrderAlert'
@@ -176,7 +177,7 @@ export default function DriverPage() {
   // PIN-only drivers have no dashboard.access, so router.back() has nowhere
   // useful to land — this is the only way to end the session on this screen.
   const logout = async () => {
-    await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+    await signOutSession()
     const slug = localStorage.getItem('restaurant_slug')
     const keys = ['restaurant_id', 'restaurant_slug', 'restaurant_name', 'owner_session', 'pos_staff_id', 'pos_staff_name', 'pos_staff_role', 'pos_staff_color', 'pos_role_permissions', 'pos_role_name']
     keys.forEach(k => localStorage.removeItem(k))
