@@ -2,21 +2,22 @@
 import { X, Trash2, Tag, ArrowRightLeft, DollarSign, Loader2 } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
-import { logAudit } from '@/lib/logAudit'
+import { orderItemAction } from '@/lib/orderActions'
 import { usePermissions } from '@/lib/permissions/PermissionsContext'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 import type { DbOrderItem } from '../types'
 
+// Each action resolves to an error message, or null when it worked.
 interface Props {
   item: DbOrderItem
   restaurantId: string
   currentTable: string
   supabase: ReturnType<typeof createClient>
   formatPrice: (n: number) => string
-  onVoid: (reason: string) => void
-  onPriceChange: (p: number) => void
-  onDiscount: (p: number) => void
+  onVoid: (reason: string) => Promise<string | null>
+  onPriceChange: (p: number) => Promise<string | null>
+  onDiscount: (p: number) => Promise<string | null>
   onTransferred: () => void
   onClose: () => void
 }
@@ -86,68 +87,22 @@ export function OrderedItemModal({
     }
     setWorking(true)
     setErr(null)
-
-    const { data: existing } = await supabase
-      .from('orders')
-      .select('id')
-      .eq('restaurant_id', restaurantId)
-      .eq('table_number', tbl)
-      .eq('status', 'active')
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-    let targetOrderId = existing?.id
-    if (!targetOrderId) {
-      const { data: newOrder, error } = await supabase
-        .from('orders')
-        .insert({ restaurant_id: restaurantId, table_number: tbl, status: 'active', total: 0 })
-        .select('id')
-        .single()
-      if (error) {
-        setErr(error.message)
-        setWorking(false)
-        return
-      }
-      targetOrderId = newOrder.id
-    }
-
-    const { error } = await supabase.from('order_items').update({ order_id: targetOrderId }).eq('id', item.id)
-    if (error) {
-      setErr(error.message)
-      setWorking(false)
+    const res = await orderItemAction(restaurantId, { action: 'transfer', itemId: item.id, toTable: tbl })
+    setWorking(false)
+    if (!res.ok) {
+      setErr(res.error)
       return
     }
-
-    const { data: srcOrder } = await supabase
-      .from('orders')
-      .select('id')
-      .eq('restaurant_id', restaurantId)
-      .eq('table_number', parseInt(currentTable))
-      .eq('status', 'active')
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-    if (srcOrder?.id) {
-      const { count } = await supabase
-        .from('order_items')
-        .select('id', { count: 'exact', head: true })
-        .eq('order_id', srcOrder.id)
-        .neq('status', 'void')
-      if ((count ?? 0) === 0) {
-        await supabase
-          .from('orders')
-          .update({ status: 'closed', updated_at: new Date().toISOString() })
-          .eq('id', srcOrder.id)
-      }
-    }
-    logAudit(
-      restaurantId,
-      'transfer_item',
-      { item_name: item.item_name, qty: item.qty, from_table: currentTable, to_table: targetTable },
-      item.id,
-    )
-    setWorking(false)
     onTransferred()
+  }
+
+  const run = async (action: () => Promise<string | null>) => {
+    if (working) return
+    setWorking(true)
+    setErr(null)
+    const error = await action()
+    setWorking(false)
+    if (error) setErr(error)
   }
 
   const actions = [
@@ -280,21 +235,9 @@ export function OrderedItemModal({
                 <button
                   onClick={() => {
                     if (!canVoid) return
-                    logAudit(
-                      restaurantId,
-                      'void_item',
-                      {
-                        item_name: item.item_name,
-                        qty: item.qty,
-                        price: item.item_price,
-                        reason: voidReasonText,
-                        table: currentTable,
-                      },
-                      item.id,
-                    )
-                    onVoid(voidReasonText)
+                    run(() => onVoid(voidReasonText))
                   }}
-                  disabled={!canVoid}
+                  disabled={!canVoid || working}
                   className="py-3 rounded-xl bg-rose-700 hover:bg-rose-600 text-white text-sm font-semibold transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   {tr.ord_void_item}
@@ -346,24 +289,8 @@ export function OrderedItemModal({
                   {tr.back}
                 </button>
                 <button
-                  onClick={() => {
-                    logAudit(
-                      restaurantId,
-                      'apply_discount',
-                      {
-                        item_name: item.item_name,
-                        qty: item.qty,
-                        original_price: item.item_price,
-                        discounted_price: discountedPrice,
-                        discount_type: discountType,
-                        discount_val: discountVal,
-                        table: currentTable,
-                      },
-                      item.id,
-                    )
-                    onDiscount(discountedPrice)
-                  }}
-                  disabled={!discountVal}
+                  onClick={() => run(() => onDiscount(discountedPrice))}
+                  disabled={!discountVal || working}
                   className="py-3 rounded-xl bg-amber-700 hover:bg-amber-600 disabled:opacity-40 text-white text-sm font-semibold transition-all active:scale-95"
                 >
                   {tr.ord_apply}
@@ -435,22 +362,8 @@ export function OrderedItemModal({
                   {tr.back}
                 </button>
                 <button
-                  onClick={() => {
-                    logAudit(
-                      restaurantId,
-                      'edit_price',
-                      {
-                        item_name: item.item_name,
-                        qty: item.qty,
-                        old_price: item.item_price,
-                        new_price: parseFloat(newPrice) || 0,
-                        table: currentTable,
-                      },
-                      item.id,
-                    )
-                    onPriceChange(parseFloat(newPrice) || 0)
-                  }}
-                  disabled={!newPrice}
+                  onClick={() => run(() => onPriceChange(parseFloat(newPrice) || 0))}
+                  disabled={!newPrice || working}
                   className="py-3 rounded-xl bg-violet-700 hover:bg-violet-600 disabled:opacity-40 text-white text-sm font-semibold transition-all active:scale-95"
                 >
                   {tr.ord_save_price}
@@ -458,6 +371,8 @@ export function OrderedItemModal({
               </div>
             </div>
           )}
+
+          {err && view !== 'transfer' && <p className="mt-3 text-xs text-rose-400">{err}</p>}
         </div>
       </div>
     </div>

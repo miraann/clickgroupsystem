@@ -1034,81 +1034,26 @@ function RecoverTableTab({ restaurantId }: { restaurantId: string }) {
     setRecoverError(null)
     setRecoverSuccess(null)
 
-    // 1. Find invoice
-    const { data: invoice, error: e1 } = await supabase
-      .from('invoices')
-      .select('*')
-      .eq('restaurant_id', restaurantId)
-      .eq('invoice_num', inv)
-      .maybeSingle()
-    if (e1 || !invoice) {
-      setRecoverError('پسووڵە نەدۆزرایەوە. ژمارەی پسووڵە بپشکنە و دووبارە هەوڵ بدە.')
+    // Reopened on the server (owner only), which also keeps the recovery log.
+    const res = await fetch('/api/orders/recover', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ restaurantId, invoiceNum: inv, reason: reason.trim() || null }),
+    }).catch(() => null)
+    const data = ((await res?.json().catch(() => ({}))) ?? {}) as { tableNum?: string; error?: string; code?: string }
+    if (!res?.ok) {
+      setRecoverError(
+        data.code === 'invoice_not_found'
+          ? 'پسووڵە نەدۆزرایەوە. ژمارەی پسووڵە بپشکنە و دووبارە هەوڵ بدە.'
+          : data.code === 'order_not_found'
+            ? 'فەرمان نەدۆزرایەوە یان پێشتر چالاکە. ژمارەی پسووڵە بپشکنە.'
+            : (data.error ?? 'Something went wrong'),
+      )
       setRecovering(false)
       return
     }
 
-    // 2. Find the order — try by order_num first, fallback to table_number
-    let order: { id: string; order_num: string | null; status: string } | null = null
-    if (invoice.order_num) {
-      const { data } = await supabase
-        .from('orders')
-        .select('id, order_num, status')
-        .eq('restaurant_id', restaurantId)
-        .eq('order_num', invoice.order_num)
-        .neq('status', 'active')
-        .limit(1)
-        .maybeSingle()
-      order = data ?? null
-    }
-    if (!order) {
-      const { data } = await supabase
-        .from('orders')
-        .select('id, order_num, status')
-        .eq('restaurant_id', restaurantId)
-        .eq('table_number', invoice.table_num)
-        .neq('status', 'active')
-        .order('updated_at', { ascending: false })
-        .limit(1)
-        .maybeSingle()
-      order = data ?? null
-    }
-    if (!order) {
-      setRecoverError('فەرمان نەدۆزرایەوە یان پێشتر چالاکە. ژمارەی پسووڵە بپشکنە.')
-      setRecovering(false)
-      return
-    }
-
-    // 3. Reopen order
-    const { error: e3 } = await supabase
-      .from('orders')
-      .update({ status: 'active', updated_at: new Date().toISOString() })
-      .eq('id', order.id)
-    if (e3) {
-      setRecoverError(`کردنەوەی فەرمان سەرکەوتوو نەبوو: ${e3.message}`)
-      setRecovering(false)
-      return
-    }
-
-    // 4. Reopen voided items → set back to 'sent'
-    await supabase.from('order_items').update({ status: 'sent' }).eq('order_id', order.id).eq('status', 'void')
-
-    // 5. Get current user name
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-    const recoveredBy = user?.user_metadata?.full_name ?? user?.email ?? 'Staff'
-
-    // 6. Log the recovery
-    await supabase.from('table_recoveries').insert({
-      restaurant_id: restaurantId,
-      invoice_num: inv,
-      order_num: invoice.order_num ?? order.order_num ?? null,
-      table_num: invoice.table_num,
-      recovered_by: recoveredBy,
-      reason: reason.trim() || null,
-    })
-
-    setRecoverSuccess(`مێز ${invoice.table_num} بە سەرکەوتوویی گەڕێندرایەوە!`)
+    setRecoverSuccess(`مێز ${data.tableNum} بە سەرکەوتوویی گەڕێندرایەوە!`)
     setInvInput('')
     setReason('')
     setShowModal(false)

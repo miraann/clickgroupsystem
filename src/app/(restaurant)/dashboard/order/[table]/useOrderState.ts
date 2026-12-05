@@ -5,7 +5,7 @@ import { useRestaurant } from '@/hooks/useRestaurant'
 import { browserOnline } from '@/lib/edition'
 import { logAudit } from '@/lib/logAudit'
 import { enqueueOrder, getQueueCount, syncAllQueued } from '@/lib/offlineQueue'
-import { assignOrderNumber } from '@/lib/orderNumber'
+import { orderItemAction } from '@/lib/orderActions'
 import { sendToKitchenAtomic, type SendResult } from '@/lib/orderSend'
 import { usePermissions } from '@/lib/permissions/PermissionsContext'
 import { printKitchenTicket } from '@/lib/printKitchenTicket'
@@ -254,47 +254,6 @@ export function useOrderState(table: string, guestCount: number) {
     })
   }
 
-  // ── Create order on first send ────────────────────────────────
-  const createOrderIfNeeded = async (): Promise<string | null> => {
-    if (orderId) return orderId
-    if (!restaurantId) return null
-    const { data: newOrder, error } = await supabase
-      .from('orders')
-      .insert({
-        restaurant_id: restaurantId,
-        table_number: parseInt(table),
-        guests: guestCount,
-        status: 'active',
-        total: 0,
-      })
-      .select('id')
-      .single()
-    if (error || !newOrder) {
-      setSendError(error?.message ?? 'Failed to open table')
-      return null
-    }
-    setOrderId(newOrder.id)
-    return newOrder.id
-  }
-
-  // ── Mint a fresh order number for THIS send ────────────────────
-  // Mirrors pos_send_to_kitchen (20260913_03), which reassigns order_num on
-  // every send instead of only the table's first — two separate kitchen
-  // tickets for the same still-open table must never carry the same number.
-  const nextOrderNumber = async (oid: string): Promise<string | null> => {
-    if (!restaurantId) return null
-    try {
-      const ordNum = await assignOrderNumber(supabase, restaurantId, oid)
-      setOrderNum(ordNum)
-      return ordNum
-    } catch (e) {
-      // Number assignment failed (see legacyAssignOrderNumber) — surface it
-      // rather than silently leaving the order numberless or mis-numbered.
-      setSendError(e instanceof Error ? e.message : 'Failed to assign order number')
-      return null
-    }
-  }
-
   // ── Update guest count in DB ──────────────────────────────────
   const updateGuestInDb = async (count: number) => {
     if (orderId) {
@@ -341,6 +300,7 @@ export function useOrderState(table: string, guestCount: number) {
         sent_at: now,
         note: allParts.length > 0 ? allParts.join(' · ') : null,
         station_id: item.category_id ? (catStationMap.get(item.category_id) ?? null) : null,
+        option_ids: entry.selectedOptions.map(o => o.option_id),
       }
     })
 
@@ -358,6 +318,7 @@ export function useOrderState(table: string, guestCount: number) {
           qty: r.qty,
           note: r.note,
           station_id: r.station_id,
+          option_ids: r.option_ids,
         })),
         staff_id: typeof window !== 'undefined' ? localStorage.getItem('pos_staff_id') : null,
         staff_name: typeof window !== 'undefined' ? localStorage.getItem('pos_staff_name') : null,
@@ -413,7 +374,7 @@ export function useOrderState(table: string, guestCount: number) {
     }
 
     // ── Online: one atomic RPC (find/create order + number + items, under a
-    //    per-table lock). Falls back to the legacy 4-step path pre-migration. ──
+    //    per-table lock). Lines are priced on the server from the menu. ──
     let atomic: SendResult | null = null
     try {
       atomic = await sendToKitchenAtomic(supabase, {
@@ -427,6 +388,7 @@ export function useOrderState(table: string, guestCount: number) {
           qty: r.qty,
           note: r.note,
           station_id: r.station_id,
+          option_ids: r.option_ids,
         })),
       })
     } catch (e) {
@@ -452,45 +414,7 @@ export function useOrderState(table: string, guestCount: number) {
       return
     }
 
-    // ── Fallback: legacy multi-step path (pre-migration only) ──────────────
-    const oid = await createOrderIfNeeded()
-    if (!oid) {
-      setSending(false)
-      return
-    }
-    const ordNum = await nextOrderNumber(oid)
-    if (!ordNum) {
-      setSending(false)
-      return
-    }
-
-    const rows = baseRows.map(r => ({ ...r, order_id: oid }))
-    const { data: inserted, error } = await supabase
-      .from('order_items')
-      .insert(rows)
-      .select('id,item_name,item_price,qty,status,note')
-
-    if (error) {
-      setSendError(error.message)
-    } else if (inserted) {
-      const newItems = inserted as DbOrderItem[]
-      setDbItems(prev => mergeInto(prev, newItems))
-      const allItems = [...dbItems, ...newItems]
-      const total = allItems.reduce((s, i) => s + i.item_price * i.qty, 0)
-      await supabase.from('orders').update({ total, updated_at: new Date().toISOString() }).eq('id', oid)
-      setDraft(new Map())
-      setActiveTab('ordered')
-
-      if (restaurantId) {
-        logAudit(restaurantId, 'send_to_kitchen', {
-          table,
-          order_id: oid,
-          item_count: rows.length,
-          items: rows.map(r => `${r.qty}× ${r.item_name}`).join(', '),
-        })
-        printTicket(ordNum)
-      }
-    }
+    setSendError('Failed to send')
     setSending(false)
   }
 
@@ -522,6 +446,7 @@ export function useOrderState(table: string, guestCount: number) {
       sent_at: now,
       note: allParts.length > 0 ? allParts.join(' · ') : null,
       station_id: menuItem.category_id ? (catStationMap.get(menuItem.category_id) ?? null) : null,
+      option_ids: entry.selectedOptions.map(o => o.option_id),
     }
 
     // ── Offline: queue single item ────────────────────────────
@@ -539,6 +464,7 @@ export function useOrderState(table: string, guestCount: number) {
             qty: baseRow.qty,
             note: baseRow.note,
             station_id: baseRow.station_id,
+            option_ids: baseRow.option_ids,
           },
         ],
         staff_id: typeof window !== 'undefined' ? localStorage.getItem('pos_staff_id') : null,
@@ -566,7 +492,7 @@ export function useOrderState(table: string, guestCount: number) {
       return true
     }
 
-    // ── Online: atomic RPC first, legacy fallback pre-migration ───────────
+    // ── Online: atomic RPC (priced on the server) ─────────────────────────
     let atomic: SendResult | null = null
     try {
       atomic = await sendToKitchenAtomic(supabase, {
@@ -581,6 +507,7 @@ export function useOrderState(table: string, guestCount: number) {
             qty: baseRow.qty,
             note: baseRow.note,
             station_id: baseRow.station_id,
+            option_ids: baseRow.option_ids,
           },
         ],
       })
@@ -610,68 +537,17 @@ export function useOrderState(table: string, guestCount: number) {
       return true
     }
 
-    // ── Fallback: legacy multi-step path (pre-migration only) ─────────────
-    const oid = await createOrderIfNeeded()
-    if (!oid) {
-      setSending(false)
-      return false
-    }
-    if (!(await nextOrderNumber(oid))) {
-      setSending(false)
-      return false
-    }
-
-    const row = { ...baseRow, order_id: oid }
-    const { data: inserted, error } = await supabase
-      .from('order_items')
-      .insert([row])
-      .select('id,item_name,item_price,qty,status,note')
-
-    if (error) {
-      setSendError(error.message)
-      setSending(false)
-      return false
-    }
-    if (inserted) {
-      const newItems = inserted as DbOrderItem[]
-      setDbItems(prev => [...prev, ...newItems])
-      const allItems = [...dbItems, ...newItems]
-      const total = allItems.reduce((s, i) => s + i.item_price * i.qty, 0)
-      await supabase.from('orders').update({ total, updated_at: new Date().toISOString() }).eq('id', oid)
-      setDraft(prev => {
-        const m = new Map(prev)
-        m.delete(menuItem.id)
-        return m
-      })
-      setActiveTab('ordered')
-      if (restaurantId) {
-        logAudit(restaurantId, 'send_to_kitchen', {
-          table,
-          order_id: oid,
-          item_name: menuItem.name,
-          qty: entry.qty,
-        })
-      }
-    }
+    setSendError('Failed to send')
     setSending(false)
-    return true
+    return false
   }
 
-  // ── Void a sent item ─────────────────────────────────────────
-  const voidItem = async (itemId: string, reason: string) => {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-    const voidedBy = user?.user_metadata?.full_name ?? user?.email ?? 'Staff'
-    await supabase
-      .from('order_items')
-      .update({ status: 'void', void_reason: reason, voided_by: voidedBy })
-      .eq('id', itemId)
-    const remaining = dbItems.filter(i => i.id !== itemId)
-    setDbItems(remaining)
-    if (orderId && remaining.length === 0) {
-      await supabase.from('orders').update({ status: 'closed', updated_at: new Date().toISOString() }).eq('id', orderId)
-    }
+  // ── Void a sent item (checked and recorded on the server) ────
+  const voidItem = async (itemId: string, reason: string): Promise<string | null> => {
+    const res = await orderItemAction(restaurantId, { action: 'void', itemId, reason })
+    if (!res.ok) return res.error
+    setDbItems(prev => prev.filter(i => i.id !== itemId))
+    return null
   }
 
   // ── Derived values ───────────────────────────────────────────
@@ -745,7 +621,6 @@ export function useOrderState(table: string, guestCount: number) {
     handleSend,
     sendSingleItem,
     voidItem,
-    createOrderIfNeeded,
     updateGuestInDb,
   }
 }

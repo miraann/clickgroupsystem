@@ -41,6 +41,7 @@ import { useLanguage } from '@/lib/i18n/LanguageContext'
 import type { TranslationKey } from '@/lib/i18n/translations'
 import { isDeliveryKiosk } from '@/lib/kioskMode'
 import { logAudit, type AuditAction } from '@/lib/logAudit'
+import { orderItemAction } from '@/lib/orderActions'
 import { usePermissions } from '@/lib/permissions/PermissionsContext'
 import { getStaffHome } from '@/lib/permissions/staffHome'
 import { printKitchenTicket } from '@/lib/printKitchenTicket'
@@ -600,13 +601,10 @@ export default function DeliveryOrdersPage() {
       }
     }
 
-    // If cancelled → void all active order_items (pending, sent, cooking)
-    if (newStatus === 'cancelled') {
-      await supabase
-        .from('order_items')
-        .update({ status: 'void', void_reason: 'Delivery cancelled' })
-        .eq('order_id', orderId)
-        .in('status', ['pending', 'sent', 'cooking'])
+    // If cancelled → void all active order_items (pending, sent, cooking), on the server
+    if (newStatus === 'cancelled' && restaurantId) {
+      const res = await orderItemAction(restaurantId, { action: 'cancel_delivery', orderId })
+      if (!res.ok) alert(res.error)
     }
 
     // Audit log

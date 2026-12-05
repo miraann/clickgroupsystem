@@ -5,7 +5,8 @@ import { logAuditServer } from '@/lib/logAudit.server'
 import { rateLimit } from '@/lib/rate-limit'
 
 // Activity entries sent by the dashboard. The person comes from the session.
-// Payments and public events are recorded by their own server code, not here.
+// Payments, line changes, pay later and public events are recorded by their
+// own server code, not here.
 const CLIENT_ACTIONS: ReadonlySet<AuditAction> = new Set<AuditAction>([
   'add',
   'edit',
@@ -13,13 +14,8 @@ const CLIENT_ACTIONS: ReadonlySet<AuditAction> = new Set<AuditAction>([
   'toggle',
   'update_settings',
   'print',
-  'void_item',
-  'edit_price',
-  'apply_discount',
-  'transfer_item',
   'send_to_kitchen',
   'print_bill',
-  'pay_later',
   'kds_cooking',
   'kds_ready',
   'delivery_confirmed',
