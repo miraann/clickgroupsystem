@@ -400,10 +400,7 @@ export default function DeliveryOrdersPage() {
       (prev ?? []).map(o => o.delivery_id === order.delivery_id ? { ...o, paid: true } : o),
       false
     )
-    logAudit(restaurantId, 'delivery_paid', {
-      delivery_id: order.delivery_id, order_id: order.order_id, customer: order.customer_name,
-      order_num: order.order_num, amount: formatPrice(order.order_total),
-    })
+    // The 'delivery_paid' activity entry is written by the server.
   }
 
   const findInvoice = async (order: DeliveryOrder) => {

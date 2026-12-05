@@ -1,5 +1,3 @@
-import { createClient } from '@/lib/supabase/client'
-
 export type AuditAction =
   // Generic CRUD (entity specified in metadata.entity)
   | 'add'
@@ -34,33 +32,21 @@ export type AuditAction =
   | 'waiter_call'
   | 'delivery_order'
 
-interface LogOverrides { staffName?: string; staffRole?: string }
-
+/**
+ * Records an activity entry. The server fills in who did it from the signed
+ * session. Fire-and-forget — never blocks the user's action.
+ */
 export function logAudit(
   restaurantId: string,
   action: AuditAction,
   metadata: Record<string, unknown> = {},
   entityId?: string,
-  overrides?: LogOverrides,
 ) {
   if (typeof window === 'undefined') return
-
-  const staffId   = localStorage.getItem('pos_staff_id')
-  const staffName = overrides?.staffName
-    ?? localStorage.getItem('pos_staff_name')
-    ?? (localStorage.getItem('owner_session') === 'true' ? 'Owner' : null)
-  const staffRole = overrides?.staffRole
-    ?? localStorage.getItem('pos_staff_role')
-    ?? (localStorage.getItem('owner_session') === 'true' ? 'owner' : null)
-
-  const supabase = createClient()
-  supabase.from('audit_logs').insert({
-    restaurant_id: restaurantId,
-    staff_id:      staffId,
-    staff_name:    staffName,
-    staff_role:    staffRole,
-    action,
-    entity_id:     entityId ?? null,
-    metadata,
-  }).then(() => {}) // fire-and-forget — never block user actions
+  fetch('/api/audit', {
+    method:    'POST',
+    headers:   { 'Content-Type': 'application/json' },
+    body:      JSON.stringify({ restaurantId, action, metadata, entityId: entityId ?? null }),
+    keepalive: true,
+  }).catch(() => {})
 }
