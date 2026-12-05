@@ -7,7 +7,29 @@ import { logAuditServer } from '@/lib/logAudit.server'
 // Single write path for the `restaurants.settings` JSON blob (backs
 // useRestaurantSettings). The caller names the permission its page requires; the
 // guard enforces the caller actually holds it. '@owner' for ownerOnly pages.
-const PERM_KEY_RE = /^(settings|finance)\.[a-z_]+$/
+// Each permission may only write its own page's keys; anything else is dropped.
+const PAGE_KEYS: Record<string, readonly string[]> = {
+  'settings.appearance': [
+    'primary_color', 'sidebar_style', 'sidebar_custom_color', 'sidebar_custom_type',
+    'table_design', 'nav_button_style', 'text_color', 'text_muted_color', 'settings_icon_style',
+  ],
+  'settings.bar': [
+    'bar_enabled', 'age_verification', 'happy_hour_enabled', 'happy_hour_start', 'happy_hour_end',
+    'happy_hour_discount', 'tab_auto_close_enabled', 'tab_auto_close_minutes', 'bar_note',
+  ],
+  'settings.preference': [
+    'language', 'date_format', 'sounds_enabled', 'alert_repeat_seconds', 'alert_sound',
+    'online_sounds_enabled', 'online_alert_sound', 'online_alert_repeat_seconds',
+    'waiter_sounds_enabled', 'waiter_alert_sound', 'waiter_alert_repeat_seconds',
+    'push_notif_delivery', 'push_notif_waiter', 'push_notif_guest',
+    'toast_dismiss_mode', 'toast_dismiss_seconds',
+  ],
+  'settings.takeout': ['takeout_enabled', 'show_takeout_button', 'estimated_prep_time'],
+}
+const OWNER_KEYS: ReadonlySet<string> = new Set([
+  'offline_mode_enabled', 'retention_enabled', 'retention_days',
+  ...Object.values(PAGE_KEYS).flat(),
+])
 const MAX_PATCH_BYTES = 100_000
 
 export async function PATCH(req: NextRequest) {
@@ -23,11 +45,19 @@ export async function PATCH(req: NextRequest) {
     if (JSON.stringify(patch).length > MAX_PATCH_BYTES) {
       return NextResponse.json({ error: 'Settings payload too large.' }, { status: 413 })
     }
-    const key = permKey === OWNER_ONLY || (permKey && PERM_KEY_RE.test(permKey)) ? permKey : null
-    if (!key) return NextResponse.json({ error: 'Invalid permKey.' }, { status: 400 })
+    const allowed: ReadonlySet<string> | null =
+      permKey === OWNER_ONLY ? OWNER_KEYS
+      : permKey && Object.hasOwn(PAGE_KEYS, permKey) ? new Set(PAGE_KEYS[permKey])
+      : null
+    if (!permKey || !allowed) return NextResponse.json({ error: 'Invalid permKey.' }, { status: 400 })
 
-    const { session, error } = await requirePermission(key)
+    const { session, error } = await requirePermission(permKey)
     if (error) return error
+
+    const accepted = Object.fromEntries(Object.entries(patch).filter(([k]) => allowed.has(k)))
+    if (Object.keys(accepted).length === 0) {
+      return NextResponse.json({ error: 'Nothing to save.' }, { status: 400 })
+    }
 
     const sb = serviceClient()
     const { data: row, error: readErr } = await sb
@@ -38,7 +68,7 @@ export async function PATCH(req: NextRequest) {
     if (readErr) return serverError(readErr)
 
     const existing = (row?.settings ?? {}) as Record<string, unknown>
-    const merged = { ...existing, ...patch }
+    const merged = { ...existing, ...accepted }
 
     const { error: writeErr } = await sb
       .from('restaurants')
@@ -46,7 +76,7 @@ export async function PATCH(req: NextRequest) {
       .eq('id', session.rid)
     if (writeErr) return serverError(writeErr)
 
-    await logAuditServer(session, 'update_settings', { keys: Object.keys(patch), permKey: key })
+    await logAuditServer(session, 'update_settings', { keys: Object.keys(accepted), permKey })
     return NextResponse.json({ settings: merged })
   } catch (e) {
     return serverError(e)
