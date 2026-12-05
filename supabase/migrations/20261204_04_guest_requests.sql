@@ -27,7 +27,10 @@ begin
     raise exception 'waiter call: switched off' using errcode = '22023';
   end if;
 
-  if exists (select 1 from public.waiter_calls w where w.table_id = t.id and w.status = 'pending') then
+  -- An open call counts for 10 minutes; after that the guest may call again.
+  if exists (select 1 from public.waiter_calls w
+              where w.table_id = t.id and w.status = 'pending'
+                and w.created_at > now() - interval '10 minutes') then
     return jsonb_build_object('ok', true, 'already', true);
   end if;
   if (select count(*) from public.waiter_calls w
