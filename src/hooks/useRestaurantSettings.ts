@@ -58,7 +58,10 @@ export function useRestaurantSettings<T extends object>(defaults: T, permKey?: s
   // ── Save all current settings ────────────────────────────────
   const save = useCallback(async () => {
     setSaveState('saving')
-    const error = await pushToDb(settings as Record<string, unknown>)
+    // Only this page's own keys (the state also holds the rest of the row).
+    const own = Object.keys(defaultsRef.current)
+    const patch = Object.fromEntries(own.map(k => [k, (settings as Record<string, unknown>)[k]]))
+    const error = await pushToDb(patch)
     if (error) {
       setSaveState('error')
       setTimeout(() => setSaveState('idle'), 3000)

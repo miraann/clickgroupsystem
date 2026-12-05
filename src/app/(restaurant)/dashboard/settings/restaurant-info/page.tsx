@@ -244,7 +244,6 @@ export default function RestaurantInfoPage() {
       .from('restaurants')
       .update({
         name:     form.name,
-        email:    form.email,
         phone:    form.phone,
         address:  form.location,
         ...(logo_url ? { logo_url } : {}),
@@ -381,8 +380,8 @@ export default function RestaurantInfoPage() {
                 </Field>
               </motion.div>
               <motion.div variants={FIELD_ITEM}>
-                <Field label={t.ri_email}>
-                  <Input icon={<Mail className="w-4 h-4" />} value={form.email} onChange={set('email')} placeholder="info@restaurant.com" type="email" />
+                <Field label={t.ri_email} hint={t.ri_email_locked}>
+                  <Input icon={<Mail className="w-4 h-4" />} value={form.email} onChange={set('email')} placeholder="info@restaurant.com" type="email" readOnly />
                 </Field>
               </motion.div>
               <motion.div variants={FIELD_ITEM}>
@@ -497,18 +496,19 @@ function Field({ label, required, hint, children }: { label: string; required?: 
   )
 }
 
-function Input({ icon, value, onChange, placeholder, type = 'text' }: {
+function Input({ icon, value, onChange, placeholder, type = 'text', readOnly = false }: {
   icon?: React.ReactNode; value: string
   onChange: React.ChangeEventHandler<HTMLInputElement>
-  placeholder?: string; type?: string
+  placeholder?: string; type?: string; readOnly?: boolean
 }) {
   return (
     <div className="relative">
       {icon && <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/30">{icon}</div>}
-      <input type={type} value={value} onChange={onChange} placeholder={placeholder}
+      <input type={type} value={value} onChange={onChange} placeholder={placeholder} readOnly={readOnly}
         className={cn(
           'w-full h-11 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder-white/20',
           'focus:outline-none focus:border-amber-500/50 focus:bg-white/8 transition-all',
+          readOnly && 'text-white/40 cursor-not-allowed',
           icon ? 'pl-10 pr-4' : 'px-4'
         )} />
     </div>
