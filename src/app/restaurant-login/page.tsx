@@ -5,6 +5,7 @@ import { Eye, EyeOff, Loader2, ArrowLeft } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { loginErrorText } from '@/lib/loginErrors'
 
 export default function RestaurantLoginPage() {
   const router = useRouter()
@@ -32,11 +33,18 @@ export default function RestaurantLoginPage() {
     setLoading(true)
     setError(null)
 
-    const res = await fetch('/api/restaurant/login', {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ email: email.trim(), password: password.trim() }),
-    })
+    let res: Response
+    try {
+      res = await fetch('/api/restaurant/login', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ email: email.trim(), password: password.trim() }),
+      })
+    } catch {
+      setError(loginErrorText(t, null, 0))
+      setLoading(false)
+      return
+    }
 
     if (res.ok) {
       const data = await res.json()
@@ -57,8 +65,8 @@ export default function RestaurantLoginPage() {
       sessionStorage.removeItem('pos_session_active')
       router.push(`/pos/${restaurant.menu_slug}/login${pinQuery()}`)
     } else {
-      const body = await res.json().catch(() => ({ error: t.rl_failed }))
-      setError(body.code === 'restaurant_suspended' ? t.rl_suspended : (body.error ?? t.rl_failed))
+      const body = await res.json().catch(() => null)
+      setError(loginErrorText(t, body, res.status))
       setLoading(false)
     }
   }

@@ -5,6 +5,7 @@ import { Delete, CheckCircle2, Loader2, ArrowLeft, ShieldAlert } from 'lucide-re
 import Image from 'next/image'
 import { cn } from '@/lib/utils'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { LOGIN_ERROR, loginErrorText } from '@/lib/loginErrors'
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clr', '0', 'del'] as const
 type Key = typeof KEYS[number]
@@ -20,6 +21,7 @@ export default function RestaurantPinPage() {
   const [status, setStatus]   = useState<'idle' | 'checking' | 'success' | 'error'>('idle')
   const [shake, setShake]     = useState(false)
   const [suspended, setSuspended] = useState(false)
+  const [errMsg, setErrMsg] = useState<string | null>(null)
 
   useEffect(() => {
     const name = sessionStorage.getItem('pending_restaurant_name') ?? ''
@@ -34,19 +36,33 @@ export default function RestaurantPinPage() {
   const checkPin = useCallback(async (entered: string) => {
     if (entered.length < 4) return
     setStatus('checking')
+    setErrMsg(null)
 
-    const res = await fetch('/api/restaurant/verify-pin', {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ pin: entered }),
-    })
+    // A wrong PIN shows the short "Incorrect PIN" line; anything else keeps
+    // its own message until the next key press.
+    const fail = (msg: string | null) => {
+      setErrMsg(msg)
+      setStatus('error')
+      setShake(true)
+      setTimeout(() => { setPin(''); setStatus('idle'); setShake(false) }, 700)
+    }
+
+    let res: Response
+    try {
+      res = await fetch('/api/restaurant/verify-pin', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ pin: entered }),
+      })
+    } catch {
+      fail(loginErrorText(t, null, 0))
+      return
+    }
 
     if (!res.ok) {
       const body = await res.json().catch(() => null)
       setSuspended(body?.code === 'restaurant_suspended')
-      setStatus('error')
-      setShake(true)
-      setTimeout(() => { setPin(''); setStatus('idle'); setShake(false) }, 700)
+      fail(body?.code === LOGIN_ERROR.wrongPin || body?.code === 'restaurant_suspended' ? null : loginErrorText(t, body, res.status))
       return
     }
 
@@ -63,10 +79,11 @@ export default function RestaurantPinPage() {
 
     setStatus('success')
     setTimeout(() => router.push('/dashboard'), 900)
-  }, [router, slug])
+  }, [router, slug, t])
 
   const handleKey = useCallback((key: Key) => {
     if (!hasPin || status === 'checking' || status === 'success') return
+    setErrMsg(null)
     if (key === 'del') { setPin(p => p.slice(0, -1)); setStatus('idle'); return }
     if (key === 'clr') { setPin(''); setStatus('idle'); return }
     if (pin.length >= 6) return
@@ -153,21 +170,24 @@ export default function RestaurantPinPage() {
             )}
 
             {/* Status */}
-            <div className="text-center h-6 mb-6">
+            <div className="text-center min-h-6 mb-6">
               {status === 'success' && (
                 <p className="text-sm text-emerald-400 font-medium flex items-center justify-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4" /> {t.pl_welcome}
                 </p>
               )}
-              {status === 'error' && !suspended && (
+              {status === 'error' && !suspended && !errMsg && (
                 <p className="text-sm text-rose-400 font-medium">{t.pl_incorrect}</p>
+              )}
+              {errMsg && !suspended && (status === 'error' || status === 'idle') && (
+                <p className="text-sm text-rose-400 font-medium leading-snug px-4">{errMsg}</p>
               )}
               {status === 'checking' && (
                 <p className="text-sm text-[#f5c518]/80 font-medium flex items-center justify-center gap-1.5">
                   <Loader2 className="w-3.5 h-3.5 animate-spin" /> {t.pl_verifying}
                 </p>
               )}
-              {status === 'idle' && pin.length === 0 && (
+              {status === 'idle' && pin.length === 0 && !errMsg && (
                 <p className="text-sm text-white/20">{t.pl_tap_numbers}</p>
               )}
             </div>
