@@ -2,22 +2,22 @@
   "_comment": "Served straight from Vercel at /android-latest.json. The APK's native Updater reads it (via the same-origin fetch in src/lib/appUpdate.ts) and compares versionCode for its own applicationId. The APK files are on the android-apps GitHub release (fixed URLs, see src/lib/apkHosting.ts): upload a new build there before bumping versionCode here. Keep versionCode in sync with android/app/build.gradle. See docs/APP_UPDATES.md.",
   "flavors": {
     "com.clickgroup.pos": {
-      "versionCode": 9,
-      "versionName": "1.5.2",
+      "versionCode": 10,
+      "versionName": "1.5.3",
       "url": "https://github.com/miraann/clickgroup-releases/releases/download/android-apps/Cashier.apk",
-      "notes": "Fixes the app closing right after login (1.5 / 1.5.1). Faster launch, branded splash screen, native Back button, status bar matches the app, and an offline screen that reconnects by itself."
+      "notes": "Notifications arrive reliably, also when the app is closed. Smaller download."
     },
     "com.clickgroup.pos.driver": {
-      "versionCode": 9,
-      "versionName": "1.5.2-driver",
+      "versionCode": 10,
+      "versionName": "1.5.3-driver",
       "url": "https://github.com/miraann/clickgroup-releases/releases/download/android-apps/Driver.apk",
-      "notes": "Fixes the app closing right after login (1.5 / 1.5.1). Faster launch, branded splash screen, native Back button, status bar matches the app, and an offline screen that reconnects by itself."
+      "notes": "Notifications arrive reliably, also when the app is closed. Smaller download."
     },
     "com.clickgroup.pos.delivery": {
-      "versionCode": 9,
-      "versionName": "1.5.2-delivery",
+      "versionCode": 10,
+      "versionName": "1.5.3-delivery",
       "url": "https://github.com/miraann/clickgroup-releases/releases/download/android-apps/Delivery.apk",
-      "notes": "Fixes the app closing right after login (1.5 / 1.5.1). Faster launch, branded splash screen, native Back button, status bar matches the app, and an offline screen that reconnects by itself."
+      "notes": "Notifications arrive reliably, also when the app is closed. Smaller download."
     },
     "com.clickgroup.pos.seller": {
       "versionCode": 10,
