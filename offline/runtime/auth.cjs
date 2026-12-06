@@ -84,19 +84,26 @@ function createAuth({ pool, cfg }) {
       [String(email).trim(), String(password)],
     )
     if (!rows[0]) return authError(res, 400, 'invalid_credentials', 'Invalid login credentials')
-    sendJson(res, 200, await issueSession(rows[0], crypto.randomUUID()))
+    const sessionId = crypto.randomUUID()
+    await pool.query('insert into auth.sessions (id, user_id) values ($1, $2)', [sessionId, rows[0].id])
+    sendJson(res, 200, await issueSession(rows[0], sessionId))
   }
 
+  // A refresh works only while its session exists and is not past not_after
+  // (schema/64_sessions.sql: signing a device out deletes the session).
   async function refreshGrant(req, res) {
     const { refresh_token } = await readJson(req)
     const { rows } = await pool.query(
-      `update auth.refresh_tokens set revoked_at = coalesce(revoked_at, now())
-         where token = $1 and (revoked_at is null or revoked_at > now() - make_interval(secs => $2))
-       returning user_id, session_id`,
+      `update auth.refresh_tokens t set revoked_at = coalesce(t.revoked_at, now())
+         where t.token = $1 and (t.revoked_at is null or t.revoked_at > now() - make_interval(secs => $2))
+           and exists (select 1 from auth.sessions s
+                        where s.id = t.session_id and (s.not_after is null or s.not_after > now()))
+       returning t.user_id, t.session_id`,
       [String(refresh_token || ''), REFRESH_REUSE_S],
     )
     if (!rows[0])
       return authError(res, 400, 'refresh_token_not_found', 'Invalid Refresh Token: Refresh Token Not Found')
+    await pool.query('update auth.sessions set updated_at = now() where id = $1', [rows[0].session_id])
     const u = await pool.query(`select ${USER_COLS} from auth.users where id = $1`, [rows[0].user_id])
     if (!u.rows[0]) return authError(res, 400, 'user_not_found', 'User not found')
     sendJson(res, 200, await issueSession(u.rows[0], rows[0].session_id))
@@ -105,6 +112,15 @@ function createAuth({ pool, cfg }) {
   async function getUser(req, res) {
     const claims = verify(bearer(req), secret)
     if (!claims?.sub) return authError(res, 401, 'bad_jwt', 'invalid JWT')
+    // Like GoTrue: a token whose session was signed out is no longer accepted here.
+    if (claims.session_id) {
+      const s = await pool.query(
+        'select 1 from auth.sessions where id = $1 and (not_after is null or not_after > now())',
+        [claims.session_id],
+      )
+      if (!s.rows[0])
+        return authError(res, 403, 'session_not_found', 'Session from session_id claim in JWT does not exist')
+    }
     const { rows } = await pool.query(`select ${USER_COLS} from auth.users where id = $1`, [claims.sub])
     if (!rows[0]) return authError(res, 403, 'user_not_found', 'User from sub claim in JWT does not exist')
     sendJson(res, 200, toUser(rows[0]))
@@ -114,11 +130,16 @@ function createAuth({ pool, cfg }) {
     const claims = verify(bearer(req), secret)
     if (claims?.sub) {
       const global = url.searchParams.get('scope') === 'global'
+      const key = global ? claims.sub : claims.session_id
       await pool.query(
         global
           ? 'update auth.refresh_tokens set revoked_at = now() where user_id = $1 and revoked_at is null'
           : 'update auth.refresh_tokens set revoked_at = now() where session_id = $1 and revoked_at is null',
-        [global ? claims.sub : claims.session_id],
+        [key],
+      )
+      await pool.query(
+        global ? 'delete from auth.sessions where user_id = $1' : 'delete from auth.sessions where id = $1',
+        [key],
       )
     }
     res.writeHead(204).end()

@@ -49,10 +49,14 @@ function decodeBroadcastPush(buf) {
   return { join_ref, ref, topic, event: 'broadcast', payload: { type: 'broadcast', event, payload } }
 }
 
+const CFD_TOPIC = /^(?:realtime:)?cfd-sync-([0-9a-f-]{36})$/i
+const SESSION_RECHECK_MS = 30_000
+
 function createRealtime({ cfg, pool, log = console.log }) {
   const secret = cfg.secrets.jwtSecret
   const wss = new WebSocketServer({ noServer: true })
-  const clients = new Set() // { ws, token, topics: Map<topic, { pg: Binding[], self: boolean, ack: boolean }> }
+  // { ws, token, claims, rid, srid, topics: Map<topic, { pg: Binding[], self, ack, private, canSend }> }
+  const clients = new Set()
   let nextBindingId = 1
   let listener = null
   let closed = false
@@ -61,6 +65,93 @@ function createRealtime({ cfg, pool, log = console.log }) {
   function roleOf(token) {
     if (!token || token === PUBLIC_ANON_KEY) return 'anon'
     return verify(token, secret)?.role ?? null
+  }
+
+  /** Run fn(db) as the signed-in user of `claims`, the way PostgREST does (row rules apply). */
+  async function asUser(claims, fn) {
+    const db = await pool.connect()
+    try {
+      await db.query('begin')
+      await db.query("select set_config('role', 'authenticated', true), set_config('request.jwt.claims', $1, true)", [
+        JSON.stringify(claims),
+      ])
+      return await fn(db)
+    } finally {
+      await db.query('rollback').catch(() => {})
+      db.release()
+    }
+  }
+
+  /**
+   * Restaurant of a live sign-in (rid: any device, srid: owner/staff only),
+   * from the same helpers the table rules use (schema/65_role_rules.sql).
+   * Service-role tokens are trusted. null = not signed in (any more).
+   */
+  async function sessionOf(token) {
+    const claims = token ? verify(token, secret) : null
+    if (!claims) return null
+    if (claims.role === 'service_role') return { claims, service: true, rid: null, srid: null }
+    if (claims.role !== 'authenticated') return null
+    const { rows } = await asUser(claims, db => db.query('select public.pos_rid() rid, public.pos_staff_rid() srid'))
+    const { rid, srid } = rows[0] ?? {}
+    return rid ? { claims, service: false, rid, srid } : null
+  }
+
+  const pkCache = new Map()
+  async function primaryKey(schema, table) {
+    const key = `${schema}.${table}`
+    if (!pkCache.has(key)) {
+      const { rows } = await pool.query(
+        `select a.attname from pg_index i
+           join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any (i.indkey)
+          where i.indrelid = (quote_ident($1) || '.' || quote_ident($2))::regclass and i.indisprimary`,
+        [schema, table],
+      )
+      pkCache.set(
+        key,
+        rows.map(r => r.attname),
+      )
+    }
+    return pkCache.get(key)
+  }
+
+  /** Can this signed-in user read the row (table rules applied)? */
+  async function canSee(claims, schema, table, row, pk) {
+    if (!pk.length || pk.some(c => row[c] == null)) return false
+    const where = pk.map((c, i) => `t.${pg.escapeIdentifier(c)} = $${i + 1}`).join(' and ')
+    const { rows } = await asUser(claims, db =>
+      db.query(
+        `select exists (select 1 from ${pg.escapeIdentifier(schema)}.${pg.escapeIdentifier(table)} t where ${where}) ok`,
+        pk.map(c => row[c]),
+      ),
+    )
+    return rows[0]?.ok === true
+  }
+
+  /** Apply a client's (new) token: who it is, and drop topics it may no longer hear. */
+  async function authorize(c, token) {
+    let s = null
+    try {
+      s = await sessionOf(token)
+    } catch (e) {
+      log(`[realtime] session check failed: ${e.message}`)
+    }
+    c.token = token
+    c.session = s
+    if (!s) {
+      for (const topic of c.topics.keys()) send(c, null, null, topic, 'phx_close', {})
+      c.topics.clear()
+      return false
+    }
+    for (const [topic, sub] of c.topics) {
+      if (!sub.private) continue
+      const m = CFD_TOPIC.exec(topic)
+      if (!s.service && (!m || m[1] !== s.rid)) {
+        send(c, null, null, topic, 'phx_close', {})
+        c.topics.delete(topic)
+      } else sub.canSend = s.service || m[1] === s.srid
+    }
+    return true
   }
 
   const send = (c, joinRef, ref, topic, event, payload) => {
@@ -76,7 +167,7 @@ function createRealtime({ cfg, pool, log = console.log }) {
     }
   }
 
-  function onMessage(c, data, isBinary) {
+  async function onMessage(c, data, isBinary) {
     let m
     try {
       if (isBinary) m = decodeBroadcastPush(Buffer.from(data))
@@ -94,13 +185,19 @@ function createRealtime({ cfg, pool, log = console.log }) {
         return reply(c, m, 'ok')
       case 'phx_join': {
         const token = m.payload?.access_token || c.token
-        const role = roleOf(token)
-        // Change feeds skip row-level security, so only signed-in staff sessions may join.
-        if (role !== 'authenticated' && role !== 'service_role') {
-          return reply(c, m, 'error', { reason: 'Unauthorized: sign in to receive live updates' })
-        }
-        c.token = token
+        const denied = () => reply(c, m, 'error', { reason: 'Unauthorized: sign in to receive live updates' })
+        // Only live sign-ins (or the server) may join; guests use the API.
+        if (!(await authorize(c, token))) return denied()
         const cfgIn = m.payload?.config ?? {}
+        // Private channels: only the customer display channel of the device's own
+        // restaurant; owner / staff sign-ins may also send on it.
+        const isPrivate = !!cfgIn.private || CFD_TOPIC.test(m.topic)
+        let canSend = true
+        if (isPrivate) {
+          const cfd = CFD_TOPIC.exec(m.topic)
+          if (!c.session.service && (!cfd || cfd[1] !== c.session.rid)) return denied()
+          canSend = c.session.service || cfd[1] === c.session.srid
+        }
         const bindings = (cfgIn.postgres_changes ?? []).map(b => ({
           id: nextBindingId++,
           event: b.event,
@@ -109,7 +206,13 @@ function createRealtime({ cfg, pool, log = console.log }) {
           filter: b.filter,
           parsed: parseFilter(b.filter),
         }))
-        c.topics.set(m.topic, { pg: bindings, self: !!cfgIn.broadcast?.self, ack: !!cfgIn.broadcast?.ack })
+        c.topics.set(m.topic, {
+          pg: bindings,
+          self: !!cfgIn.broadcast?.self,
+          ack: !!cfgIn.broadcast?.ack,
+          private: isPrivate,
+          canSend,
+        })
         return reply(c, m, 'ok', {
           postgres_changes: bindings.map(({ id, event, schema, table, filter }) => ({
             id,
@@ -124,11 +227,12 @@ function createRealtime({ cfg, pool, log = console.log }) {
         c.topics.delete(m.topic)
         return reply(c, m, 'ok')
       case 'access_token':
-        if (m.payload?.access_token) c.token = m.payload.access_token
+        if (m.payload?.access_token) await authorize(c, m.payload.access_token)
         return reply(c, m, 'ok')
       case 'broadcast': {
         const sub = c.topics.get(m.topic)
         if (!sub) return reply(c, m, 'error', { reason: 'not joined' })
+        if (!sub.canSend) return reply(c, m, 'error', { reason: 'Unauthorized' })
         broadcast(m.topic, m.payload, c)
         if (sub.ack) reply(c, m, 'ok')
         return
@@ -148,17 +252,25 @@ function createRealtime({ cfg, pool, log = console.log }) {
       if (rows[0]) ch.record = rows[0].r
     }
     const row = ch.type === 'DELETE' ? ch.old_record : ch.record
+    const pk = await primaryKey(ch.schema, ch.table)
+    // A deleted row can't be checked against the rules any more: like Supabase,
+    // send only its key, and only to sign-ins of the row's restaurant.
+    const oldRecord =
+      ch.type === 'DELETE' ? Object.fromEntries(pk.map(k => [k, ch.old_record?.[k]])) : (ch.old_record ?? {})
     const data = {
       schema: ch.schema,
       table: ch.table,
       commit_timestamp: ch.commit_timestamp,
       type: ch.type,
       record: ch.record ?? {},
-      old_record: ch.old_record ?? {},
+      old_record: oldRecord,
       columns: [],
       errors: null,
     }
+    const visible = new Map() // session id → can see this row
     for (const c of clients) {
+      const s = c.session
+      if (!s) continue
       for (const [topic, sub] of c.topics) {
         const ids = sub.pg
           .filter(
@@ -169,10 +281,30 @@ function createRealtime({ cfg, pool, log = console.log }) {
               (!b.parsed || (row && FILTER_OPS[b.parsed.op](String(row[b.parsed.col]), b.parsed.val))),
           )
           .map(b => b.id)
-        if (ids.length) send(c, null, null, topic, 'postgres_changes', { ids, data })
+        if (!ids.length) continue
+        let ok = s.service
+        if (!ok && ch.type === 'DELETE') ok = !row || !('restaurant_id' in row) || row.restaurant_id === s.rid
+        else if (!ok) {
+          const key = s.claims.session_id ?? c.token
+          if (!visible.has(key)) visible.set(key, await canSee(s.claims, ch.schema, ch.table, ch.record ?? {}, pk))
+          ok = visible.get(key)
+        }
+        if (ok) send(c, null, null, topic, 'postgres_changes', { ids, data })
       }
     }
   }
+
+  // Changes are handled one after another, so every socket gets them in order.
+  let changeQueue = Promise.resolve()
+  const queueChange = ch => {
+    changeQueue = changeQueue.then(() => onChange(ch)).catch(e => log(`[realtime] ${e.message}`))
+  }
+
+  // Signed out, expired or switched restaurant: re-check open sockets now and then.
+  const recheck = setInterval(() => {
+    for (const c of clients) if (c.session && !c.session.service) authorize(c, c.token).catch(() => {})
+  }, SESSION_RECHECK_MS)
+  recheck.unref?.()
 
   async function listen() {
     if (closed) return
@@ -193,7 +325,7 @@ function createRealtime({ cfg, pool, log = console.log }) {
       } catch {
         return
       }
-      onChange(ch).catch(e => log(`[realtime] ${e.message}`))
+      queueChange(ch)
     })
     try {
       await client.connect()
@@ -207,9 +339,11 @@ function createRealtime({ cfg, pool, log = console.log }) {
 
   wss.on('connection', (ws, req) => {
     const url = new URL(req.url, 'http://local')
-    const c = { ws, token: url.searchParams.get('apikey'), topics: new Map() }
+    const c = { ws, token: url.searchParams.get('apikey'), session: null, topics: new Map() }
     clients.add(c)
-    ws.on('message', (data, isBinary) => onMessage(c, data, isBinary))
+    ws.on('message', (data, isBinary) => {
+      onMessage(c, data, isBinary).catch(e => log(`[realtime] ${e.message}`))
+    })
     ws.on('close', () => clients.delete(c))
     ws.on('error', () => clients.delete(c))
   })
@@ -220,11 +354,21 @@ function createRealtime({ cfg, pool, log = console.log }) {
     },
     /** POST /realtime/v1/api/broadcast — channel.send() before/without joining. */
     async handleHttp(req, res) {
-      const role = roleOf(bearer(req) || req.headers.apikey)
+      const token = bearer(req) || req.headers.apikey
+      const role = roleOf(token)
       if (role !== 'authenticated' && role !== 'service_role') return sendJson(res, 401, { message: 'Unauthorized' })
       if (req.method !== 'POST' || !req.url.startsWith('/realtime/v1/api/broadcast'))
         return sendJson(res, 404, { message: 'Not found' })
+      const s = await sessionOf(token)
+      if (!s) return sendJson(res, 401, { message: 'Unauthorized' })
       const { messages = [] } = await readJson(req)
+      for (const msg of messages) {
+        // Private channel: only an owner / staff sign-in of that restaurant may send.
+        if (msg.private || CFD_TOPIC.test(String(msg.topic ?? ''))) {
+          const cfd = CFD_TOPIC.exec(String(msg.topic ?? ''))
+          if (!s.service && (!cfd || cfd[1] !== s.srid)) return sendJson(res, 403, { message: 'Unauthorized' })
+        }
+      }
       for (const msg of messages) {
         broadcast(`realtime:${msg.topic}`, { type: 'broadcast', event: msg.event, payload: msg.payload }, null)
       }
@@ -232,6 +376,7 @@ function createRealtime({ cfg, pool, log = console.log }) {
     },
     async close() {
       closed = true
+      clearInterval(recheck)
       for (const c of clients) c.ws.terminate()
       wss.close()
       const l = listener
