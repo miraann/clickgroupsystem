@@ -5,7 +5,7 @@ import { serviceClient } from '@/lib/supabase/service'
 import { serverError } from '@/lib/api-auth'
 import { IS_OFFLINE_EDITION } from '@/lib/edition'
 import {
-  latestLicense, createInstall, isIssuedLicense, recordLicense, registerPcRestaurant,
+  licenseForInstall, createInstall, isIssuedLicense, registerPcRestaurant, normalizeInstallId, issuePcLicense,
 } from '@/lib/offlineCloud.server'
 
 export const runtime = 'nodejs'
@@ -21,6 +21,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 //    the seller issued for its id is the proof the seller approved it. The
 //    first call answers needsSetup; the PC calls again with its set-up, and
 //    the restaurant is created online with the same ids.
+// installId: the PC's Install ID; the answer carries that PC's licence code.
 export async function POST(req: NextRequest) {
   if (IS_OFFLINE_EDITION) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   if (!(await rateLimit(req, 'offline-cloud/connect', 5, 60_000))) {
@@ -28,11 +29,12 @@ export async function POST(req: NextRequest) {
   }
   try {
     const body = await req.json() as {
-      email?: string; password?: string; restaurantId?: string; license?: string | null
+      email?: string; password?: string; restaurantId?: string; license?: string | null; installId?: string
       setup?: Parameters<typeof registerPcRestaurant>[1]['setup']
     }
     const email = body.email?.trim().toLowerCase()
     const rid = body.restaurantId ?? ''
+    const installId = normalizeInstallId(body.installId)
     if (!email || !body.password || !UUID.test(rid)) return NextResponse.json({ error: 'Email and password are required.' }, { status: 400 })
 
     const admin = serviceClient()
@@ -56,11 +58,12 @@ export async function POST(req: NextRequest) {
       }
       const token = await createInstall(admin, rid)
       if (!token) return serverError(new Error('offline_installs is missing'))
-      return NextResponse.json({ install: { token, restaurantId: rid }, license: await latestLicense(admin, rid), serverTime: Date.now() })
+      return NextResponse.json({ install: { token, restaurantId: rid }, license: await licenseForInstall(admin, rid, installId), serverTime: Date.now() })
     }
 
     const issued = isIssuedLicense(body.license, rid)
-    if (!issued.ok) {
+    // The code must be this PC's own (older apps send no Install ID).
+    if (!issued.ok || (installId && issued.installId !== installId)) {
       return NextResponse.json({ error: 'The online system does not know this restaurant. Enter the licence code from your seller first.' }, { status: 403 })
     }
     if (!body.setup) return NextResponse.json({ needsSetup: true }, { status: 409 })
@@ -76,10 +79,14 @@ export async function POST(req: NextRequest) {
       if (status) return NextResponse.json({ error: (e as Error).message }, { status })
       throw e
     }
-    await recordLicense(admin, rid, issued.validUntil!, body.license!, 'made on the offline PC')
+    // The restaurant exists online now: the PC's code goes into its history, and the PC into the list.
+    if (issued.installId)
+      await issuePcLicense(admin, {
+        restaurantId: rid, installId: issued.installId, validUntil: issued.validUntil!, note: 'made on the offline PC', by: 'connect',
+      }).catch(e => console.warn('[offline-connect] PC not recorded:', (e as Error).message))
     const token = await createInstall(admin, rid)
     if (!token) return serverError(new Error('offline_installs is missing'))
-    return NextResponse.json({ install: { token, restaurantId: rid }, created: true, uploads, license: body.license, serverTime: Date.now() })
+    return NextResponse.json({ install: { token, restaurantId: rid }, created: true, uploads, license: null, serverTime: Date.now() })
   } catch (e) {
     return serverError(e)
   }

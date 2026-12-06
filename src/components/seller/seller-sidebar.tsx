@@ -13,11 +13,13 @@ import {
   Zap,
   ChevronRight,
   Package2,
+  MonitorSmartphone,
 } from 'lucide-react'
 
 const navItems = [
   { label: 'Dashboard',     icon: LayoutDashboard, href: '/seller' },
   { label: 'Restaurants',   icon: Store,           href: '/seller/restaurants' },
+  { label: 'Offline PCs',   icon: MonitorSmartphone, href: '/seller/offline-pcs' },
   { label: 'Plans',         icon: Package2,        href: '/seller/plans' },
   { label: 'Subscriptions', icon: CreditCard,      href: '/seller/subscriptions' },
   { label: 'Analytics',     icon: BarChart3,       href: '/seller/analytics' },
