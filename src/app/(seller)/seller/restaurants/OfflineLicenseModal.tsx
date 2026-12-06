@@ -1,7 +1,8 @@
 'use client'
-// Licence / renewal codes for a restaurant's offline desktop app. The seller
-// picks an end date; the code is signed on the server and the restaurant pastes
-// it into the app (Settings → Advanced, or the licence screen).
+// Licence / renewal codes for a restaurant's offline desktop app. A code is for
+// one PC: the seller enters its Install ID (the app's licence screen) and an
+// end date; the code is signed on the server. The PC picks it up at its next
+// check-in when it has internet, or the restaurant pastes it into the licence screen.
 // Also: the setup file for a PC with no internet at all, and codes for a
 // restaurant that was made on a PC (restaurant = null; the seller types the
 // Restaurant ID the PC's licence screen shows).
@@ -16,6 +17,14 @@ interface Issued {
   code: string
   note: string | null
   issued_at: string
+  install_id?: string | null
+}
+interface Pc {
+  install_id: string
+  license_until: string | null
+  last_seen_at: string | null
+  revoked_at: string | null
+  moved_to: string | null
 }
 
 const addMonths = (months: number) => {
@@ -40,6 +49,8 @@ async function toBase64(url: string): Promise<string | null> {
 
 export function OfflineLicenseModal({ restaurant, onClose }: { restaurant: Restaurant | null; onClose: () => void }) {
   const [pcId, setPcId] = useState('')
+  const [installId, setInstallId] = useState('')
+  const [pcs, setPcs] = useState<Pc[]>([])
   const [fileBusy, setFileBusy] = useState<string | null>(null)
   const [validUntil, setValidUntil] = useState(addMonths(1))
   const [note, setNote] = useState('')
@@ -53,7 +64,14 @@ export function OfflineLicenseModal({ restaurant, onClose }: { restaurant: Resta
     if (!restaurant) return
     fetch(`/api/seller/offline-license?restaurantId=${restaurant.id}`)
       .then(r => r.json())
-      .then(d => setIssued(d.licenses ?? []))
+      .then(d => {
+        setIssued(d.licenses ?? [])
+        const list: Pc[] = d.pcs ?? []
+        setPcs(list)
+        // Renewing: the PC that holds the licence now.
+        const current = list.find(p => !p.revoked_at)
+        if (current) setInstallId(id => id || current.install_id)
+      })
       .catch(() => {})
   }
   useEffect(() => {
@@ -70,8 +88,8 @@ export function OfflineLicenseModal({ restaurant, onClose }: { restaurant: Resta
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(
         restaurant
-          ? { restaurantId: restaurant.id, validUntil, note }
-          : { restaurantId: pcId.trim(), validUntil, note, pcRestaurant: true },
+          ? { restaurantId: restaurant.id, installId, validUntil, note }
+          : { restaurantId: pcId.trim(), installId, validUntil, note, pcRestaurant: true },
       ),
     })
     const data = await res.json().catch(() => ({}))
@@ -89,7 +107,9 @@ export function OfflineLicenseModal({ restaurant, onClose }: { restaurant: Resta
     setError(null)
     setFileBusy('Preparing…')
     try {
-      const res = await fetch(`/api/seller/offline-setup-file?restaurantId=${restaurant.id}`)
+      const res = await fetch(
+        `/api/seller/offline-setup-file?restaurantId=${restaurant.id}&installId=${encodeURIComponent(installId.trim())}`,
+      )
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
         setError(data.error ?? 'Could not make the setup file.')
@@ -110,7 +130,7 @@ export function OfflineLicenseModal({ restaurant, onClose }: { restaurant: Resta
       URL.revokeObjectURL(a.href)
       if (!file.license)
         setError(
-          'Downloaded — but this restaurant has no licence yet, so the PC will ask for a code. Create one above first to include it.',
+          "Downloaded without a licence code: enter the PC's Install ID and create a code above, or the restaurant enters the code after setting up.",
         )
     } finally {
       setFileBusy(null)
@@ -153,8 +173,9 @@ export function OfflineLicenseModal({ restaurant, onClose }: { restaurant: Resta
 
         <div className="flex-1 overflow-y-auto p-6 space-y-4">
           <p className="text-sm text-white/50">
-            The restaurant pastes this code into the offline desktop app. It works without internet until the end date.
-            The first code also lets the restaurant set the app up.
+            A code works on one PC only, without internet, until the end date. The PC picks it up by itself the next
+            time it has internet, or the restaurant pastes it into the licence screen. Renewing: same Install ID, a
+            later date.
           </p>
           {!restaurant && (
             <div>
@@ -171,6 +192,25 @@ export function OfflineLicenseModal({ restaurant, onClose }: { restaurant: Resta
               />
             </div>
           )}
+          <div>
+            <label className="block text-xs font-medium text-white/50 mb-1.5">
+              Install ID <span className="text-white/25">(the PC&apos;s licence screen)</span>
+            </label>
+            <input
+              value={installId}
+              onChange={e => setInstallId(e.target.value)}
+              dir="ltr"
+              spellCheck={false}
+              placeholder="XXXX-XXXX-XXXX-XXXX"
+              className={`${input} font-mono`}
+            />
+            {pcs.some(p => !p.revoked_at && p.install_id !== installId.trim().toUpperCase()) && installId.trim() && (
+              <p className="text-xs text-amber-300 mt-1.5">
+                This restaurant already has a licensed PC. For a new computer use Offline PCs → Move to new PC, so the
+                old one stops.
+              </p>
+            )}
+          </div>
           <div>
             <label className="block text-xs font-medium text-white/50 mb-1.5">Valid until</label>
             <div className="flex flex-wrap gap-2 mb-2">
@@ -204,7 +244,12 @@ export function OfflineLicenseModal({ restaurant, onClose }: { restaurant: Resta
           )}
           <button
             onClick={generate}
-            disabled={busy || !validUntil || (!restaurant && pcId.trim().length < 36)}
+            disabled={
+              busy ||
+              !validUntil ||
+              installId.replace(/[^0-9a-z]/gi, '').length < 16 ||
+              (!restaurant && pcId.trim().length < 36)
+            }
             className="w-full py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 disabled:opacity-40 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all"
           >
             {busy && <Loader2 className="w-4 h-4 animate-spin" />}Create code
@@ -229,9 +274,9 @@ export function OfflineLicenseModal({ restaurant, onClose }: { restaurant: Resta
           {restaurant && (
             <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 space-y-2">
               <p className="text-xs text-white/50">
-                For a PC with no internet: a setup file with the menu, staff, settings, pictures and the latest code.
-                Copy it to the PC (e.g. USB stick) and open it on the setup screen. It contains password and PIN hashes
-                — keep it private.
+                For a PC with no internet: a setup file with the menu, staff, settings, pictures and the code for the
+                Install ID above. Copy it to the PC (e.g. USB stick) and open it on the setup screen. It contains
+                password and PIN hashes — keep it private.
               </p>
               <button
                 onClick={downloadSetupFile}
@@ -255,6 +300,7 @@ export function OfflineLicenseModal({ restaurant, onClose }: { restaurant: Resta
                   >
                     <span className="font-semibold text-white/80">until {i.valid_until}</span>
                     <span className="text-white/30">issued {new Date(i.issued_at).toLocaleDateString()}</span>
+                    {i.install_id && <span className="font-mono text-white/40">{i.install_id}</span>}
                     {i.note && <span className="truncate text-white/40">{i.note}</span>}
                     <button
                       onClick={() => copy(i.code)}

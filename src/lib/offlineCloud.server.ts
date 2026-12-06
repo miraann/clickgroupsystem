@@ -4,10 +4,10 @@
 // tables are shared with the desktop app's own runtime.
 import 'server-only'
 import crypto from 'node:crypto'
-import { provisionRestaurantAuth } from '@/lib/provision'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import license from '../../offline/runtime/license.cjs'
 import restaurantImport from '../../offline/runtime/restaurant-import.cjs'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import { provisionRestaurantAuth } from '@/lib/provision'
 
 type Row = Record<string, unknown>
 type Spec = { table: string; by: 'restaurant_id' | { col: string; parent: string } }
@@ -24,58 +24,189 @@ const SORT_KEY: Record<string, string> = {
 }
 const sortKey = (table: string) => SORT_KEY[table] ?? 'id'
 
-/** The seller's signing key (OFFLINE_LICENSE_PRIVATE_KEY, from offline/scripts/license-keygen.mjs). */
-export function licenseKeyConfigured(): boolean {
-  return !!process.env.OFFLINE_LICENSE_PRIVATE_KEY
+/** The seller's signing key (OFFLINE_LICENSE_PRIVATE_KEY, see offline/scripts/license-keygen.mjs). */
+function signingKey(): crypto.KeyObject | null {
+  const b64 = process.env.OFFLINE_LICENSE_PRIVATE_KEY
+  if (!b64) return null
+  try {
+    return crypto.createPrivateKey({ key: Buffer.from(b64.trim(), 'base64'), format: 'der', type: 'pkcs8' })
+  } catch {
+    return null
+  }
 }
 
-export function createLicenseCode(restaurantId: string, validUntil: string): string {
-  return license.createLicense({ restaurantId, validUntil }, process.env.OFFLINE_LICENSE_PRIVATE_KEY)
+const publicPem = (k: crypto.KeyObject) =>
+  String(crypto.createPublicKey(k).export({ type: 'spki', format: 'pem' })).trim()
+
+/**
+ * True when the server can sign codes the desktop app accepts: the key is set
+ * and is the partner of the public key built into the app (license.cjs).
+ */
+export function licenseKeyConfigured(): boolean {
+  const k = signingKey()
+  return !!k && publicPem(k) === String(license.EMBEDDED_PUBLIC_KEY).trim()
+}
+
+export const licenseKeyProblem = () =>
+  !process.env.OFFLINE_LICENSE_PRIVATE_KEY
+    ? 'Offline licences are not set up on the server (OFFLINE_LICENSE_PRIVATE_KEY is missing).'
+    : 'The server licence key does not match the desktop app — update OFFLINE_LICENSE_PRIVATE_KEY.'
+
+/** "abcd efgh-…" → "ABCD-EFGH-JKMN-PQRS", or null when it isn't an Install ID. */
+export const normalizeInstallId = (text: unknown): string | null => license.normalizeInstallId(String(text ?? ''))
+
+export function createLicenseCode(restaurantId: string, validUntil: string, installId: string): string {
+  return license.createLicense({ restaurantId, validUntil, installId }, signingKey())
 }
 
 /** Is `code` a licence this server signed for `restaurantId`? (Its end date doesn't matter here.) */
-export function isIssuedLicense(code: unknown, restaurantId: string): { ok: boolean; validUntil?: string } {
-  if (typeof code !== 'string' || !licenseKeyConfigured()) return { ok: false }
-  const publicKey = crypto
-    .createPublicKey(
-      crypto.createPrivateKey({
-        key: Buffer.from(process.env.OFFLINE_LICENSE_PRIVATE_KEY!, 'base64'),
-        format: 'der',
-        type: 'pkcs8',
-      }),
-    )
-    .export({ type: 'spki', format: 'pem' })
-  const v = license.verifyLicense(code, publicKey)
-  return v.ok && v.restaurantId === restaurantId ? { ok: true, validUntil: v.validUntil } : { ok: false }
+export function isIssuedLicense(
+  code: unknown,
+  restaurantId: string,
+): { ok: boolean; validUntil?: string; installId?: string } {
+  const k = signingKey()
+  if (typeof code !== 'string' || !k) return { ok: false }
+  const v = license.verifyLicense(code, publicPem(k))
+  return v.ok && v.restaurantId === restaurantId
+    ? { ok: true, validUntil: v.validUntil, installId: v.installId }
+    : { ok: false }
 }
 
-/** Records the code; a missing table (migration 20261005_01 not run yet) isn't fatal. */
+/** Records the code; a missing table (migration not run yet) isn't fatal. */
 export async function recordLicense(
   admin: SupabaseClient,
   restaurantId: string,
   validUntil: string,
   code: string,
   note: string | null,
+  installId: string | null = null,
 ) {
-  const { error } = await admin
+  let { error } = await admin
     .from('offline_licenses')
-    .insert({ restaurant_id: restaurantId, valid_until: validUntil, code, note })
+    .insert({ restaurant_id: restaurantId, valid_until: validUntil, code, note, install_id: installId })
+  // Before migration 20261206_03 there is no install_id column.
+  if (error && /install_id/.test(error.message))
+    ({ error } = await admin
+      .from('offline_licenses')
+      .insert({ restaurant_id: restaurantId, valid_until: validUntil, code, note }))
   if (error) console.warn('[offline-license] not recorded:', error.message)
   return !error
 }
 
-/** The latest code still valid today, if the seller issued one. */
-export async function latestLicense(admin: SupabaseClient, restaurantId: string): Promise<string | null> {
+/** The latest end date the seller sold for this restaurant, if still running (the "licence" it has). */
+export async function latestLicenseUntil(admin: SupabaseClient, restaurantId: string): Promise<string | null> {
   const today = new Date().toISOString().slice(0, 10)
   const { data } = await admin
     .from('offline_licenses')
-    .select('code')
+    .select('valid_until')
     .eq('restaurant_id', restaurantId)
     .gte('valid_until', today)
     .order('valid_until', { ascending: false })
     .limit(1)
     .maybeSingle()
-  return (data?.code as string | undefined) ?? null
+  return (data?.valid_until as string | undefined) ?? null
+}
+
+export interface OfflinePc {
+  install_id: string
+  restaurant_id: string
+  restaurant_name: string | null
+  public_key: string | null
+  app_version: string | null
+  license_until: string | null
+  license_code: string | null
+  last_seen_at: string | null
+  last_check_in: number | null
+  last_sale_at: string | null
+  last_backup_at: string | null
+  invoice_count: number | null
+  order_count: number | null
+  revoked_at: string | null
+  moved_to: string | null
+  note: string | null
+  created_at: string
+}
+
+export async function getPc(admin: SupabaseClient, installId: string): Promise<OfflinePc | null> {
+  const { data } = await admin.from('offline_pcs').select('*').eq('install_id', installId).maybeSingle()
+  return (data as OfflinePc | null) ?? null
+}
+
+export async function logPcEvent(
+  admin: SupabaseClient,
+  installId: string,
+  restaurantId: string | null,
+  action: string,
+  detail: Row = {},
+) {
+  const { error } = await admin
+    .from('offline_pc_events')
+    .insert({ install_id: installId, restaurant_id: restaurantId, action, detail })
+  if (error) console.warn('[offline-pc] event not recorded:', error.message)
+}
+
+/**
+ * Makes a code for one PC and remembers it as that PC's current code (the
+ * check-in hands it over). Throws { status, message } for the caller to show.
+ */
+export async function issuePcLicense(
+  admin: SupabaseClient,
+  opts: { restaurantId: string; installId: string; validUntil: string; note?: string | null; by: string },
+): Promise<string> {
+  const { restaurantId, installId, validUntil } = opts
+  const pc = await getPc(admin, installId)
+  if (pc && pc.restaurant_id !== restaurantId)
+    throw Object.assign(new Error('That Install ID belongs to a PC of another restaurant.'), { status: 409 })
+  const code = createLicenseCode(restaurantId, validUntil, installId)
+  const { data: rest } = await admin.from('restaurants').select('name').eq('id', restaurantId).maybeSingle()
+  const { error } = await admin.from('offline_pcs').upsert({
+    install_id: installId,
+    restaurant_id: restaurantId,
+    restaurant_name: (rest?.name as string | undefined) ?? pc?.restaurant_name ?? null,
+    license_until: validUntil,
+    license_code: code,
+    // A new code for a PC whose licence was moved away makes it a licensed PC again.
+    revoked_at: null,
+    moved_to: null,
+    updated_at: new Date().toISOString(),
+  })
+  if (error) throw Object.assign(new Error(`Could not save the PC: ${error.message}`), { status: 500 })
+  // Only online restaurants have a licence history (it references restaurants).
+  if (rest) await recordLicense(admin, restaurantId, validUntil, code, opts.note ?? null, installId)
+  await logPcEvent(admin, installId, restaurantId, 'issued', { validUntil, by: opts.by, note: opts.note ?? null })
+  return code
+}
+
+/**
+ * The code for this PC when the owner signs in on it (first run, connect):
+ * its own current code; or, when the restaurant has a running licence that no
+ * other PC holds, a new code for this PC with the same end date. One licence,
+ * one PC: a second PC needs the seller's "move to a new PC".
+ */
+export async function licenseForInstall(
+  admin: SupabaseClient,
+  restaurantId: string,
+  installId: string | null,
+): Promise<string | null> {
+  if (!installId || !licenseKeyConfigured()) return null
+  const today = new Date().toISOString().slice(0, 10)
+  const pc = await getPc(admin, installId)
+  if (pc) {
+    if (pc.restaurant_id !== restaurantId || pc.revoked_at) return null
+    if (pc.license_code && pc.license_until && pc.license_until >= today) return pc.license_code
+  }
+  const until = await latestLicenseUntil(admin, restaurantId)
+  if (!until) return null
+  const { data: others } = await admin
+    .from('offline_pcs')
+    .select('install_id')
+    .eq('restaurant_id', restaurantId)
+    .neq('install_id', installId)
+    .is('revoked_at', null)
+    .gte('license_until', today)
+    .limit(1)
+  if (others?.length) return null
+  return issuePcLicense(admin, { restaurantId, installId, validUntil: until, by: 'owner sign-in' }).catch(() => null)
 }
 
 /** A new PC's upload token; only its hash is kept. Null if offline_installs doesn't exist yet. */
@@ -171,10 +302,11 @@ function storageLinks(value: unknown, out = new Set<string>()): Set<string> {
 
 /**
  * The seller panel's setup file, for a PC with no internet at all: the same
- * data the online set-up downloads, the latest licence, and the pictures to
+ * data the online set-up downloads, the code for that PC (when its Install ID
+ * is given and the licence is free for it), and the pictures to
  * fetch (the browser adds them, so the response stays small).
  */
-export async function setupFileData(admin: SupabaseClient, restaurantId: string) {
+export async function setupFileData(admin: SupabaseClient, restaurantId: string, installId: string | null = null) {
   const data = await exportRestaurant(admin, restaurantId)
   const pictures = [...storageLinks(data)]
     .filter(u => u.startsWith('http'))
@@ -184,7 +316,7 @@ export async function setupFileData(admin: SupabaseClient, restaurantId: string)
     version: 1,
     createdAt: new Date().toISOString(),
     data,
-    license: await latestLicense(admin, restaurantId),
+    license: await licenseForInstall(admin, restaurantId, installId),
     pictures,
   }
 }
@@ -263,3 +395,6 @@ export async function registerPcRestaurant(
   }
   return { uploads }
 }
+
+/** A PC's Install ID from its public key (DER), as the desktop app makes it. */
+export const installIdOfKey = (der: Buffer): string => license.installIdOf(der)
