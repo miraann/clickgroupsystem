@@ -22,6 +22,7 @@ import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
 import { useDeliveryOrders } from '@/hooks/useDeliveryOrders'
 import { useWebPush } from '@/hooks/useWebPush'
 import { usePermissions } from '@/lib/permissions/PermissionsContext'
+import { signOutSession } from '@/lib/signOut'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 
@@ -198,7 +199,7 @@ export default function DriverPage() {
   // PIN-only drivers have no dashboard.access, so router.back() has nowhere
   // useful to land — this is the only way to end the session on this screen.
   const logout = async () => {
-    await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+    await signOutSession()
     const slug = localStorage.getItem('restaurant_slug')
     const keys = [
       'restaurant_id',

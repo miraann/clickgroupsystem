@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySecret } from '@/lib/crypto'
-import { IS_OFFLINE_EDITION, SECURE_COOKIES } from '@/lib/edition'
 import { devicePassFor, hasLoginSessionFor, setDevicePass } from '@/lib/devicePass'
+import { IS_OFFLINE_EDITION, SECURE_COOKIES } from '@/lib/edition'
+import { startPosSession } from '@/lib/posSession.server'
 import { rateLimit, tooManyFailures, recordFailure } from '@/lib/rate-limit'
-import { createRestaurantToken, RESTAURANT_COOKIE, verifyPendingToken, RESTAURANT_PENDING_COOKIE } from '@/lib/session'
+import { isUsableStatus, suspendedResponse } from '@/lib/restaurantStatus'
+import { verifyPendingToken, RESTAURANT_PENDING_COOKIE } from '@/lib/session'
 import { staffIdsWithPin } from '@/lib/staffPin'
 import { serviceClient } from '@/lib/supabase/service'
-import { attachRestaurantSupabaseSession } from '@/lib/supabase/session-bridge'
-import { isUsableStatus, suspendedResponse } from '@/lib/restaurantStatus'
 
 const COOKIE_OPTS = {
   httpOnly: true,
@@ -16,9 +16,9 @@ const COOKIE_OPTS = {
   path: '/',
 }
 
-// Build the success response: signed __pos_restaurant cookie + a real Supabase
-// session (so RLS auth.uid() works in the browser), optionally clearing the
-// pending cookie.
+// Build the success response: a recorded sign-in session (Supabase session so
+// RLS auth.uid() works in the browser + signed __pos_restaurant cookie),
+// optionally clearing the pending cookie.
 async function grantSession(
   req: NextRequest,
   restaurantId: string,
@@ -28,17 +28,13 @@ async function grantSession(
   staff?: { sid: string; rlid: string | null },
   deviceId?: string,
 ): Promise<NextResponse> {
-  const token = await createRestaurantToken(restaurantId, role, {
-    sid: staff?.sid,
-    rlid: staff?.rlid ?? undefined,
-  })
   const res = NextResponse.json(body)
-  res.cookies.set(RESTAURANT_COOKIE, token, { ...COOKIE_OPTS, maxAge: 8 * 3600 })
+  const started = await startPosSession(req, res, { restaurantId, kind: role, staff, deviceId })
+  if (!started) {
+    return NextResponse.json({ error: 'Sign-in is not available right now. Please try again.' }, { status: 503 })
+  }
   if (clearPending) res.cookies.set(RESTAURANT_PENDING_COOKIE, '', { ...COOKIE_OPTS, maxAge: 0 })
   if (!IS_OFFLINE_EDITION) await setDevicePass(res, restaurantId, deviceId)
-
-  const bridge = await attachRestaurantSupabaseSession(req, res, restaurantId)
-  if (bridge !== 'ok') console.warn('[pos/login] supabase session not attached:', bridge)
   return res
 }
 

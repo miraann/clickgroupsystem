@@ -11,6 +11,7 @@
 import 'server-only'
 import { NextResponse } from 'next/server'
 import { requireRestaurant, type Guard } from '@/lib/api-auth'
+import { isModuleEnabled } from '@/lib/modules'
 import { hasPermission, type PermissionMap } from '@/lib/permissions/check'
 import type { RestaurantSession } from '@/lib/session'
 import { serviceClient } from '@/lib/supabase/service'
@@ -78,6 +79,15 @@ export async function sessionCan(session: RestaurantSession, permKey: string): P
 }
 
 export { forbidden as forbiddenResponse }
+
+/** A 403 response when the restaurant's plan has `key` switched off, else null. */
+export async function requireModule(restaurantId: string, key: string): Promise<NextResponse | null> {
+  const { data } = await serviceClient().from('restaurants').select('settings').eq('id', restaurantId).maybeSingle()
+  const modules = (data?.settings as { modules?: Record<string, boolean> } | null)?.modules
+  return isModuleEnabled(modules, key)
+    ? null
+    : NextResponse.json({ error: 'This feature is not part of your plan.' }, { status: 403 })
+}
 
 /** Display name of the signed-in person (staff name from the session, or the owner label). */
 export async function staffNameFor(session: RestaurantSession): Promise<string> {

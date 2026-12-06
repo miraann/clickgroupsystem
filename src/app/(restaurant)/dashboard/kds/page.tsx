@@ -25,6 +25,7 @@ import { fmtTime } from '@/lib/format'
 import { logAudit } from '@/lib/logAudit'
 import { usePermissions } from '@/lib/permissions/PermissionsContext'
 import { getStaffHome } from '@/lib/permissions/staffHome'
+import { signOutSession } from '@/lib/signOut'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 
@@ -1019,7 +1020,7 @@ function KdsPage() {
   // KDS has no Home / nav — this is the only way off the screen, whether it's
   // running in the native single-screen kiosk shell or the regular dashboard.
   const logout = async () => {
-    await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+    await signOutSession()
     const slug = localStorage.getItem('restaurant_slug')
     const keys = [
       'restaurant_id',

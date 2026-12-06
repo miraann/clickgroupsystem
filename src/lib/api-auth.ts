@@ -7,6 +7,8 @@
 
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
+import { posSessionState } from '@/lib/posSession.server'
+import { restaurantIsUsable, suspendedResponse } from '@/lib/restaurantStatus'
 import {
   verifyRestaurantToken,
   RESTAURANT_COOKIE,
@@ -14,7 +16,6 @@ import {
   verifySellerToken,
   SELLER_COOKIE,
 } from '@/lib/session'
-import { restaurantIsUsable, suspendedResponse } from '@/lib/restaurantStatus'
 
 export type Guard<T> = { session: T; error: null } | { session: null; error: NextResponse }
 
@@ -34,13 +35,22 @@ export async function requireRestaurant(restaurantId?: string): Promise<Guard<Re
   if (!(await restaurantIsUsable(session.rid))) {
     return { session: null, error: suspendedResponse() }
   }
+  const state = await posSessionState(session)
+  if (state === 'ended') {
+    return { session: null, error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
+  }
+  if (state === 'unknown') {
+    return { session: null, error: NextResponse.json({ error: 'Please try again.' }, { status: 503 }) }
+  }
   return { session, error: null }
 }
 
-/** Read the restaurant session if present, without failing the request. */
+/** Read the restaurant session if present and still signed in, without failing the request. */
 export async function getRestaurantSession(): Promise<RestaurantSession | null> {
   const token = (await cookies()).get(RESTAURANT_COOKIE)?.value
-  return token ? verifyRestaurantToken(token) : null
+  const session = token ? await verifyRestaurantToken(token) : null
+  if (!session) return null
+  return (await posSessionState(session)) === 'alive' ? session : null
 }
 
 /** Require a valid seller session. */

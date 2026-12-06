@@ -1,6 +1,7 @@
 'use client'
 import { motion } from 'framer-motion'
 import { Send, CreditCard, Loader2, WifiOff } from 'lucide-react'
+import { cfdSend } from '@/lib/cfdSync'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
@@ -53,10 +54,7 @@ export function BottomBar({
     window.history.pushState({ payment: true }, '')
     onPay()
     if (restaurantId) {
-      supabase
-        .channel(`cfd-sync-${restaurantId}`)
-        .send({ type: 'broadcast', event: 'table_change', payload: { table: isTakeout ? 'takeout' : table } })
-        .catch(() => {})
+      cfdSend(supabase, restaurantId, 'table_change', { table: isTakeout ? 'takeout' : table })
     }
   }
 

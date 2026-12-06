@@ -1,9 +1,7 @@
 'use client'
-import { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react'
-import { useRestaurant } from '@/hooks/useRestaurant'
+import { createContext, useContext, useEffect, useState, useCallback } from 'react'
 import { offlineDisablesPermission } from '@/lib/edition'
 import { hasPermission } from '@/lib/permissions/check'
-import { createClient } from '@/lib/supabase/client'
 
 type Permissions = Record<string, boolean>
 
@@ -32,14 +30,6 @@ const PermissionsContext = createContext<PermissionsContextValue>({
 })
 
 export function PermissionsProvider({ children }: { children: React.ReactNode }) {
-  const supabase = createClient()
-
-  // Shared restaurant row — lets the Supabase-auth branch below skip its own
-  // `restaurants` query when the cache is already warm.
-  const { restaurant } = useRestaurant()
-  const restaurantRef = useRef(restaurant)
-  restaurantRef.current = restaurant
-
   const [permissions, setPermissions] = useState<Permissions>({})
   const [roleName, setRoleName] = useState<string | null>(null)
   const [staffName, setStaffName] = useState<string | null>(null)
@@ -47,129 +37,56 @@ export function PermissionsProvider({ children }: { children: React.ReactNode })
   const [isPinStaff, setIsPinStaff] = useState(false)
   const [loading, setLoading] = useState(true)
 
+  // Who is signed in comes from the server (the sign-in cookie), with the
+  // role's live permissions — never from values kept in the browser.
   const load = useCallback(async () => {
     setLoading(true)
+    const clear = () => {
+      setIsOwner(false)
+      setIsPinStaff(false)
+      setRoleName(null)
+      setStaffName(null)
+      setPermissions({})
+    }
     try {
-      const restaurantId = localStorage.getItem('restaurant_id')
-      if (!restaurantId) {
-        setLoading(false)
+      if (!localStorage.getItem('restaurant_id')) {
+        clear()
         return
       }
-
-      // ── Owner session (custom restaurant login — no Supabase Auth) ──
-      // The restaurant-login page authenticates against restaurants.settings.password,
-      // not Supabase Auth, so there is no Supabase session. Trust the localStorage
-      // flag for UI access — actual data writes are protected by the signed session
-      // cookie and requirePermission (src/lib/permissions/server.ts) plus RLS. A DB
-      // existence check here fails when RLS blocks anonymous reads, incorrectly
-      // clearing the session.
-      if (localStorage.getItem('owner_session') === 'true') {
+      const res = await fetch('/api/restaurant/verify', { cache: 'no-store' })
+      if (!res.ok) {
+        clear()
+        return
+      }
+      const data = (await res.json()) as {
+        role?: string
+        restaurant?: { name?: string }
+        staff?: { name: string; roleName: string | null; permissions: Permissions } | null
+      }
+      if (data.role === 'owner') {
         setIsOwner(true)
         setIsPinStaff(false)
         setRoleName('Owner')
-        setStaffName(localStorage.getItem('restaurant_name') ?? null)
+        setStaffName(data.restaurant?.name ?? null)
         setPermissions({})
-        setLoading(false)
-        return
-      }
-
-      // ── PIN staff login (no Supabase Auth session) ──────────
-      // Seed instantly from the values the PIN login wrote to localStorage so
-      // the dashboard is interactive on first paint, then re-verify the staff
-      // row + live permissions in the background (writes are gated at the API
-      // layer regardless).
-      const staffId = localStorage.getItem('pos_staff_id')
-      if (staffId) {
-        let seeded: Permissions = {}
-        try {
-          seeded = JSON.parse(localStorage.getItem('pos_role_permissions') ?? '{}')
-        } catch {
-          seeded = {}
-        }
-        setPermissions(seeded)
+      } else if (data.role === 'staff' && data.staff) {
         setIsOwner(false)
         setIsPinStaff(true)
-        setStaffName(localStorage.getItem('pos_staff_name') ?? null)
-        setRoleName(localStorage.getItem('pos_role_name') ?? localStorage.getItem('pos_staff_role') ?? null)
-        setLoading(false)
-
-        supabase
-          .from('staff')
-          .select('id, name, role_id, restaurant_roles(name, permissions)')
-          .eq('id', staffId)
-          .eq('restaurant_id', restaurantId)
-          .maybeSingle()
-          .then(({ data: staffRecord }) => {
-            if (!staffRecord) {
-              // Staff row gone/tampered — drop the session
-              localStorage.removeItem('pos_staff_id')
-              localStorage.removeItem('pos_role_permissions')
-              setPermissions({})
-              setIsPinStaff(false)
-              return
-            }
-            const roleRaw = staffRecord.restaurant_roles
-            const role = roleRaw
-              ? ((Array.isArray(roleRaw) ? roleRaw[0] : roleRaw) as { name: string; permissions: Permissions })
-              : null
-            const livePerms = role?.permissions ?? {}
-            setPermissions(livePerms)
-            setRoleName(
-              role?.name ?? localStorage.getItem('pos_role_name') ?? localStorage.getItem('pos_staff_role') ?? null,
-            )
-            try {
-              localStorage.setItem('pos_role_permissions', JSON.stringify(livePerms))
-            } catch {}
-          })
-        return
-      }
-
-      // ── Supabase Auth user (owner or manager with a real auth session) ──
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      if (!user) {
-        setLoading(false)
-        return
-      }
-
-      let ownerId = restaurantRef.current?.owner_id ?? null
-      if (ownerId == null) {
-        const { data } = await supabase.from('restaurants').select('owner_id').eq('id', restaurantId).maybeSingle()
-        ownerId = (data?.owner_id as string | null) ?? null
-      }
-
-      if (ownerId === user.id) {
-        setIsOwner(true)
-        setIsPinStaff(false)
-        setRoleName('Owner')
-        setStaffName(null)
-        setPermissions({})
-        setLoading(false)
-        return
-      }
-
-      const { data: staffRecord } = await supabase
-        .from('restaurant_users')
-        .select('role_id, restaurant_roles(name, permissions)')
-        .eq('restaurant_id', restaurantId)
-        .eq('user_id', user.id)
-        .maybeSingle()
-
-      if (staffRecord?.role_id && staffRecord.restaurant_roles) {
-        const raw = staffRecord.restaurant_roles
-        const role = (Array.isArray(raw) ? raw[0] : raw) as { name: string; permissions: Permissions }
-        setRoleName(role.name)
-        setPermissions(role.permissions ?? {})
+        setRoleName(data.staff.roleName)
+        setStaffName(data.staff.name)
+        setPermissions(data.staff.permissions ?? {})
+        try {
+          localStorage.setItem('pos_role_permissions', JSON.stringify(data.staff.permissions ?? {}))
+        } catch {}
       } else {
-        setRoleName(null)
-        setPermissions({})
+        clear()
       }
-      setIsPinStaff(false)
+    } catch {
+      clear()
     } finally {
       setLoading(false)
     }
-  }, [supabase])
+  }, [])
 
   useEffect(() => {
     load()

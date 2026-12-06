@@ -77,6 +77,7 @@ import { logAudit } from '@/lib/logAudit'
 import { usePermissions } from '@/lib/permissions/PermissionsContext'
 import { getStaffHome } from '@/lib/permissions/staffHome'
 import { refetchOnRejoin } from '@/lib/realtimeResync'
+import { signOutSession } from '@/lib/signOut'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 
@@ -2788,8 +2789,7 @@ export default function TablesPage() {
 
             <button
               onClick={async () => {
-                const supabase = createClient()
-                await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+                await signOutSession()
                 const slug = localStorage.getItem('restaurant_slug')
                 const keys = [
                   'restaurant_id',

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { serverError } from '@/lib/api-auth'
 import { logAuditServer } from '@/lib/logAudit.server'
-import { requirePermission, staffNameFor } from '@/lib/permissions/server'
+import { requirePermission, requireModule, staffNameFor } from '@/lib/permissions/server'
 import { rateLimit } from '@/lib/rate-limit'
 import { serviceClient } from '@/lib/supabase/service'
 
@@ -18,6 +18,8 @@ export async function POST(req: NextRequest) {
     const { orderId, restaurantId } = (await req.json()) as { orderId?: string; restaurantId?: string }
     const { session, error: authErr } = await requirePermission('delivery', restaurantId)
     if (authErr) return authErr
+    const modErr = await requireModule(session.rid, 'delivery')
+    if (modErr) return modErr
     if (typeof orderId !== 'string' || !UUID_RE.test(orderId)) {
       return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
     }

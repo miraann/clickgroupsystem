@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySecret } from '@/lib/crypto'
-import { IS_OFFLINE_EDITION, SECURE_COOKIES } from '@/lib/edition'
 import { devicePassFor, setDevicePass } from '@/lib/devicePass'
+import { IS_OFFLINE_EDITION, SECURE_COOKIES } from '@/lib/edition'
+import { startPosSession } from '@/lib/posSession.server'
 import { rateLimit, tooManyFailures, recordFailure } from '@/lib/rate-limit'
-import { verifyPendingToken, RESTAURANT_PENDING_COOKIE, createRestaurantToken, RESTAURANT_COOKIE } from '@/lib/session'
-import { serviceClient } from '@/lib/supabase/service'
-import { attachRestaurantSupabaseSession } from '@/lib/supabase/session-bridge'
 import { isUsableStatus, suspendedResponse } from '@/lib/restaurantStatus'
+import { verifyPendingToken, RESTAURANT_PENDING_COOKIE } from '@/lib/session'
+import { serviceClient } from '@/lib/supabase/service'
 
 export async function POST(req: NextRequest) {
   if (!(await rateLimit(req, 'restaurant/verify-pin', 5, 60_000))) {
@@ -62,8 +62,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Incorrect PIN.' }, { status: 401 })
     }
 
-    const token = await createRestaurantToken(restaurant.id, 'owner')
-
     const res = NextResponse.json({
       ok: true,
       restaurant: {
@@ -73,13 +71,12 @@ export async function POST(req: NextRequest) {
       },
     })
 
-    res.cookies.set(RESTAURANT_COOKIE, token, {
-      httpOnly: true,
-      secure: SECURE_COOKIES,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 8 * 3600,
-    })
+    // Record the sign-in: Supabase session (RLS auth.uid() in the browser)
+    // + the signed __pos_restaurant cookie.
+    const existing = await devicePassFor(req, restaurant.id)
+    if (!(await startPosSession(req, res, { restaurantId: restaurant.id, kind: 'owner', deviceId: existing?.did }))) {
+      return NextResponse.json({ error: 'Sign-in is not available right now. Please try again.' }, { status: 503 })
+    }
 
     // Clear the pending cookie
     res.cookies.set(RESTAURANT_PENDING_COOKIE, '', {
@@ -90,14 +87,7 @@ export async function POST(req: NextRequest) {
       maxAge: 0,
     })
 
-    // Mint a real Supabase session so RLS (auth.uid()) applies in the browser.
-    const bridge = await attachRestaurantSupabaseSession(req, res, restaurant.id)
-    if (bridge !== 'ok') console.warn('[verify-pin] supabase session not attached:', bridge)
-
-    if (!IS_OFFLINE_EDITION) {
-      const existing = await devicePassFor(req, restaurant.id)
-      await setDevicePass(res, restaurant.id, existing?.did)
-    }
+    if (!IS_OFFLINE_EDITION) await setDevicePass(res, restaurant.id, existing?.did)
     return res
   } catch {
     return NextResponse.json({ error: 'Internal error.' }, { status: 500 })

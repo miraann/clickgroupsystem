@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { useState, useEffect, useMemo } from 'react'
 import { OfflineEditionCard } from '@/components/offline/OfflineEditionCard'
+import { SignedInDevicesCard } from '@/components/restaurant/SignedInDevicesCard'
 import { SaveButton } from '@/components/ui/SaveButton'
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch'
 import { useRestaurantSettings } from '@/hooks/useRestaurantSettings'
@@ -750,6 +751,13 @@ export default function AdvancedPage() {
       {/* App version & updates — the offline EXE is updated by its installer and
           shows its own licence / tablets / backup card instead */}
       {IS_OFFLINE_EDITION ? <OfflineEditionCard /> : <AppUpdateCard />}
+
+      {/* Signed-in devices */}
+      {!IS_OFFLINE_EDITION && (
+        <motion.div variants={ITEM}>
+          <SignedInDevicesCard />
+        </motion.div>
+      )}
 
       {/* Coming soon */}
       <motion.div variants={ITEM} className="rounded-2xl border border-white/8 bg-white/2 px-5 py-4 space-y-3">

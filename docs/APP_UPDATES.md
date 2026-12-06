@@ -6,9 +6,9 @@ reinstall, nothing to do here.
 
 This flow only updates the **native shell**:
 
-| Build | What an update ships | Mechanism |
-|---|---|---|
-| Windows `.exe` (`electron-app/`) | `main.js` / `preload.js` — printing, tray, cache tuning | [`electron-updater`](https://www.electron.build/auto-update) reads `latest.yml` from **GitHub Releases** |
+| Build                                   | What an update ships                                               | Mechanism                                                                                                                                             |
+| --------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows `.exe` (`electron-app/`)        | `main.js` / `preload.js` — printing, tray, cache tuning            | [`electron-updater`](https://www.electron.build/auto-update) reads `latest.yml` from **GitHub Releases**                                              |
 | Android `.apk` × 6 flavors (`android/`) | `MainActivity.java`, plugins, `AndroidManifest.xml`, native config | `UpdaterPlugin` reads `/android-latest.json` from **Vercel**, downloads the APK from the **`android-apps` GitHub release**, launches the OS installer |
 
 The user triggers it from **Settings → Advanced → "App version & updates"**
@@ -16,6 +16,7 @@ The user triggers it from **Settings → Advanced → "App version & updates"**
 `src/lib/appUpdate.ts`). Electron also does one silent check ~8 s after launch.
 
 Hosting:
+
 - **EXE** → GitHub Releases on **`miraann/clickgroup-releases`** — the `publish`
   block in `electron-app/package.json`, which electron-builder bakes into each
   build's `app-update.yml`. electron-updater reads `latest.yml` from that repo's
@@ -57,6 +58,21 @@ Pick the next version, e.g. `1.2`. Do the version bumps **in the same commit** s
    Settings → Apps page). APK URLs there come from `APK_DOWNLOAD_BASE`, so
    nothing else to change.
 
+### Next desktop release, in short
+
+1. Bump `"version"` in `electron-app/package.json` and its lockfile:
+   `cd electron-app && npm version 1.0.4 --no-git-tag-version`.
+2. Get it onto `main` (PR → merge).
+3. GitHub → **Actions → Desktop release (Windows) → Run workflow**, branch
+   `main`. Untick _publish_old_repo_ (the 1.0.3 bridge is done).
+4. Test: download the run's artifact `clickgroup-pos-desktop-<version>` and
+   install it on one PC (login stays, printing, links open in the browser).
+5. Publish the drafts, **`clickgroup-releases` first**: _Edit_ → tick
+   **Set as the latest release** → _Publish release_. If _publish_old_repo_ was
+   left ticked, publish the `clickgroupsystem` draft after it the same way.
+
+The details of each step are below.
+
 ### Build and publish the EXE: the Desktop release workflow
 
 The EXE is built on a GitHub Windows machine by
@@ -69,8 +85,8 @@ logins.
 
 **One-time setup:** the repo secret `RELEASES_TOKEN` (Settings → Secrets and
 variables → Actions) — a fine-grained token that can write
-`miraann/clickgroup-releases`: repository access *Only select repositories* →
-`clickgroup-releases`, permission *Contents: Read and write*. When it expires,
+`miraann/clickgroup-releases`: repository access _Only select repositories_ →
+`clickgroup-releases`, permission _Contents: Read and write_. When it expires,
 the run stops at the first job with a token error; make a new one and replace
 the secret.
 
@@ -79,7 +95,7 @@ the secret.
 1. Bump `electron-app/package.json`'s `version` (+ its lockfile:
    `cd electron-app && npm version 1.2.0 --no-git-tag-version`), commit, push.
 2. **Actions → Desktop release (Windows) → Run workflow**, pick the branch, and
-   leave *publish_old_repo* unticked (it is only for the 1.0.3 bridge — see
+   leave _publish_old_repo_ unticked (it is only for the 1.0.3 bridge — see
    below). The button only appears once the workflow file is on the default
    branch (`main`); the run builds the branch you pick.
 3. The run stops before building if `v<version>` already exists on
@@ -90,11 +106,11 @@ the secret.
    `.blockmap` is valid and that Electron is 44.x
    (`electron-app/scripts/stage-release.mjs`). Any failure stops the run before
    anything is uploaded.
-4. **Test:** on the run's page → *Artifacts* → download
+4. **Test:** on the run's page → _Artifacts_ → download
    `clickgroup-pos-desktop-<version>` (kept 7 days), install the `.exe` on a
    test PC.
-5. **Publish:** `clickgroup-releases` → *Releases* → the draft "Desktop
-   <version>" → *Edit* → tick **Set as the latest release** → *Publish release*.
+5. **Publish:** `clickgroup-releases` → _Releases_ → the draft "Desktop
+   <version>" → _Edit_ → tick **Set as the latest release** → _Publish release_.
    Desktops get it on their next check.
 
 The drafts carry the three files under the names `latest.yml` expects, so
@@ -114,7 +130,7 @@ npm run build:win
 `npm run release:win` builds **and** uploads to the
 `miraann/clickgroup-releases` releases in one step if `GH_TOKEN` is set to a token
 that can write that repo (fine-grained PAT: repository `clickgroup-releases`,
-*Contents: Read and write*), and it uploads the `.exe` under the exact name
+_Contents: Read and write_), and it uploads the `.exe` under the exact name
 `latest.yml` expects — but it skips the workflow's checks. Doing it by hand
 (below) needs one rename first, because electron-builder writes `latest.yml`
 pointing at a hyphenated name while the file on disk has spaces:
@@ -167,7 +183,7 @@ The APKs are release assets, not files in git, so new builds don't add ~60 MB
 to the repo history any more.
 
 > **Keep `public/` small.** `capacitor.config.ts` sets `webDir: 'public'`, so
-> `npx cap sync android` copies the *entire* `public/` folder into each
+> `npx cap sync android` copies the _entire_ `public/` folder into each
 > flavor's bundled assets. They are never read (every flavor boots straight
 > to the remote `server.url`), but Gradle packages them anyway. When the APKs
 > themselves lived in `public/apps/`, each build swallowed the previous ones
@@ -188,7 +204,7 @@ gh release create v1.2.0 -R miraann/clickgroup-releases --latest \
   --title "Desktop 1.2.0" --notes "What changed in the native shell…"
 ```
 
-Never publish a release *without* `latest.yml` as Latest on a repo that
+Never publish a release _without_ `latest.yml` as Latest on a repo that
 desktops read: their update check then fails ("Cannot find latest.yml in the
 latest release artifacts"). That is what happened on `miraann/clickgroupsystem`
 when the APK-only releases v1.2 and v1.3 became Latest in September 2026.
@@ -203,6 +219,9 @@ when the APK-only releases v1.2 and v1.3 became Latest in September 2026.
   follows) with native Java.
 
 ### Moving desktop updates to clickgroup-releases (one time)
+
+Steps 1–3 were done on 2026-12-06 (v1.0.3 is Latest on both repos); steps 4–7
+remain.
 
 Installed desktops have the update repo baked in (`app-update.yml`): 1.0.1 and
 1.0.2 read `miraann/clickgroupsystem`. They will only switch by installing a

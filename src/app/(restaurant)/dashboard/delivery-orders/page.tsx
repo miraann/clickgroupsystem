@@ -44,6 +44,7 @@ import { logAudit, type AuditAction } from '@/lib/logAudit'
 import { orderItemAction } from '@/lib/orderActions'
 import { usePermissions } from '@/lib/permissions/PermissionsContext'
 import { getStaffHome } from '@/lib/permissions/staffHome'
+import { signOutSession } from '@/lib/signOut'
 import { printKitchenTicket } from '@/lib/printKitchenTicket'
 import { enqueuePrint } from '@/lib/printQueue'
 import { createClient } from '@/lib/supabase/client'
@@ -774,8 +775,7 @@ export default function DeliveryOrdersPage() {
                 // way out of the app, so it has to live on this one locked screen.
                 <button
                   onClick={async () => {
-                    const supabase = createClient()
-                    await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+                    await signOutSession()
                     const slug = localStorage.getItem('restaurant_slug')
                     const keys = [
                       'restaurant_id',
