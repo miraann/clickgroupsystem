@@ -1,6 +1,7 @@
 'use client'
 import { Minus, Plus, X, Pencil, MessageSquarePlus } from 'lucide-react'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { itemName } from '@/lib/i18n/itemName'
 import type { DbMenuItem, DraftEntry, KitchenNote } from '../types'
 
 interface Props {
@@ -14,7 +15,7 @@ interface Props {
 }
 
 export function DraftRow({ item, entry, kitchenNotes, onQty, onRemove, onEdit, formatPrice }: Props) {
-  const { t: tr } = useLanguage()
+  const { t: tr, lang } = useLanguage()
   const modPrice  = entry.selectedOptions.reduce((s, o) => s + o.price, 0)
   const lineTotal = (Number(item.price) + modPrice) * entry.qty
   const noteText  = [
@@ -28,7 +29,7 @@ export function DraftRow({ item, entry, kitchenNotes, onQty, onRemove, onEdit, f
       <div className="flex items-center gap-2 sm:gap-3 px-3 py-2.5 sm:px-4 sm:py-3.5">
         <button onClick={onEdit} className="flex-1 min-w-0 text-start touch-manipulation group">
           <div className="relative pe-4 sm:pe-5">
-            <p className="text-[11px] sm:text-xs font-semibold text-white/90 leading-tight">{item.name}</p>
+            <p className="text-[11px] sm:text-xs font-semibold text-white/90 leading-tight">{itemName(item, lang)}</p>
             <Pencil className="absolute top-0 end-0 w-3 h-3 sm:w-4 sm:h-4 text-white/20 group-hover:text-amber-400/60 transition-colors" />
           </div>
           <p className="text-base sm:text-lg font-bold text-amber-400 tabular-nums mt-0.5 sm:mt-1">

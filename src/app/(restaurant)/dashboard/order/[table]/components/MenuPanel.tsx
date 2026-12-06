@@ -3,6 +3,7 @@ import Image from 'next/image'
 import { motion } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { itemName } from '@/lib/i18n/itemName'
 import type { DbCategory, DbMenuItem } from '../types'
 
 const itemGridVariants = {
@@ -30,7 +31,7 @@ export function MenuPanel({
   mobilePanel, categories, activeCategory, onCategory,
   visible, draftQty, loading, onItemTap, formatPrice,
 }: Props) {
-  const { t: tr } = useLanguage()
+  const { t: tr, lang } = useLanguage()
 
   // First-ever menu load (nothing cached yet) — light shimmer grid.
   if (loading && categories.length === 0) {
@@ -107,7 +108,7 @@ export function MenuPanel({
                   {/* Image — fixed 3:2 crop, matches the guest / delivery menus and the editor preview */}
                   <div className="relative w-full aspect-[3/2] overflow-hidden bg-[radial-gradient(circle_at_50%_38%,rgba(255,255,255,0.08),transparent_70%)]">
                     {item.image_url ? (
-                      <Image src={item.image_url} alt={item.name} fill
+                      <Image src={item.image_url} alt={itemName(item, lang)} fill
                         sizes="(max-width: 640px) 50vw, (max-width: 1280px) 33vw, 25vw"
                         className="object-cover transition-transform duration-300 group-hover:scale-105" />
                     ) : (
@@ -125,7 +126,7 @@ export function MenuPanel({
                   {/* Name + price */}
                   <div className="flex flex-col items-center p-2.5 sm:p-3 text-center">
                     <p className={cn('text-xs sm:text-sm font-bold leading-snug', qty > 0 ? 'text-white' : 'text-white/90')}>
-                      {item.name}
+                      {itemName(item, lang)}
                     </p>
                     <span className="my-1.5 h-0.5 w-10 rounded-full bg-gradient-to-r from-transparent via-amber-400 to-transparent" />
                     <p className={cn('text-xs sm:text-base font-extrabold tabular-nums', qty > 0 ? 'text-amber-400' : 'text-amber-300/90')}>

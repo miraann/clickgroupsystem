@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect, useRef, Suspense } from 'react'
+import { useState, useEffect, useRef, useMemo, useCallback, Suspense } from 'react'
 import { useParams, useSearchParams, useRouter } from 'next/navigation'
 import { AlertCircle, WifiOff, RefreshCw, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -9,6 +9,7 @@ import { mutate as swrMutate } from 'swr'
 import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
 import { usePermissions } from '@/lib/permissions/PermissionsContext'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { itemName } from '@/lib/i18n/itemName'
 import { useCheckoutData } from '@/hooks/useCheckoutData'
 import { SWR_KEY as DASH_KEY } from '@/hooks/useDashboardTables'
 import { orderItemAction } from '@/lib/orderActions'
@@ -32,7 +33,7 @@ function OrderPage() {
   const router         = useRouter()
   const { formatPrice } = useDefaultCurrency()
   const { can, isOwner } = usePermissions()
-  const { t: tr } = useLanguage()
+  const { t: tr, lang } = useLanguage()
   const p = (key: string) => isOwner || can(key)
 
   // ── URL-derived context ───────────────────────────────────────
@@ -52,6 +53,14 @@ function OrderPage() {
 
   // ── Master hook ───────────────────────────────────────────────
   const order = useOrderState(table, guestCount)
+
+  // Sent lines store the main item name; show the menu item's name in the
+  // current language when it still matches.
+  const menuByName = useMemo(() => new Map(order.menuItems.map(m => [m.name, m])), [order.menuItems])
+  const sentName = useCallback((i: { item_name: string }) => {
+    const m = menuByName.get(i.item_name)
+    return m ? itemName(m, lang) : i.item_name
+  }, [menuByName, lang])
 
   // When the URL carries no ?guests= param (e.g. the table was opened from a
   // dashboard tile), hydrate the count from the guests saved on the order.
@@ -176,6 +185,7 @@ function OrderPage() {
           onRemove={(id, qty) => order.draftChange(id, -qty)}
           onEdit={id => order.setEditingId(id)}
           onAction={item => order.setActionItem(item)}
+          nameOf={sentName}
         />
 
         <MenuPanel
@@ -263,6 +273,7 @@ function OrderPage() {
       {order.actionItem && (
         <OrderedItemModal
           item={order.actionItem}
+          name={sentName(order.actionItem)}
           restaurantId={order.restaurantId!}
           currentTable={table}
           supabase={order.supabase}
