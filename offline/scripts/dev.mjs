@@ -44,7 +44,8 @@ try {
 }
 process.env.CG_LICENSE_PUBLIC_KEY ??= devKey.publicPem
 const inAYear = new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10)
-const autoLicense = restaurantId => createLicense({ restaurantId, validUntil: inAYear }, devKey.privateBase64)
+const autoLicense = (restaurantId, installId) =>
+  createLicense({ restaurantId, validUntil: inAYear, installId }, devKey.privateBase64)
 
 const backend = await startBackend({ cfg, log, autoLicense }).catch(e => {
   console.error(e.message)

@@ -786,6 +786,10 @@ const en = {
   dsr_avg_daily_expense: 'Avg Daily Expense',
   dsr_end_of_report: 'End of Report',
   dsr_unknown: 'Unknown',
+  dsr_table: 'Table',
+  dsr_void_items: 'Void Items',
+  dsr_void_total: 'Total Voided',
+  dsr_reprinted: 'Bills Printed More Than Once',
 
   // ── Expense page ──────────────────────────────────────────────
   exp_title: 'Expense',
@@ -1795,17 +1799,22 @@ const en = {
   off_new_pin: 'Owner PIN (6 digits)',
   off_new_password_hint: 'At least 8 characters. You sign in on this PC with this email and password.',
   off_new_button: 'Create the restaurant',
-  off_lic_id: 'Restaurant ID — send it to your seller to get a licence code:',
+  off_lic_id: 'Send both IDs to your seller to get a licence code for this PC:',
+  off_lic_rid: 'Restaurant ID',
+  off_lic_iid: 'Install ID (this PC)',
+  off_lic_withdrawn:
+    'This licence was moved to another PC by your seller. Ask your seller for a code for this PC (send the Install ID below).',
   off_copy: 'Copy',
   off_copied: 'Copied',
   off_cloud_title: 'Connect to the online system',
-  off_cloud_off: 'Off — this PC never uses the internet. Sales stay on this PC.',
+  off_cloud_off:
+    'Off — sales stay on this PC. When there is internet, it only tells your seller the licence and app version, which brings renewals.',
   off_cloud_on: 'On — sales go to the online system whenever this PC has internet. Renewal codes arrive by themselves.',
   off_cloud_connect: 'Connect',
   off_cloud_disconnect: 'Turn off',
   off_cloud_sign_in:
     'Sign in with the restaurant email and password. It needs internet now; after that, sales upload whenever there is internet.',
-  off_cloud_confirm_off: 'Enter the restaurant password to stop using the internet.',
+  off_cloud_confirm_off: 'Enter the restaurant password to stop sending sales online.',
   off_cloud_working: 'Connecting…',
 
   // ── Signed-in devices ─────────────────────────────────────────

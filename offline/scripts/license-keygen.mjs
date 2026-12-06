@@ -1,43 +1,51 @@
-// Create the key pair that signs offline licence / renewal codes. Run once:
+// Make a new key pair for offline licence / renewal codes (a key rotation).
 //
-//   cd offline && npm run license-keygen
+//   node offline/scripts/license-keygen.mjs --out E:\clickgroup-security\keys
 //
-// - The PUBLIC key goes to offline/runtime/license-public.pem. Commit it: every
-//   desktop app build carries it and accepts only codes signed by its partner.
-// - The PRIVATE key goes to offline/.data/license-private.txt (git-ignored).
-//   Put that one line into Vercel → Project → Settings → Environment Variables
-//   as OFFLINE_LICENSE_PRIVATE_KEY (Production), redeploy, keep a copy in your
-//   password manager, then delete the file. Anyone with it can make licences.
-//
-// It won't replace an existing public key: codes already issued would stop
-// working on every installed PC. (--out <dir> writes both files elsewhere, for tests.)
+// --out must be a folder OUTSIDE this repository: the private key never goes
+// near the code. It writes there
+//   offline-license-private-<date>.txt  the PRIVATE key — the value for Vercel's
+//                                       OFFLINE_LICENSE_PRIVATE_KEY. Never printed.
+//   offline-license-public-<date>.pem   the public key
+// and prints only the public key and its fingerprint. Put the public key into
+// EMBEDDED_PUBLIC_KEY in offline/runtime/license.cjs; every desktop build made
+// after that accepts only codes signed by the new private key.
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 
-const require = createRequire(import.meta.url)
-const here = path.dirname(fileURLToPath(import.meta.url))
-const offline = path.resolve(here, '..')
-const { generateKeyPair } = require('../runtime/license.cjs')
-
+const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const i = process.argv.indexOf('--out')
-const out = i > 0 ? path.resolve(process.argv[i + 1]) : null
-const pubFile = out ? path.join(out, 'license-public.pem') : path.join(offline, 'runtime', 'license-public.pem')
-const privFile = out ? path.join(out, 'license-private.txt') : path.join(offline, '.data', 'license-private.txt')
-
-if (fs.existsSync(pubFile)) {
-  console.error(
-    `${path.relative(process.cwd(), pubFile)} already exists — keeping it. Delete it first only if no licence was ever issued with it.`,
-  )
+const out = i > 0 && process.argv[i + 1] ? path.resolve(process.argv[i + 1]) : null
+const inside = p => {
+  const rel = path.relative(repo, p)
+  return !rel.startsWith('..') && !path.isAbsolute(rel)
+}
+if (!out || inside(out)) {
+  console.error('Give --out <folder> outside this repository, e.g. --out E:\\clickgroup-security\\keys')
   process.exit(1)
 }
-const { publicPem, privateBase64 } = generateKeyPair()
-fs.mkdirSync(path.dirname(pubFile), { recursive: true })
-fs.mkdirSync(path.dirname(privFile), { recursive: true })
-fs.writeFileSync(pubFile, publicPem)
-fs.writeFileSync(privFile, privateBase64 + '\n', { mode: 0o600 })
-console.log(`Public key:  ${path.relative(process.cwd(), pubFile)}  (commit this)`)
-console.log(
-  `Private key: ${path.relative(process.cwd(), privFile)}  (set as OFFLINE_LICENSE_PRIVATE_KEY in Vercel, then keep it safe and delete the file)`,
-)
+
+const day = new Date().toISOString().slice(0, 10)
+const privFile = path.join(out, `offline-license-private-${day}.txt`)
+const pubFile = path.join(out, `offline-license-public-${day}.pem`)
+const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519')
+const pubPem = publicKey.export({ type: 'spki', format: 'pem' })
+const fp = crypto
+  .createHash('sha256')
+  .update(publicKey.export({ type: 'spki', format: 'der' }))
+  .digest('hex')
+
+fs.mkdirSync(out, { recursive: true })
+// wx: never replace a key that may already be in use.
+fs.writeFileSync(privFile, privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64') + '\n', {
+  flag: 'wx',
+  mode: 0o600,
+})
+fs.writeFileSync(pubFile, pubPem, { flag: 'wx' })
+
+console.log(`Private key written to ${privFile} (not shown).`)
+console.log(`Public key written to ${pubFile}:`)
+console.log(pubPem.trim())
+console.log(`Fingerprint: ${fp.slice(0, 16)}`)

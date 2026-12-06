@@ -56,9 +56,14 @@ export function fill(template: string, values: Record<string, string | number>):
 /** What /offline/v1/status returns (offline/runtime/control.cjs). */
 export interface OfflineStatus {
   activated: boolean
-  restaurant: { id: string; name: string; slug: string; email: string | null } | null
+  /** This PC's Install ID: a licence code works only on the PC it was made for. */
+  install: { id: string }
+  /** email only when asked on the POS PC itself. */
+  restaurant: { id: string; name: string; slug: string; email?: string | null } | null
   license: {
     state: 'none' | 'valid' | 'ending' | 'grace' | 'expired'
+    /** The seller moved the licence to another PC. */
+    withdrawn?: boolean
     validUntil?: string
     daysLeft?: number
     graceDaysLeft?: number

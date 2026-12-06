@@ -7,7 +7,6 @@ const pg = require('pg')
 
 const EVERY_MS = 60 * 1000
 const BATCH = 400
-const CHECK_IN_MS = 6 * 60 * 60 * 1000
 
 // Parents before children, matching the cloud's insert order.
 const TABLES = [
@@ -25,7 +24,6 @@ function createUploader({ cfg, pool, control, log = console.log }) {
   let timer = null
   let running = false
   let lastLoggedError = null
-  let lastContact = 0
 
   async function pendingCount() {
     return Number((await pool.query('select count(distinct (tbl, row_id)) as n from cg_offline.outbox')).rows[0].n)
@@ -55,9 +53,8 @@ function createUploader({ cfg, pool, control, log = console.log }) {
        limit $1`,
       [BATCH],
     )
-    // Nothing to send: still ask now and then, which brings any renewal code
-    // (an expired PC makes no sales, so it would never hear of one).
-    if (!keys.length && Date.now() - lastContact < CHECK_IN_MS) return 0
+    // Renewals come with the check-in (heartbeat.cjs), even with nothing to send.
+    if (!keys.length) return 0
 
     const changes = {}
     for (const t of TABLES) {
@@ -80,7 +77,6 @@ function createUploader({ cfg, pool, control, log = console.log }) {
     })
     const body = await res.json().catch(() => null)
     if (!res.ok) throw new Error(body?.error ?? `the online system answered ${res.status}`)
-    lastContact = Date.now()
 
     // Clear only what was sent; changes made meanwhile stay queued.
     for (const k of keys) {

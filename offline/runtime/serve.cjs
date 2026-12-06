@@ -3,6 +3,8 @@
 //   CG_DATA_DIR    data folder (database, pictures, logs, backups, secrets)
 //   CG_VENDOR_DIR  folder with pgsql/ and postgrest/
 //   CG_BACKUP_DIR  optional folder for backups (e.g. a USB stick)
+//   CG_SECRETS     the install's keys (JSON), which the app keeps encrypted
+//   CG_APP_VERSION the desktop app's version, for the check-in
 // and talks to it over IPC:
 //   parent → { id, type: 'backup' | 'restore' (file) | 'list-backups' | 'stop' }
 //   child  → { type: 'ready' | 'fatal' | 'log', ... } and { id, ok, result | error }
@@ -22,6 +24,8 @@ const log = message => {
 }
 
 const cfg = loadConfig({ dataDir: process.env.CG_DATA_DIR, vendorDir: process.env.CG_VENDOR_DIR })
+// Read once; PostgreSQL, PostgREST and backups started from here don't need them.
+delete process.env.CG_SECRETS
 if (process.env.CG_BACKUP_DIR) cfg.backupDir = process.env.CG_BACKUP_DIR
 
 let backend = null

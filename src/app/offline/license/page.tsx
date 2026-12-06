@@ -24,12 +24,12 @@ export default function OfflineLicensePage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<string | null>(null)
 
   const copyId = async (id: string) => {
     await navigator.clipboard?.writeText(id).catch(() => {})
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    setCopied(id)
+    setTimeout(() => setCopied(null), 2000)
   }
 
   useEffect(() => {
@@ -79,21 +79,29 @@ export default function OfflineLicensePage() {
         </p>
       )}
       {status?.restaurant && (
-        <div className="rounded-xl bg-white/[0.04] border border-white/10 px-4 py-3 space-y-1.5">
+        <div className="rounded-xl bg-white/[0.04] border border-white/10 px-4 py-3 space-y-2.5">
           <p className="text-xs text-white/55">{t.off_lic_id}</p>
-          <div className="flex items-center gap-2">
-            <span className="flex-1 font-mono text-xs text-white break-all select-all" dir="ltr">
-              {status.restaurant.id}
-            </span>
-            <button
-              type="button"
-              onClick={() => copyId(status.restaurant!.id)}
-              className="shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-white/70 border border-white/10"
-            >
-              {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              {copied ? t.off_copied : t.off_copy}
-            </button>
-          </div>
+          {[
+            { label: t.off_lic_rid, value: status.restaurant.id },
+            { label: t.off_lic_iid, value: status.install.id },
+          ].map(({ label, value }) => (
+            <div key={label} className="space-y-1">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-white/40">{label}</p>
+              <div className="flex items-center gap-2">
+                <span className="flex-1 font-mono text-xs text-white break-all select-all" dir="ltr">
+                  {value}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => copyId(value)}
+                  className="shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-white/70 border border-white/10"
+                >
+                  {copied === value ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copied === value ? t.off_copied : t.off_copy}
+                </button>
+              </div>
+            </div>
+          ))}
         </div>
       )}
       <form onSubmit={submit} className="space-y-3">
@@ -104,7 +112,7 @@ export default function OfflineLicensePage() {
           rows={3}
           dir="ltr"
           spellCheck={false}
-          placeholder="CG1-XXXXX-XXXXX-…"
+          placeholder="CG2-XXXXX-XXXXX-…"
           className={`${inputCls} font-mono resize-none`}
         />
         {error && <ErrorNote text={error} />}

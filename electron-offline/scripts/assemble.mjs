@@ -134,6 +134,13 @@ const backend = path.join(stage, 'backend')
 for (const dir of ['runtime', 'schema']) {
   fs.cpSync(path.join(offline, dir), path.join(backend, dir), { recursive: true })
 }
+// Marks the installed app: it then trusts only the licence key built into
+// runtime/license.cjs, never one from the environment.
+const desktopPkg = JSON.parse(fs.readFileSync(path.join(desktop, 'package.json'), 'utf8'))
+fs.writeFileSync(
+  path.join(backend, 'runtime', 'build.json'),
+  JSON.stringify({ version: desktopPkg.version, builtAt: new Date().toISOString() }, null, 2),
+)
 // Only the runtime's own dependencies (pg, ws and what they need), not the test tools.
 // npm's own CLI script, run with this Node (npm.cmd would need a shell on Windows).
 const npmCli = process.env.npm_execpath?.endsWith('.js')
@@ -243,14 +250,6 @@ if (hits.length) {
   process.exit(1)
 }
 console.log(`  checked against ${secrets.length} cloud settings: none found`)
-
-// The app trusts only codes signed by the seller's key; without the public
-// half (offline/scripts/license-keygen.mjs) no licence can be entered.
-if (!fs.existsSync(path.join(offline, 'runtime', 'license-public.pem'))) {
-  console.warn('')
-  console.warn('!  offline/runtime/license-public.pem is missing — this build will refuse every licence code.')
-  console.warn('   Run "npm run license-keygen" in offline/ once, commit the .pem, then build again.')
-}
 
 step('Done')
 console.log(`  stage/web      ${mb(app)}`)

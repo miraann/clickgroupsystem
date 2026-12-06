@@ -8,8 +8,19 @@
 // "Quit" in the tray icon stops everything, PostgreSQL included.
 //
 // This is a separate app from electron-app/ (the online desktop app).
-const { app, BrowserWindow, Tray, Menu, dialog, shell, nativeImage, clipboard, ipcMain } = require('electron')
-const { fork } = require('node:child_process')
+const {
+  app,
+  BrowserWindow,
+  Tray,
+  Menu,
+  dialog,
+  shell,
+  nativeImage,
+  clipboard,
+  ipcMain,
+  safeStorage,
+} = require('electron')
+const { fork, execFileSync } = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
 const http = require('node:http')
@@ -24,43 +35,187 @@ const RES = app.isPackaged ? process.resourcesPath : path.join(__dirname, 'stage
 const BACKEND = path.join(RES, 'backend')
 const APP_DIR = path.join(RES, 'web')
 const { loadConfig, nextEnv } = require(path.join(BACKEND, 'runtime', 'index.cjs'))
+const { completeSecrets } = require(path.join(BACKEND, 'runtime', 'config.cjs'))
 const { lanAddresses } = require(path.join(BACKEND, 'runtime', 'net.cjs'))
 
 const ICON = path.join(__dirname, 'build', 'icon.png')
 
 // ── Data folder ─────────────────────────────────────────────────────────────
-// Shared by every Windows user of the PC (the installer lets all users write
-// to it), so a cashier logging in as a different user sees the same data.
-function pickDataDir() {
-  if (process.env.CG_DATA_DIR) return process.env.CG_DATA_DIR
-  const shared = path.join(process.env.ProgramData || 'C:\\ProgramData', 'ClickGroup POS Offline')
+// One folder on the PC (database, pictures, backups, keys), open only to the
+// Windows account that runs ClickGroup POS, plus SYSTEM and Administrators.
+// Another Windows user of the PC gets a clear message instead of an empty app.
+const SHARED_DIR = path.join(process.env.ProgramData || 'C:\\ProgramData', 'ClickGroup POS Offline')
+// Outside the folder, so another Windows user can read who it belongs to.
+const OWNER_FILE = `${SHARED_DIR}.owner`
+const LOCK_MARK = '.cg-locked' // the installer leaves a locked folder as it is
+
+const SID_SYSTEM = 'S-1-5-18'
+const SID_ADMINS = 'S-1-5-32-544'
+const SID_USERS = 'S-1-5-32-545'
+const SID_AUTH_USERS = 'S-1-5-11'
+const SID_CREATOR_OWNER = 'S-1-3-0'
+
+class Refusal extends Error {}
+
+/** A Windows tool by its full path, so no other program of the same name runs instead. */
+function run(tool, args) {
+  const exe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', `${tool}.exe`)
+  return execFileSync(exe, args, { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+}
+
+/** This Windows account: { name: 'PC\\cashier', sid: 'S-1-5-21-…' }. */
+function windowsAccount() {
+  const [name, sid] = run('whoami', ['/user', '/fo', 'csv', '/nh'])
+    .trim()
+    .split('","')
+    .map(s => s.replace(/"/g, ''))
+  if (!/^S-1-5-21-[\d-]+$/.test(sid || '')) throw new Error(`unexpected account id: ${sid}`)
+  return { name, sid }
+}
+
+const writable = dir => {
   try {
-    fs.mkdirSync(shared, { recursive: true })
-    const probe = path.join(shared, '.write-test')
+    const probe = path.join(dir, `.write-test-${process.pid}`)
     fs.writeFileSync(probe, '')
     fs.rmSync(probe)
-    return shared
-  } catch {
-    return path.join(app.getPath('userData'), 'data')
+    return true
+  } catch (e) {
+    if (e.code === 'EPERM' || e.code === 'EACCES') return false
+    throw e
   }
 }
 
-const dataDir = pickDataDir()
-const cfg = loadConfig({ dataDir, vendorDir: path.join(BACKEND, 'vendor') }) // creates secrets.json on first run
-const prefsFile = path.join(dataDir, 'desktop.json')
-const prefs = (() => {
+/**
+ * Locks the folder to this account. Once: the folder carries a mark naming
+ * the account. Everything inside takes its permissions from the folder again
+ * (/reset), which also drops the "all users may write" of older versions.
+ */
+function lockFolder(dir, account) {
+  const mark = path.join(dir, LOCK_MARK)
   try {
-    return JSON.parse(fs.readFileSync(prefsFile, 'utf8'))
+    if (fs.readFileSync(mark, 'utf8').trim() === account.sid) return
   } catch {
-    return {}
+    /* not locked yet */
   }
-})()
+  const full = sid => `*${sid}:(OI)(CI)F`
+  run('icacls', [
+    dir,
+    '/inheritance:r',
+    '/grant:r',
+    full(account.sid),
+    full(SID_SYSTEM),
+    full(SID_ADMINS),
+    '/remove:g',
+    `*${SID_USERS}`,
+    `*${SID_AUTH_USERS}`,
+    `*${SID_CREATOR_OWNER}`,
+    '/Q',
+  ])
+  if (fs.readdirSync(dir).length) run('icacls', [path.join(dir, '*'), '/reset', '/T', '/C', '/Q'])
+  fs.writeFileSync(mark, account.sid)
+  try {
+    fs.writeFileSync(OWNER_FILE, account.name)
+  } catch {
+    /* only for the message to other users */
+  }
+}
+
+function pickDataDir() {
+  if (process.env.CG_DATA_DIR) return { dir: process.env.CG_DATA_DIR, private: false }
+  if (process.platform !== 'win32') return { dir: path.join(app.getPath('userData'), 'data'), private: false }
+  const account = windowsAccount()
+  if (!fs.existsSync(SHARED_DIR)) {
+    try {
+      fs.mkdirSync(SHARED_DIR)
+    } catch {
+      // ProgramData not writable (locked-down PC): this account's own folder.
+      return { dir: path.join(app.getPath('userData'), 'data'), private: false }
+    }
+  } else if (!writable(SHARED_DIR)) {
+    let owner = ''
+    try {
+      owner = fs.readFileSync(OWNER_FILE, 'utf8').trim()
+    } catch {
+      /* unknown */
+    }
+    throw new Refusal(
+      `ClickGroup POS on this PC belongs to ${owner ? `the Windows user "${owner}"` : 'another Windows user'}. ` +
+        'Sign in to Windows as that user to open it.',
+    )
+  }
+  lockFolder(SHARED_DIR, account)
+  return { dir: SHARED_DIR, private: true }
+}
+
+// ── Keys of this install ──────────────────────────────────────────────────────
+// Database passwords, the API signing key and the PC's Install ID key. Kept
+// encrypted for this Windows account (DPAPI); the backend gets them in
+// CG_SECRETS and nothing else on the PC can read them.
+function loadSecrets(dir) {
+  const sealed = path.join(dir, 'secrets.dat')
+  const plain = path.join(dir, 'secrets.json')
+  let secrets = {}
+  if (fs.existsSync(sealed)) {
+    try {
+      secrets = JSON.parse(safeStorage.decryptString(fs.readFileSync(sealed)))
+    } catch {
+      throw new Refusal(
+        'The keys of this ClickGroup POS install cannot be opened by this Windows account ' +
+          '(was Windows reinstalled, or the account changed?). Your seller can help: restore a backup on a fresh install.',
+      )
+    }
+  } else if (fs.existsSync(plain)) {
+    secrets = JSON.parse(fs.readFileSync(plain, 'utf8')) // from an older version
+  }
+  const added = completeSecrets(secrets)
+  const encrypt = safeStorage.isEncryptionAvailable()
+  if (encrypt && (added || !fs.existsSync(sealed))) {
+    fs.writeFileSync(`${sealed}.part`, safeStorage.encryptString(JSON.stringify(secrets)))
+    fs.renameSync(`${sealed}.part`, sealed)
+  } else if (!encrypt && (added || !fs.existsSync(plain))) {
+    fs.writeFileSync(plain, JSON.stringify(secrets, null, 2)) // the locked folder still protects it
+  }
+  if (encrypt && fs.existsSync(plain)) fs.rmSync(plain)
+  return secrets
+}
+
+let dataDir = null
+let cfg = null
+let secretsJson = null
+let prefsFile = null
+let prefs = {}
+let logFile = null
 const savePrefs = () => fs.writeFileSync(prefsFile, JSON.stringify(prefs, null, 2))
+const log = m => logFile?.write(`${new Date().toISOString()} ${m}\n`)
+const homeUrl = () => `http://127.0.0.1:${cfg.ports.gateway}/`
 
-const logFile = fs.createWriteStream(path.join(cfg.logDir, 'desktop.log'), { flags: 'a' })
-const log = m => logFile.write(`${new Date().toISOString()} ${m}\n`)
+/** Folder, keys, settings. Throws Refusal with a message for the user. */
+function init() {
+  const picked = pickDataDir()
+  dataDir = picked.dir
+  fs.mkdirSync(dataDir, { recursive: true })
+  const secrets = loadSecrets(dataDir)
+  secretsJson = JSON.stringify(secrets)
+  process.env.CG_SECRETS = secretsJson
+  try {
+    cfg = loadConfig({ dataDir, vendorDir: path.join(BACKEND, 'vendor') })
+  } finally {
+    delete process.env.CG_SECRETS
+  }
+  prefsFile = path.join(dataDir, 'desktop.json')
+  try {
+    prefs = JSON.parse(fs.readFileSync(prefsFile, 'utf8'))
+  } catch {
+    prefs = {}
+  }
+  logFile = fs.createWriteStream(path.join(cfg.logDir, 'desktop.log'), { flags: 'a' })
+}
 
-const HOME_URL = `http://127.0.0.1:${cfg.ports.gateway}/`
+/** The environment children start from: never the licence-key override of a developer. */
+function baseEnv() {
+  const { CG_SECRETS: _s, CG_LICENSE_PUBLIC_KEY: _k, ...env } = process.env // eslint-disable-line @typescript-eslint/no-unused-vars
+  return env
+}
 
 // ── Child processes ─────────────────────────────────────────────────────────
 let backend = null
@@ -74,8 +229,10 @@ function startBackendProcess() {
   return new Promise((resolve, reject) => {
     backend = fork(path.join(BACKEND, 'runtime', 'serve.cjs'), [], {
       env: {
-        ...process.env,
+        ...baseEnv(),
         ELECTRON_RUN_AS_NODE: '1',
+        CG_SECRETS: secretsJson,
+        CG_APP_VERSION: app.getVersion(),
         CG_DATA_DIR: dataDir,
         CG_VENDOR_DIR: path.join(BACKEND, 'vendor'),
         ...(prefs.backupDir ? { CG_BACKUP_DIR: prefs.backupDir } : {}),
@@ -135,7 +292,7 @@ function startNextProcess() {
   nextServer = fork(path.join(APP_DIR, 'server.js'), [], {
     cwd: APP_DIR,
     env: {
-      ...process.env,
+      ...baseEnv(),
       ...nextEnv(cfg),
       ELECTRON_RUN_AS_NODE: '1',
       NODE_ENV: 'production',
@@ -240,7 +397,7 @@ function createWindow() {
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   })
   win.removeMenu()
-  win.loadURL(HOME_URL)
+  win.loadURL(homeUrl())
   win.once('ready-to-show', () => {
     win.maximize()
     win.show()
@@ -260,8 +417,9 @@ function createWindow() {
   })
   // Links that leave the app open in the normal browser.
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith(HOME_URL.slice(0, -1))) return { action: 'allow' } // CFD and receipt pop-ups
-    shell.openExternal(url)
+    if (url.startsWith(homeUrl().slice(0, -1))) return { action: 'allow' } // CFD and receipt pop-ups
+    // Only web links go to the browser; never files or other programs.
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url)
     return { action: 'deny' }
   })
   // Right after Windows starts, a first load can half fail (a script that
@@ -290,7 +448,7 @@ function createWindow() {
     if (!win.webContents.isLoading()) return clearInterval(stuckCheck)
     log('window still loading after 20 s, retrying')
     win.webContents.stop()
-    win.loadURL(HOME_URL)
+    win.loadURL(homeUrl())
   }, 20000)
   // The window has no menu, so F5 / Ctrl+R are wired by hand, as in a browser.
   win.webContents.on('before-input-event', (e, input) => {
@@ -461,7 +619,17 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on('second-instance', showWindow)
   app.whenReady().then(() => {
-    log(`starting (data: ${dataDir})`)
+    try {
+      init()
+    } catch (e) {
+      dialog.showErrorBox(
+        'ClickGroup POS Offline',
+        e instanceof Refusal ? e.message : `ClickGroup POS could not start: ${e.message}`,
+      )
+      quitting = true
+      return app.exit(1)
+    }
+    log(`starting (data: ${dataDir}, version ${app.getVersion()})`)
     createTray()
     applyLoginItem()
     boot()

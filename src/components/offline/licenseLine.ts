@@ -15,6 +15,6 @@ export function licenseLine(t: Translations, l: OfflineStatus['license']): strin
     case 'expired':
       return fill(t.off_lic_expired, { date })
     default:
-      return t.off_lic_none
+      return l.withdrawn ? t.off_lic_withdrawn : t.off_lic_none
   }
 }

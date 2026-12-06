@@ -5,21 +5,21 @@ const path = require('node:path')
 const http = require('node:http')
 const { spawn, execFileSync } = require('node:child_process')
 
-function writeConf(cfg) {
-  const conf = [
-    `db-uri = "postgres://authenticator:${cfg.secrets.authenticatorPassword}@127.0.0.1:${cfg.ports.postgres}/postgres"`,
-    'db-schemas = "public"',
-    'db-anon-role = "anon"',
-    'db-extra-search-path = "public, extensions"',
-    'db-pool = 10',
-    `jwt-secret = "${cfg.secrets.jwtSecret}"`,
-    'server-host = "127.0.0.1"',
-    `server-port = ${cfg.ports.postgrest}`,
-    'log-level = "error"',
-  ].join('\n')
-  const file = path.join(cfg.dataDir, 'postgrest.conf')
-  fs.writeFileSync(file, conf + '\n', { mode: 0o600 })
-  return file
+// Settings go in PostgREST's environment (PGRST_*), so the secrets in them are
+// never written to disk. Older versions of the app wrote postgrest.conf.
+function confEnv(cfg) {
+  fs.rmSync(path.join(cfg.dataDir, 'postgrest.conf'), { force: true })
+  return {
+    PGRST_DB_URI: `postgres://authenticator:${cfg.secrets.authenticatorPassword}@127.0.0.1:${cfg.ports.postgres}/postgres`,
+    PGRST_DB_SCHEMAS: 'public',
+    PGRST_DB_ANON_ROLE: 'anon',
+    PGRST_DB_EXTRA_SEARCH_PATH: 'public, extensions',
+    PGRST_DB_POOL: '10',
+    PGRST_JWT_SECRET: cfg.secrets.jwtSecret,
+    PGRST_SERVER_HOST: '127.0.0.1',
+    PGRST_SERVER_PORT: String(cfg.ports.postgrest),
+    PGRST_LOG_LEVEL: 'error',
+  }
 }
 
 function ping(port) {
@@ -77,12 +77,12 @@ function stopLeftover(cfg, log) {
 async function start(cfg, log = console.log) {
   // Give Windows a moment to release the port of a stopped leftover.
   if (stopLeftover(cfg, log)) await new Promise(r => setTimeout(r, 1000))
-  const conf = writeConf(cfg)
   const out = fs.openSync(path.join(cfg.logDir, 'postgrest.log'), 'a')
   log(`[postgrest] starting on 127.0.0.1:${cfg.ports.postgrest}`)
-  const child = spawn(cfg.postgrestExe, [conf], {
+  const { CG_SECRETS: _secrets, ...parentEnv } = process.env // eslint-disable-line @typescript-eslint/no-unused-vars
+  const child = spawn(cfg.postgrestExe, [], {
     // postgrest.exe links libpq.dll, which ships with the PostgreSQL binaries.
-    env: { ...process.env, PATH: `${cfg.pgBin}${path.delimiter}${process.env.PATH}` },
+    env: { ...parentEnv, ...confEnv(cfg), PATH: `${cfg.pgBin}${path.delimiter}${process.env.PATH}` },
     stdio: ['ignore', out, out],
     windowsHide: true,
   })

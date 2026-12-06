@@ -6,6 +6,7 @@ const postgres = require('./postgres.cjs')
 const postgrest = require('./postgrest.cjs')
 const { createGateway } = require('./gateway.cjs')
 const { createUploader } = require('./upload.cjs')
+const { createHeartbeat } = require('./heartbeat.cjs')
 const { loadConfig } = require('./config.cjs')
 const { PUBLIC_ANON_KEY } = require('./jwt.cjs')
 
@@ -60,7 +61,12 @@ async function startBackend({ cfg, log = console.log, autoLicense = null }) {
     gateway.control.setUploader(uploader.runNow)
     stops.push(() => uploader.stop())
 
-    return { pool, stop, control: gateway.control, uploader }
+    // The check-in that keeps the seller's list current and brings renewals.
+    const heartbeat = createHeartbeat({ cfg, pool, control: gateway.control })
+    heartbeat.start()
+    stops.push(() => heartbeat.stop())
+
+    return { pool, stop, control: gateway.control, uploader, heartbeat }
   } catch (e) {
     await stop()
     throw e

@@ -10,6 +10,40 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 
+/** Ports receipt printers listen on: raw (9100-9102), LPD (515), IPP (631). */
+const PRINTER_PORTS = new Set([9100, 9101, 9102, 515, 631])
+
+const isPrivateIPv4 = (ip: string) => {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip)
+  if (!m || m.slice(1).some(n => Number(n) > 255)) return false
+  const [a, b] = [Number(m[1]), Number(m[2])]
+  return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
+}
+
+/**
+ * Why a network printer address can't be used, or null when it can: only a
+ * printer port on another device in the restaurant's own network, never this
+ * PC itself or anything outside.
+ */
+export function printerTargetProblem(host: string, port: number): string | null {
+  if (!PRINTER_PORTS.has(port)) return 'Printer port must be 9100, 9101, 9102, 515 or 631'
+  const loopback = host === '127.0.0.1' || host === 'localhost'
+  // A test printer on the developer's own machine (offline/scripts/fake-printer.mjs).
+  if (loopback && process.env.NODE_ENV !== 'production') return null
+  if (!isPrivateIPv4(host)) return 'Printer address must be a local network address like 192.168.1.50'
+  const own = Object.values(os.networkInterfaces())
+    .flat()
+    .some(a => a?.address === host)
+  return own ? 'That address is this PC, not a printer' : null
+}
+
+/** Why a Windows printer name can't be used: printers shared from other computers (\\server\printer) are not. */
+export function windowsPrinterProblem(name: string): string | null {
+  if (!name || name.length > 200 || /[\u0000-\u001f]/.test(name)) return 'Invalid printer name'
+  if (/^[\\/]{2}/.test(name) || name.includes('\\')) return 'Printers shared from another computer are not supported'
+  return null
+}
+
 function tcpOnce(bytes: Buffer, host: string, port: number): Promise<void> {
   return new Promise((resolve, reject) => {
     const sock = new net.Socket()

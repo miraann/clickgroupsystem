@@ -10,7 +10,7 @@
 const http = require('node:http')
 const net = require('node:net')
 const { PUBLIC_ANON_KEY } = require('./jwt.cjs')
-const { bearer, sendJson } = require('./http-util.cjs')
+const { bearer, sendJson, isLoopback } = require('./http-util.cjs')
 
 // Parts of the app that only make sense online: the marketing home page, the
 // seller panel, the public online menu and table-QR guest ordering (guests
@@ -22,6 +22,19 @@ const { createAuth } = require('./auth.cjs')
 const { createStorage } = require('./storage.cjs')
 const { createRealtime } = require('./realtime.cjs')
 const { createControl } = require('./control.cjs')
+
+/**
+ * The request path as every part of the gateway (and Next.js) will read it, or
+ * null for one that could mean something else to the next server along:
+ * dot segments, back slashes, doubled slashes or encoded dots and slashes.
+ */
+function cleanPath(url) {
+  if (typeof url !== 'string' || !url.startsWith('/')) return null
+  const p = url.split(/[?#]/, 1)[0]
+  if (p.includes('\\') || p.includes('//') || /%(2e|2f|5c|00)/i.test(p)) return null
+  if (p.split('/').some(seg => seg === '.' || seg === '..')) return null
+  return p
+}
 
 function forwardHeaders(req, extra = {}) {
   const h = { ...req.headers, ...extra }
@@ -59,7 +72,7 @@ function proxyUpgrade(req, socket, head, port) {
 function createGateway({ cfg, pool, log = console.log, autoLicense = null }) {
   const control = createControl({ cfg, pool, log, autoLicense })
   const auth = createAuth({ pool, cfg })
-  const storage = createStorage({ cfg })
+  const storage = createStorage({ cfg, pool })
   const realtime = createRealtime({ cfg, pool, log })
 
   function rest(req, res) {
@@ -79,7 +92,10 @@ function createGateway({ cfg, pool, log = console.log, autoLicense = null }) {
 
   async function route(req, res) {
     const u = req.url
+    if (cleanPath(u) === null) return sendJson(res, 400, { error: 'Bad request' })
     if (u.startsWith('/offline/v1/')) return control.handle(req, res)
+    // Making a restaurant on this PC: from the PC itself only.
+    if (u.startsWith('/api/offline/') && !isLoopback(req)) return sendJson(res, 403, { error: 'Not allowed.' })
     if (u === '/' || ONLINE_ONLY_PAGE.test(u)) {
       res.writeHead(302, { Location: '/dashboard', 'Cache-Control': 'no-store' })
       return res.end()
@@ -109,8 +125,20 @@ function createGateway({ cfg, pool, log = console.log, autoLicense = null }) {
   })
 
   server.on('upgrade', (req, socket, head) => {
-    if (req.url.startsWith('/realtime/v1/')) return realtime.handleUpgrade(req, socket, head)
-    proxyUpgrade(req, socket, head, cfg.ports.next) // Next.js dev HMR
+    const refuse = code => socket.end(`HTTP/1.1 ${code}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)
+    if (cleanPath(req.url) === null) return refuse('400 Bad Request')
+    // The same rule as pages and API calls: nothing live before set-up or after the licence ends.
+    control
+      .gate(req)
+      .then(blocked => {
+        if (blocked) return refuse('403 Forbidden')
+        if (req.url.startsWith('/realtime/v1/')) return realtime.handleUpgrade(req, socket, head)
+        proxyUpgrade(req, socket, head, cfg.ports.next) // Next.js dev HMR
+      })
+      .catch(e => {
+        log(`[gateway] ${e.message}`)
+        socket.destroy()
+      })
   })
 
   return {
@@ -133,4 +161,4 @@ function createGateway({ cfg, pool, log = console.log, autoLicense = null }) {
   }
 }
 
-module.exports = { createGateway }
+module.exports = { createGateway, cleanPath }
