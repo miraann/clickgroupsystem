@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { rateLimit } from '@/lib/rate-limit'
 import { serverError } from '@/lib/api-auth'
-import { requirePermission, staffNameFor } from '@/lib/permissions/server'
+import { requirePermission, requireModule, staffNameFor } from '@/lib/permissions/server'
 import { serviceClient } from '@/lib/supabase/service'
 import { logAuditServer } from '@/lib/logAudit.server'
 
@@ -107,6 +107,8 @@ export async function POST(req: NextRequest) {
       }
 
       case 'cancel_delivery': {
+        const modErr = await requireModule(session.rid, 'delivery')
+        if (modErr) return modErr
         const { data, error } = await sb.rpc('pos_void_delivery_items', {
           p_restaurant_id: session.rid, p_order_id: id, p_by: by,
         })

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { rateLimit } from '@/lib/rate-limit'
 import { serverError } from '@/lib/api-auth'
-import { requirePermission, sessionCan, staffNameFor, forbiddenResponse } from '@/lib/permissions/server'
+import { requirePermission, requireModule, sessionCan, staffNameFor, forbiddenResponse } from '@/lib/permissions/server'
 import { serviceClient } from '@/lib/supabase/service'
 import { logAuditServer } from '@/lib/logAudit.server'
 
@@ -32,6 +32,8 @@ export async function POST(req: NextRequest) {
     }
     const { session, error: authErr } = await requirePermission('dashboard.pay_later', body.restaurantId)
     if (authErr) return authErr
+    const modErr = await requireModule(session.rid, 'pay_later')
+    if (modErr) return modErr
 
     const orderId = uuidOrNull(body.orderId)
     const customerName = str(body.customerName, 120)

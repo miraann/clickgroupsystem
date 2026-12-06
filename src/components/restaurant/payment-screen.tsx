@@ -4,6 +4,7 @@ import { ArrowLeft, Users, Printer, Loader2, Check, X, CreditCard, Star, Message
 import { useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
+import { cfdSend } from '@/lib/cfdSync'
 import InvoiceModal from './invoice-modal'
 import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
 import { usePermissions } from '@/lib/permissions/PermissionsContext'
@@ -188,9 +189,7 @@ export default function PaymentScreen({ orderId, restaurantId, orderNum: orderNu
   // Live-update the CFD screen's total as the cashier applies/changes a
   // discount, surcharge, or tip — it otherwise only ever sees the raw item total.
   useEffect(() => {
-    supabase.channel(`cfd-sync-${restaurantId}`)
-      .send({ type: 'broadcast', event: 'bill_update', payload: { table: cfdTableKey, discountAmount, surchargeAmount, tipAmount } })
-      .catch(() => {})
+    cfdSend(supabase, restaurantId, 'bill_update', { table: cfdTableKey, discountAmount, surchargeAmount, tipAmount })
   }, [discountAmount, surchargeAmount, tipAmount, cfdTableKey, restaurantId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const enteredNum  = parseFloat(entered || '0') || 0
