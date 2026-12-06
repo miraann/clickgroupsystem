@@ -4,6 +4,8 @@ import { createClient } from '@/lib/supabase/client'
 export interface CachedCategory {
   id: string
   name: string
+  name_en: string | null
+  name_ar: string | null
   color: string
   icon: string | null
   sort_order: number
@@ -14,7 +16,7 @@ async function fetchMenuCategories(restaurantId: string): Promise<CachedCategory
   const supabase = createClient()
   const { data, error } = await supabase
     .from('menu_categories')
-    .select('id, name, color, icon, sort_order, active')
+    .select('id, name, name_en, name_ar, color, icon, sort_order, active')
     .eq('restaurant_id', restaurantId)
     .order('sort_order')
   if (error) throw error

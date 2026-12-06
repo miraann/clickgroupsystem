@@ -41,6 +41,8 @@ import { cn } from '@/lib/utils'
 interface Category {
   id: string
   name: string
+  name_en?: string | null
+  name_ar?: string | null
   color: string
 }
 interface Ingredient {
@@ -97,7 +99,7 @@ const ITEM_VAR: Variants = {
 
 export default function ItemPage() {
   const supabase = createClient()
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
   const { symbol: cur, formatPrice } = useDefaultCurrency()
 
   const [restaurantId] = useState<string | null>(() =>
@@ -669,7 +671,7 @@ export default function ItemPage() {
                     <option value="">{t.item_no_category}</option>
                     {categories.map(c => (
                       <option key={c.id} value={c.id} className="bg-[#0d1220]">
-                        {c.name}
+                        {itemName(c, lang)}
                       </option>
                     ))}
                   </select>
@@ -962,6 +964,7 @@ function SortableCatTab({
   onClick: () => void
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: c.id })
+  const { lang } = useLanguage()
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -984,7 +987,7 @@ function SortableCatTab({
       )}
     >
       <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: c.color }} />
-      {c.name} ({count})
+      {itemName(c, lang)} ({count})
     </button>
   )
 }
@@ -1073,7 +1076,7 @@ function SortableItemCard({
         {cat && (
           <span className="mt-1 inline-flex items-center gap-1 text-[11px] text-white/45">
             <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: cat.color }} />
-            {cat.name}
+            {itemName(cat, lang)}
           </span>
         )}
 

@@ -14,6 +14,8 @@ interface MenuRestaurant {
 interface MenuCategory {
   id: string
   name: string
+  name_en: string | null
+  name_ar: string | null
   color: string | null
   icon: string | null
   sort_order: number
@@ -68,7 +70,7 @@ async function fetchRestaurantMenu(restaurantId: string): Promise<RestaurantMenu
     supabase.from('restaurant_public').select('id, name, logo_url, settings').eq('id', restaurantId).maybeSingle(),
     supabase
       .from('menu_categories')
-      .select('id, name, color, icon, sort_order')
+      .select('id, name, name_en, name_ar, color, icon, sort_order')
       .eq('restaurant_id', restaurantId)
       .eq('active', true)
       .order('sort_order'),

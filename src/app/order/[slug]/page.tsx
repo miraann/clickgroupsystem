@@ -997,7 +997,11 @@ export default function DeliveryOrderPage() {
     setRestaurant(menuData.restaurant as unknown as Restaurant)
     const deliveryItems = menuData.items.filter(i => i.available_delivery !== false)
     const deliveryCatIds = new Set(deliveryItems.map(i => i.category_id).filter(Boolean))
-    setCategories(menuData.categories.filter(c => deliveryCatIds.has(c.id)) as unknown as Category[])
+    setCategories(
+      menuData.categories
+        .filter(c => deliveryCatIds.has(c.id))
+        .map(c => ({ ...c, name: itemName(c, lang) })) as unknown as Category[],
+    )
     setEvents(menuData.offers as unknown as EventOffer[])
     // Names in the customer's language; the server takes the real name from the menu when the order is placed.
     setMenuItems(deliveryItems.map(i => ({ ...i, name: itemName(i, lang) })) as unknown as MenuItem[])

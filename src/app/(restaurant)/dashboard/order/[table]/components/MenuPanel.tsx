@@ -84,7 +84,7 @@ export function MenuPanel({
                 activeCategory === cat.id ? { backgroundColor: cat.color, boxShadow: `0 4px 14px ${cat.color}40` } : {}
               }
             >
-              {cat.name}
+              {itemName(cat, lang)}
             </button>
           ))
         )}

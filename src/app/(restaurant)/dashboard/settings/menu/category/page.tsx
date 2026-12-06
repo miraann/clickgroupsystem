@@ -15,6 +15,7 @@ import { Plus, Pencil, Trash2, Tag, X, Loader2, AlertCircle, GripVertical, Toggl
 import { useState } from 'react'
 import { useMenuCategories, type CachedCategory } from '@/hooks/useMenuCategories'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { itemName } from '@/lib/i18n/itemName'
 import { logAudit } from '@/lib/logAudit'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
@@ -71,7 +72,14 @@ const EMOJI_PRESETS = [
   '🍟',
 ]
 
-const EMPTY_FORM = { name: '', color: 'linear-gradient(160deg,#c2185b,#7b0033)', icon: '', active: true }
+const EMPTY_FORM = {
+  name: '',
+  name_en: '',
+  name_ar: '',
+  color: 'linear-gradient(160deg,#c2185b,#7b0033)',
+  icon: '',
+  active: true,
+}
 
 function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -105,7 +113,7 @@ function SortableCard({
   onDelete: (id: string) => void
   onToggle: (c: Category) => void
 }) {
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: c.id })
 
   const style = {
@@ -137,9 +145,9 @@ function SortableCard({
         className="w-11 h-11 rounded-xl border border-white/10 flex items-center justify-center text-xl shrink-0"
         style={{ background: c.color }}
       >
-        {c.icon || <span className="text-sm font-bold text-white/80">{c.name.charAt(0).toUpperCase()}</span>}
+        {c.icon || <span className="text-sm font-bold text-white/80">{itemName(c, lang).charAt(0).toUpperCase()}</span>}
       </div>
-      <p className="mt-1.5 w-full text-sm font-bold text-white line-clamp-1">{c.name}</p>
+      <p className="mt-1.5 w-full text-sm font-bold text-white line-clamp-1">{itemName(c, lang)}</p>
       <p className="text-[10px] text-white/35">Sort #{c.sort_order}</p>
 
       <span className="my-2 h-px w-full bg-white/8" />
@@ -245,7 +253,14 @@ export default function CategoryPage() {
   }
   const openEdit = (c: Category) => {
     setEditId(c.id)
-    setForm({ name: c.name, color: c.color, icon: c.icon ?? '', active: c.active })
+    setForm({
+      name: c.name,
+      name_en: c.name_en ?? '',
+      name_ar: c.name_ar ?? '',
+      color: c.color,
+      icon: c.icon ?? '',
+      active: c.active,
+    })
     setModalOpen(true)
   }
 
@@ -254,16 +269,28 @@ export default function CategoryPage() {
     if (!form.name.trim() || !restaurantId) return
     setSaving(true)
     const icon = form.icon.trim() || null
+    const name_en = form.name_en.trim() || null
+    const name_ar = form.name_ar.trim() || null
 
     if (editId) {
       const { error } = await supabase
         .from('menu_categories')
-        .update({ name: form.name, color: form.color, icon, active: form.active, updated_at: new Date().toISOString() })
+        .update({
+          name: form.name,
+          name_en,
+          name_ar,
+          color: form.color,
+          icon,
+          active: form.active,
+          updated_at: new Date().toISOString(),
+        })
         .eq('id', editId)
       if (!error)
         mutate(
           categories.map(c =>
-            c.id === editId ? { ...c, name: form.name, color: form.color, icon, active: form.active } : c,
+            c.id === editId
+              ? { ...c, name: form.name, name_en, name_ar, color: form.color, icon, active: form.active }
+              : c,
           ),
           false,
         )
@@ -274,6 +301,8 @@ export default function CategoryPage() {
         .insert({
           restaurant_id: restaurantId,
           name: form.name,
+          name_en,
+          name_ar,
           color: form.color,
           icon,
           active: form.active,
@@ -419,6 +448,36 @@ export default function CategoryPage() {
                   placeholder="e.g. Main Course"
                   className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-white/25 focus:outline-none focus:border-amber-500/50 transition-colors"
                 />
+              </div>
+
+              {/* English / Arabic names (optional) */}
+              <div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs text-white/50 mb-1.5 font-medium">{t.item_name_en}</label>
+                    <input
+                      dir="ltr"
+                      type="text"
+                      value={form.name_en}
+                      onChange={e => setForm(f => ({ ...f, name_en: e.target.value }))}
+                      placeholder={form.name || t.item_name_en}
+                      className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-white/25 focus:outline-none focus:border-amber-500/50 transition-colors"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-white/50 mb-1.5 font-medium">{t.item_name_ar}</label>
+                    <input
+                      dir="rtl"
+                      lang="ar"
+                      type="text"
+                      value={form.name_ar}
+                      onChange={e => setForm(f => ({ ...f, name_ar: e.target.value }))}
+                      placeholder={form.name || t.item_name_ar}
+                      className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-white/25 focus:outline-none focus:border-amber-500/50 transition-colors"
+                    />
+                  </div>
+                </div>
+                <p className="mt-1.5 text-[11px] text-white/35">{t.item_name_tr_hint}</p>
               </div>
 
               {/* Icon */}
