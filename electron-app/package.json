@@ -21,8 +21,15 @@
     "win": {
       "target": "nsis",
       "icon": "build/icon.png",
-      "signAndEditExecutable": false,
-      "sign": null
+      "signAndEditExecutable": false
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true,
+      "grantFileProtocolExtraPrivileges": false
     },
     "nsis": {
       "oneClick": false,

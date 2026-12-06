@@ -61,7 +61,11 @@ Pick the next version, e.g. `1.2`. Do the version bumps **in the same commit** s
 
 The EXE is built on a GitHub Windows machine by
 `.github/workflows/desktop-release.yml`, so nothing has to be built on a PC
-(Smart App Control blocks electron-builder's NSIS step on the dev PC anyway).
+(on a PC with Smart App Control on, electron-builder's NSIS step fails).
+
+`electron-app/package.json` → `build.electronFuses` turns on cookie
+encryption. Never turn it off again: installed apps would lose their stored
+logins.
 
 **One-time setup:** the repo secret `RELEASES_TOKEN` (Settings → Secrets and
 variables → Actions) — a fine-grained token that can write

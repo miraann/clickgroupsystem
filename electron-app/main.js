@@ -1,10 +1,10 @@
-const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, shell } = require('electron')
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, shell, session } = require('electron')
 const { autoUpdater } = require('electron-updater')
 const net = require('net')
 const os = require('os')
 const path = require('path')
 const fs = require('fs')
-const { exec } = require('child_process')
+const { execFile } = require('child_process')
 
 const APP_BASE = 'https://clickgroupsystem.vercel.app'
 const APP_URL = `${APP_BASE}/dashboard`
@@ -15,17 +15,106 @@ const ALLOWED_ORIGIN = new URL(APP_BASE).origin
 // after the first run then costs no chunk downloads.
 app.commandLine.appendSwitch('disk-cache-size', String(512 * 1024 * 1024))
 
-// True only when an IPC message originates from a frame served by our own site.
-// Blocks a redirected / compromised page from driving local printers or the LAN scan.
-function fromTrustedFrame(event) {
+function originOf(url) {
   try {
-    const url = event.senderFrame?.url || ''
-    if (url.startsWith('blob:') || url.startsWith('about:')) return true
-    return new URL(url).origin === ALLOWED_ORIGIN
+    return new URL(url).origin
+  } catch {
+    return null
+  }
+}
+
+// Only the app's own pages, in the main window's top frame, may use the
+// native bridge.
+function fromTrustedFrame(event) {
+  const frame = event.senderFrame
+  if (!mainWindow || event.sender !== mainWindow.webContents) return false
+  if (!frame || frame.parent) return false
+  try {
+    const u = new URL(frame.url)
+    return u.protocol === 'https:' && u.origin === ALLOWED_ORIGIN
   } catch {
     return false
   }
 }
+
+// Same-origin pages, blank print windows and same-origin blob: previews stay
+// in the app; anything else is handed to the system browser if it is a web or
+// mail link, and dropped otherwise.
+function isInAppUrl(url) {
+  // new URL('blob:https://host/id').origin is the blob's creator origin.
+  return url === 'about:blank' || originOf(url) === ALLOWED_ORIGIN
+}
+
+function openOutside(url) {
+  let u
+  try {
+    u = new URL(url)
+  } catch {
+    return
+  }
+  if (u.protocol === 'https:' || u.protocol === 'mailto:' || u.protocol === 'tel:') {
+    shell.openExternal(u.href).catch(() => {})
+  }
+}
+
+// Browser permissions the POS screens use; everything else is refused.
+const ALLOWED_PERMISSIONS = new Set(['clipboard-sanitized-write', 'fullscreen', 'notifications', 'screen-wake-lock'])
+
+function setUpPermissions() {
+  const ses = session.defaultSession
+  ses.setPermissionRequestHandler((wc, permission, callback, details) => {
+    const origin = originOf(details?.requestingUrl || wc?.getURL() || '')
+    callback(origin === ALLOWED_ORIGIN && ALLOWED_PERMISSIONS.has(permission))
+  })
+  ses.setPermissionCheckHandler((_wc, permission, requestingOrigin) => {
+    return requestingOrigin === ALLOWED_ORIGIN && ALLOWED_PERMISSIONS.has(permission)
+  })
+  ses.setDevicePermissionHandler(() => false)
+}
+
+// Keep every window (the main one and any popup) on the app's own pages.
+function guardContents(contents) {
+  contents.setWindowOpenHandler(({ url }) => {
+    if (isInAppUrl(url)) return { action: 'allow' }
+    openOutside(url)
+    return { action: 'deny' }
+  })
+  const blockOffOrigin = (e, url) => {
+    if (url.startsWith('https:') && originOf(url) === ALLOWED_ORIGIN) return
+    e.preventDefault()
+    openOutside(url)
+  }
+  contents.on('will-navigate', blockOffOrigin)
+  contents.on('will-redirect', blockOffOrigin)
+  contents.on('will-attach-webview', e => e.preventDefault())
+}
+app.on('web-contents-created', (_e, contents) => guardContents(contents))
+
+// Network printers: private IPv4 addresses and printer ports only.
+const NET_PRINTER_PORTS = new Set([9100, 9101, 9102, 515, 631])
+const MAX_PRINT_BYTES = 2 * 1024 * 1024
+
+function isPrivateIPv4(ip) {
+  if (typeof ip !== 'string' || !net.isIPv4(ip)) return false
+  const [a, b] = ip.split('.').map(Number)
+  return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
+}
+
+function checkNetTarget(ip, port) {
+  if (!isPrivateIPv4(ip)) throw new Error('Printer address must be a local network IP (10.x, 172.16-31.x, 192.168.x)')
+  if (!Number.isInteger(port) || !NET_PRINTER_PORTS.has(port)) {
+    throw new Error('Printer port must be 9100, 9101, 9102, 515 or 631')
+  }
+}
+
+function decodePrintBytes(base64Bytes) {
+  if (typeof base64Bytes !== 'string' || !base64Bytes) throw new Error('Nothing to print')
+  const bytes = Buffer.from(base64Bytes, 'base64')
+  if (!bytes.length) throw new Error('Nothing to print')
+  if (bytes.length > MAX_PRINT_BYTES) throw new Error('Print job is too large')
+  return bytes
+}
+
 const PRINTER_PORTS = [9100, 631, 515]
 const SCAN_TIMEOUT = 300 // ms per port probe
 const BATCH_SIZE = 40 // concurrent host probes
@@ -197,33 +286,7 @@ function createWindow() {
     }
   })
 
-  // blob:/about: (print preview) stay inside Electron; our own origin stays;
-  // everything else — including data: — opens in the default browser.
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('blob:') || url.startsWith('about:')) return { action: 'allow' }
-    try {
-      if (new URL(url).origin === ALLOWED_ORIGIN) return { action: 'allow' }
-    } catch {
-      /* fall through */
-    }
-    shell.openExternal(url)
-    return { action: 'deny' }
-  })
-
-  // Never let the main window navigate away from our origin.
-  const blockOffOrigin = (e, url) => {
-    try {
-      if (new URL(url).origin !== ALLOWED_ORIGIN) {
-        e.preventDefault()
-        shell.openExternal(url)
-      }
-    } catch {
-      e.preventDefault()
-    }
-  }
-  mainWindow.webContents.on('will-navigate', blockOffOrigin)
-  mainWindow.webContents.on('will-redirect', blockOffOrigin)
-  mainWindow.webContents.on('will-attach-webview', e => e.preventDefault())
+  // Popups and navigation are guarded for every window in guardContents().
 }
 
 // ── System tray ───────────────────────────────────────────────────────────────
@@ -324,75 +387,82 @@ async function scanNetwork() {
 }
 
 // ── USB / system printer scan (Windows WMI) ───────────────────────────────────
-function scanSystemPrinters() {
+// Fixed command, no input. UTF-8 output so Arabic/Kurdish printer names come
+// back exactly as Windows has them.
+const LIST_PRINTERS_CMD =
+  '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; ' +
+  'Get-CimInstance Win32_Printer | Select-Object Name,PortName,PrinterStatus | ConvertTo-Json -Compress'
+
+function listWindowsPrinters() {
   return new Promise(resolve => {
-    const ps =
-      `powershell -NoProfile -NonInteractive -Command "` +
-      `Get-WmiObject Win32_Printer | ` +
-      `Select-Object Name,PortName,PrinterStatus,Shared | ` +
-      `ConvertTo-Json -Compress"`
-    exec(ps, { timeout: 10000, windowsHide: true }, (err, stdout) => {
-      if (err || !stdout.trim()) {
-        resolve([])
-        return
-      }
-      try {
-        let list = JSON.parse(stdout.trim())
-        if (!Array.isArray(list)) list = [list]
-        const devices = list.map(p => {
-          const port = (p.PortName || '').toUpperCase()
-          const isUsb = port.startsWith('USB')
-          const isNet = port.startsWith('IP_') || port.includes('.')
-          const ready = p.PrinterStatus === 3 // 3 = Idle/Ready
-          return {
-            id: `sys-${(p.Name || '').replace(/[^a-z0-9]/gi, '-')}`,
-            name: p.Name || 'Unknown Printer',
-            connection_type: isUsb ? 'usb' : isNet ? 'network' : 'usb',
-            port_name: p.PortName || '',
-            status: ready ? 'online' : 'offline',
-          }
-        })
-        resolve(devices)
-      } catch {
-        resolve([])
-      }
-    })
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', LIST_PRINTERS_CMD],
+      { timeout: 15000, windowsHide: true, encoding: 'utf8' },
+      (err, stdout) => {
+        if (err || !stdout.trim()) return resolve([])
+        try {
+          const list = JSON.parse(stdout.trim())
+          resolve((Array.isArray(list) ? list : [list]).filter(p => p && typeof p.Name === 'string'))
+        } catch {
+          resolve([])
+        }
+      },
+    )
+  })
+}
+
+// Names of the printers installed on this PC, from the last scan (refreshed
+// when older than a minute or when a name is not in it).
+let knownPrinters = { names: new Set(), at: 0 }
+
+async function refreshKnownPrinters() {
+  const list = await listWindowsPrinters()
+  knownPrinters = { names: new Set(list.map(p => p.Name)), at: Date.now() }
+  return list
+}
+
+async function isInstalledPrinter(name) {
+  if (typeof name !== 'string' || !name || name.length > 256) return false
+  if (Date.now() - knownPrinters.at < 60000 && knownPrinters.names.has(name)) return true
+  await refreshKnownPrinters()
+  return knownPrinters.names.has(name)
+}
+
+async function scanSystemPrinters() {
+  const list = await refreshKnownPrinters()
+  return list.map(p => {
+    const port = (p.PortName || '').toUpperCase()
+    const isUsb = port.startsWith('USB')
+    const isNet = port.startsWith('IP_') || port.includes('.')
+    const ready = p.PrinterStatus === 3 // 3 = Idle/Ready
+    return {
+      id: `sys-${p.Name.replace(/[^a-z0-9]/gi, '-')}`,
+      name: p.Name,
+      connection_type: isUsb ? 'usb' : isNet ? 'network' : 'usb',
+      port_name: p.PortName || '',
+      status: ready ? 'online' : 'offline',
+    }
   })
 }
 
 // ── Windows raw USB/printer print ────────────────────────────────────────────
-// Sends raw ESC/POS bytes to a Windows-installed printer using the Windows
-// Spooler API (WritePrinter RAW). Writes temp files to avoid cmd-line limits.
-function printWindowsPrinter(base64Bytes, printerName) {
-  return new Promise((resolve, reject) => {
-    const bytes = Buffer.from(base64Bytes, 'base64')
-    const ts = Date.now()
-    const binFile = path.join(os.tmpdir(), `pos-${ts}.bin`)
-    const ps1File = path.join(os.tmpdir(), `pos-${ts}.ps1`)
-
-    // Write raw bytes to a temp binary file
-    fs.writeFile(binFile, bytes, err => {
-      if (err) {
-        reject(err)
-        return
-      }
-
-      // PowerShell script using Windows Spooler API for true RAW printing
-      const safeName = printerName.replace(/'/g, "''")
-      const safeBin = binFile.replace(/\\/g, '\\\\').replace(/'/g, "''")
-
-      const ps1 = `
+// Sends raw ESC/POS bytes to a Windows-installed printer through the spooler
+// (OpenPrinter / WritePrinter RAW). The script is fixed text; the printer name
+// and data file are passed as script parameters, never spliced into code.
+const RAW_PRINT_PS1 = `
+param([string]$Printer, [string]$DataFile)
 Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
 public class WinPrint {
-  [DllImport("winspool.drv", CharSet=CharSet.Auto, SetLastError=true)]
+  [DllImport("winspool.drv", CharSet=CharSet.Unicode, SetLastError=true)]
   public static extern bool OpenPrinter(string pPrinterName, out IntPtr phPrinter, IntPtr pDefault);
   [DllImport("winspool.drv", SetLastError=true, ExactSpelling=true)]
   public static extern bool ClosePrinter(IntPtr hPrinter);
-  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Auto)]
+  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
   public class DOCINFO { public string pDocName; public string pOutputFile; public string pDataType; }
-  [DllImport("winspool.drv", CharSet=CharSet.Auto, SetLastError=true)]
+  [DllImport("winspool.drv", CharSet=CharSet.Unicode, SetLastError=true)]
   public static extern int StartDocPrinter(IntPtr hPrinter, int level, [In] DOCINFO pDocInfo);
   [DllImport("winspool.drv", SetLastError=true, ExactSpelling=true)]
   public static extern bool EndDocPrinter(IntPtr hPrinter);
@@ -416,38 +486,47 @@ public class WinPrint {
   }
 }
 "@ -ErrorAction Stop
-
-\$bytes = [System.IO.File]::ReadAllBytes('${safeBin}')
-\$ok    = [WinPrint]::RawPrint('${safeName}', \$bytes)
-Remove-Item '${safeBin}' -Force -ErrorAction SilentlyContinue
-if (\$ok) { Write-Output "OK" } else { Write-Error "WritePrinter returned false"; exit 1 }
+$bytes = [System.IO.File]::ReadAllBytes($DataFile)
+if ([WinPrint]::RawPrint($Printer, $bytes)) { Write-Output "OK" } else { Write-Error "WritePrinter returned false"; exit 1 }
 `
 
-      fs.writeFile(ps1File, ps1, 'utf8', err2 => {
-        if (err2) {
-          fs.unlink(binFile, () => {})
-          reject(err2)
-          return
-        }
-
-        exec(
-          `powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${ps1File}"`,
-          { timeout: 15000, windowsHide: true },
-          (err3, stdout, stderr) => {
-            fs.unlink(ps1File, () => {})
-            fs.unlink(binFile, () => {}) // cleanup in case PS didn't
-            if (err3) {
-              reject(new Error(stderr?.trim() || err3.message))
-            } else if (stdout?.includes('OK')) {
-              resolve({ ok: true })
-            } else {
-              reject(new Error(stderr?.trim() || stdout?.trim() || 'Print failed — check printer name'))
-            }
-          },
-        )
-      })
+async function printWindowsPrinter(base64Bytes, printerName) {
+  const bytes = decodePrintBytes(base64Bytes)
+  if (!(await isInstalledPrinter(printerName))) {
+    throw new Error(`"${printerName}" is not a printer installed on this PC — scan again and pick it from the list`)
+  }
+  // Private folder with a random name for this one job.
+  const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'cg-pos-'))
+  const binFile = path.join(dir, 'job.bin')
+  const ps1File = path.join(dir, 'raw-print.ps1')
+  try {
+    await fs.promises.writeFile(binFile, bytes)
+    await fs.promises.writeFile(ps1File, RAW_PRINT_PS1, 'utf8')
+    const out = await new Promise((resolve, reject) => {
+      execFile(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-ExecutionPolicy',
+          'Bypass',
+          '-File',
+          ps1File,
+          '-Printer',
+          printerName,
+          '-DataFile',
+          binFile,
+        ],
+        { timeout: 15000, windowsHide: true },
+        (err, stdout, stderr) =>
+          err ? reject(new Error(String(stderr).trim() || err.message)) : resolve(String(stdout)),
+      )
     })
-  })
+    if (!out.includes('OK')) throw new Error('Print failed — check printer name')
+    return { ok: true }
+  } finally {
+    await fs.promises.rm(dir, { recursive: true, force: true }).catch(() => {})
+  }
 }
 
 // ── TCP print ─────────────────────────────────────────────────────────────────
@@ -456,9 +535,8 @@ if (\$ok) { Write-Output "OK" } else { Write-Error "WritePrinter returned false"
 // the same port moments earlier) — a couple of short retries clears up most
 // of these transient "Connection timed out" failures without the user having
 // to click Test again themselves.
-function printBytesOnce(base64Bytes, ip, port) {
+function printBytesOnce(bytes, ip, port) {
   return new Promise((resolve, reject) => {
-    const bytes = Buffer.from(base64Bytes, 'base64')
     const sock = new net.Socket()
 
     sock.setTimeout(5000)
@@ -479,10 +557,17 @@ function printBytesOnce(base64Bytes, ip, port) {
   })
 }
 
-async function printBytes(base64Bytes, ip, port, attempts = 3) {
+function toPort(port) {
+  return typeof port === 'string' && /^[0-9]{1,5}$/.test(port) ? Number(port) : port
+}
+
+async function printBytes(base64Bytes, ip, rawPort, attempts = 3) {
+  const port = toPort(rawPort)
+  checkNetTarget(ip, port)
+  const bytes = decodePrintBytes(base64Bytes)
   for (let i = 1; i <= attempts; i++) {
     try {
-      return await printBytesOnce(base64Bytes, ip, port)
+      return await printBytesOnce(bytes, ip, port)
     } catch (e) {
       if (i === attempts) throw e
       await new Promise(r => setTimeout(r, 600))
@@ -532,7 +617,7 @@ app.whenReady().then(() => {
     }
   })
 
-  handle('print-bytes', async (_, { base64Bytes, ip, port }) => {
+  handle('print-bytes', async (_, { base64Bytes, ip, port } = {}) => {
     try {
       return await printBytes(base64Bytes, ip, port)
     } catch (e) {
@@ -548,7 +633,7 @@ app.whenReady().then(() => {
     }
   })
 
-  handle('print-windows-printer', async (_, { base64Bytes, printerName }) => {
+  handle('print-windows-printer', async (_, { base64Bytes, printerName } = {}) => {
     try {
       return await printWindowsPrinter(base64Bytes, printerName)
     } catch (e) {
@@ -556,7 +641,13 @@ app.whenReady().then(() => {
     }
   })
 
-  handle('test-connection', async (_, { ip, port }) => {
+  handle('test-connection', async (_, { ip, port: rawPort } = {}) => {
+    const port = toPort(rawPort)
+    try {
+      checkNetTarget(ip, port)
+    } catch (e) {
+      return { ok: false, error: e.message }
+    }
     return new Promise(resolve => {
       const sock = new net.Socket()
       let done = false
@@ -604,6 +695,7 @@ app.whenReady().then(() => {
     return { ok: true }
   })
 
+  setUpPermissions()
   createWindow()
   createTray()
 
