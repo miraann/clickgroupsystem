@@ -11,6 +11,8 @@ import type { DbOrderItem } from '../types'
 // Each action resolves to an error message, or null when it worked.
 interface Props {
   item:           DbOrderItem
+  /** Name to show, in the current language. */
+  name:           string
   restaurantId:   string
   currentTable:   string
   supabase:       ReturnType<typeof createClient>
@@ -25,7 +27,7 @@ interface Props {
 type View = 'menu' | 'void' | 'discount' | 'transfer' | 'price'
 
 export function OrderedItemModal({
-  item, restaurantId, currentTable, supabase, formatPrice,
+  item, name, restaurantId, currentTable, supabase, formatPrice,
   onVoid, onPriceChange, onDiscount, onTransferred, onClose,
 }: Props) {
   const { can, isOwner } = usePermissions()
@@ -94,7 +96,7 @@ export function OrderedItemModal({
 
         <div className="flex items-start justify-between px-5 pt-5 pb-4 border-b border-white/8">
           <div>
-            <p className="text-base font-semibold text-white leading-tight">{item.item_name}</p>
+            <p className="text-base font-semibold text-white leading-tight">{name}</p>
             <p className="text-xs text-white/40 mt-0.5">×{item.qty} · <span className="text-emerald-400">{formatPrice(originalTotal)}</span></p>
           </div>
           <button onClick={onClose} className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/50 hover:text-white transition-all active:scale-95">

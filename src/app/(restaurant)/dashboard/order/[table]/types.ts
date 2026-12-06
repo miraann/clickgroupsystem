@@ -7,6 +7,8 @@ export interface DbCategory {
 export interface DbMenuItem {
   id: string
   name: string
+  name_en?: string | null
+  name_ar?: string | null
   price: number
   category_id: string | null
   image_url?: string | null

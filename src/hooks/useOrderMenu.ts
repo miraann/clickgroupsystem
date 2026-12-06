@@ -21,7 +21,7 @@ async function fetchOrderMenu(rid: string): Promise<OrderMenuData> {
   const [catsRes, itemsRes, notesRes, stationCatRes] = await Promise.all([
     supabase.from('menu_categories').select('id,name,color')
       .eq('restaurant_id', rid).eq('active', true).order('sort_order'),
-    supabase.from('menu_items').select('id,name,price,category_id,image_url')
+    supabase.from('menu_items').select('id,name,name_en,name_ar,price,category_id,image_url')
       .eq('restaurant_id', rid).eq('available', true).order('sort_order'),
     supabase.from('kitchen_notes').select('id,text')
       .eq('restaurant_id', rid).eq('active', true).order('sort_order'),

@@ -11,6 +11,7 @@ import {
 import { createClient } from '@/lib/supabase/client'
 import { useItemsNeedingChoice } from '@/hooks/useItemsNeedingChoice'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { itemName } from '@/lib/i18n/itemName'
 import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
 import type { SendResult } from '@/lib/orderSend'
 import { sendPush } from '@/lib/push'
@@ -177,7 +178,7 @@ function buildSocialHref(key: string, value: string): string {
 export default function GuestPage() {
   // The QR link carries the table's code, not its id.
   const { tableId: qrCode } = useParams<{ tableId: string }>()
-  const { t, isRTL } = useLanguage()
+  const { t, isRTL, lang } = useLanguage()
   const supabase = createClient()
   const { formatPrice } = useDefaultCurrency()
 
@@ -220,6 +221,11 @@ export default function GuestPage() {
   // Realtime order tracking
   const [currentOrderId, setCurrentOrderId] = useState<string | null>(null)
   const [trackedItems, setTrackedItems]     = useState<TrackedItem[]>([])
+  // Ordered lines store the main item name; show it in the guest's language.
+  const trackedName = useMemo(() => {
+    const byName = new Map((menuData?.items ?? []).map(i => [i.name, itemName(i, lang)]))
+    return (n: string) => byName.get(n) ?? n
+  }, [menuData, lang])
 
   // ── Story viewer ─────────────────────────────────────────────
   const [storyViewerIndex, setStoryViewerIndex] = useState<number | null>(null)
@@ -322,7 +328,8 @@ export default function GuestPage() {
     const guestCatIds = new Set(guestItems.map(i => i.category_id).filter(Boolean))
     setCategories(menuData.categories.filter(c => guestCatIds.has(c.id)) as unknown as Category[])
     setEvents(menuData.offers as unknown as EventOffer[])
-    setMenuItems(guestItems as unknown as MenuItem[])
+    // Names in the guest's language; the server takes the real name from the menu when the order is sent.
+    setMenuItems(guestItems.map(i => ({ ...i, name: itemName(i, lang) })) as unknown as MenuItem[])
     setKitchenNotes(menuData.notes as unknown as KitchenNote[])
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -340,7 +347,7 @@ export default function GuestPage() {
       if (d.welcome_text)     setWelcomeText(d.welcome_text)
     }
     setLoading(false)
-  }, [menuData, menuLoading]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [menuData, menuLoading, lang]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Track order item status for the current order. Guests are anon and may not
   // read order_items directly (nor get its realtime changes), so poll the
@@ -578,7 +585,7 @@ export default function GuestPage() {
                   <div key={item.id} className={`flex items-center gap-3 px-4 py-3 ${s.bg}`}>
                     <div className="shrink-0">{s.icon}</div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-gray-800 truncate">{item.item_name}</p>
+                      <p className="text-sm font-semibold text-gray-800 truncate">{trackedName(item.item_name)}</p>
                       <p className={`text-xs font-medium mt-0.5 ${s.color}`}>{t[s.labelKey]}</p>
                     </div>
                     <span className="text-xs text-gray-400 font-medium shrink-0">×{item.qty}</span>

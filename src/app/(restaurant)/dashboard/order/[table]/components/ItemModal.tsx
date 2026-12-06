@@ -5,6 +5,7 @@ import { X, Minus, Plus, Send, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { itemName } from '@/lib/i18n/itemName'
 import type { DbMenuItem, KitchenNote, DraftEntry, ModifierGroup } from '../types'
 
 interface Props {
@@ -20,7 +21,7 @@ interface Props {
 }
 
 export function ItemModal({ item, entry, kitchenNotes, supabase, formatPrice, sending, onConfirm, onConfirmAndSend, onClose }: Props) {
-  const { t: tr } = useLanguage()
+  const { t: tr, lang } = useLanguage()
   const [local, setLocal]         = useState<DraftEntry>({ ...entry, selectedOptions: [...entry.selectedOptions] })
   const [modGroups, setModGroups] = useState<ModifierGroup[]>([])
   const [loadingMods, setLoadingMods] = useState(true)
@@ -79,20 +80,20 @@ export function ItemModal({ item, entry, kitchenNotes, supabase, formatPrice, se
 
         {item.image_url ? (
           <div className="shrink-0 relative w-full aspect-[3/2] overflow-hidden">
-            <Image src={item.image_url} alt={item.name} fill sizes="500px" className="object-cover" />
+            <Image src={item.image_url} alt={itemName(item, lang)} fill sizes="500px" className="object-cover" />
             <div className="absolute inset-0 bg-gradient-to-t from-[#0d1220]/90 via-[#0d1220]/30 to-transparent" />
             <button onClick={onClose} className="absolute top-3 right-3 w-8 h-8 rounded-xl bg-black/40 backdrop-blur-sm border border-white/10 flex items-center justify-center text-white/70 hover:text-white transition-all active:scale-95">
               <X className="w-4 h-4" />
             </button>
             <div className="absolute bottom-3 left-5">
-              <h2 className="text-lg font-bold text-white drop-shadow-lg">{item.name}</h2>
+              <h2 className="text-lg font-bold text-white drop-shadow-lg">{itemName(item, lang)}</h2>
               <p className="text-sm font-semibold text-amber-400 tabular-nums mt-0.5">{formatPrice(effectivePrice)} {tr.ord_each}</p>
             </div>
           </div>
         ) : (
           <div className="shrink-0 flex items-center justify-between px-5 pt-5 pb-4 border-b border-white/8">
             <div>
-              <h2 className="text-base font-semibold text-white">{item.name}</h2>
+              <h2 className="text-base font-semibold text-white">{itemName(item, lang)}</h2>
               <p className="text-sm text-amber-400 tabular-nums mt-0.5">{formatPrice(effectivePrice)} {tr.ord_each}</p>
             </div>
             <button onClick={onClose} className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/50 hover:text-white transition-all active:scale-95">
