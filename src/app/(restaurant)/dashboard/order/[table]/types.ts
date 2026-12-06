@@ -1,6 +1,8 @@
 export interface DbCategory {
   id: string
   name: string
+  name_en?: string | null
+  name_ar?: string | null
   color: string
 }
 

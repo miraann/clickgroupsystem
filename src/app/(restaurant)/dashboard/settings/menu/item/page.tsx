@@ -30,7 +30,7 @@ import { useState } from 'react'
 import { storedFileUrl } from '@/lib/edition'
 
 
-interface Category  { id: string; name: string; color: string }
+interface Category  { id: string; name: string; name_en?: string | null; name_ar?: string | null; color: string }
 interface Ingredient { inventory_item_id: string; quantity: number }
 interface Item {
   id: string
@@ -68,7 +68,7 @@ const ITEM_VAR: Variants = {
 
 export default function ItemPage() {
   const supabase = createClient()
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
   const { symbol: cur, formatPrice } = useDefaultCurrency()
 
   const [restaurantId] = useState<string | null>(() =>
@@ -516,7 +516,7 @@ export default function ItemPage() {
                   <select value={form.category_id} onChange={e => setForm(f => ({ ...f, category_id: e.target.value }))}
                     className="w-full bg-[#0d1220] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500/50 transition-colors">
                     <option value="">{t.item_no_category}</option>
-                    {categories.map(c => <option key={c.id} value={c.id} className="bg-[#0d1220]">{c.name}</option>)}
+                    {categories.map(c => <option key={c.id} value={c.id} className="bg-[#0d1220]">{itemName(c, lang)}</option>)}
                   </select>
                 </div>
                 <div>
@@ -704,6 +704,7 @@ function SortableCatTab({
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: c.id })
+  const { lang } = useLanguage()
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -724,7 +725,7 @@ function SortableCatTab({
         active ? '' : 'bg-white/5 text-white/40 border-white/8 hover:text-white/70')}
     >
       <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: c.color }} />
-      {c.name} ({count})
+      {itemName(c, lang)} ({count})
     </button>
   )
 }
@@ -798,7 +799,7 @@ function SortableItemCard({
         {cat && (
           <span className="mt-1 inline-flex items-center gap-1 text-[11px] text-white/45">
             <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: cat.color }} />
-            {cat.name}
+            {itemName(cat, lang)}
           </span>
         )}
 
