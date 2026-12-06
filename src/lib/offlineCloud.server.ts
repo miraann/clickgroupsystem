@@ -40,7 +40,7 @@ const publicPem = (k: crypto.KeyObject) => String(crypto.createPublicKey(k).expo
  */
 export function licenseKeyConfigured(): boolean {
   const k = signingKey()
-  return !!k && publicPem(k) === String(license.EMBEDDED_PUBLIC_KEY).trim()
+  return !!k && publicPem(k) === String(license.trustedPublicKey()).trim()
 }
 
 export const licenseKeyProblem = () =>
