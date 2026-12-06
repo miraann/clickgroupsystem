@@ -33,6 +33,7 @@ import { useMenuItems } from '@/hooks/useMenuItems'
 import { useMenuModifiers } from '@/hooks/useMenuModifiers'
 import { storedFileUrl } from '@/lib/edition'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { itemName } from '@/lib/i18n/itemName'
 import { logAudit } from '@/lib/logAudit'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
@@ -50,6 +51,8 @@ interface Item {
   id: string
   category_id: string | null
   name: string
+  name_en: string | null
+  name_ar: string | null
   description: string
   price: number
   cost: number
@@ -64,6 +67,8 @@ interface Item {
 
 const EMPTY_FORM = {
   name: '',
+  name_en: '',
+  name_ar: '',
   category_id: '',
   price: 0,
   cost: 0,
@@ -148,6 +153,8 @@ export default function ItemPage() {
     setEditId(item.id)
     setForm({
       name: item.name,
+      name_en: item.name_en ?? '',
+      name_ar: item.name_ar ?? '',
       category_id: item.category_id ?? '',
       price: item.price,
       cost: item.cost ?? 0,
@@ -292,6 +299,8 @@ export default function ItemPage() {
     const hasModifiers = selectedModIds.length > 0
     const payload = {
       name: form.name,
+      name_en: form.name_en.trim() || null,
+      name_ar: form.name_ar.trim() || null,
       category_id: form.category_id || null,
       price: form.price,
       cost: form.cost,
@@ -618,6 +627,34 @@ export default function ItemPage() {
                   placeholder={t.item_name}
                   className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-white/25 focus:outline-none focus:border-amber-500/50 transition-colors"
                 />
+              </div>
+
+              {/* English / Arabic names (optional) */}
+              <div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs text-white/50 mb-1.5 font-medium">{t.item_name_en}</label>
+                    <input
+                      dir="ltr"
+                      value={form.name_en}
+                      onChange={e => setForm(f => ({ ...f, name_en: e.target.value }))}
+                      placeholder={form.name || t.item_name_en}
+                      className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-white/25 focus:outline-none focus:border-amber-500/50 transition-colors"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-white/50 mb-1.5 font-medium">{t.item_name_ar}</label>
+                    <input
+                      dir="rtl"
+                      lang="ar"
+                      value={form.name_ar}
+                      onChange={e => setForm(f => ({ ...f, name_ar: e.target.value }))}
+                      placeholder={form.name || t.item_name_ar}
+                      className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-white/25 focus:outline-none focus:border-amber-500/50 transition-colors"
+                    />
+                  </div>
+                </div>
+                <p className="mt-1.5 text-[11px] text-white/35">{t.item_name_tr_hint}</p>
               </div>
 
               {/* Category / Price / Cost / Delivery price */}
@@ -972,7 +1009,7 @@ function SortableItemCard({
   onEdit: (item: Item) => void
   onDelete: (id: string) => void
 }) {
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.id })
 
   const style = {
@@ -1029,7 +1066,7 @@ function SortableItemCard({
 
       {/* Body */}
       <div className="flex flex-1 flex-col items-center px-3 pt-2.5 pb-3 text-center">
-        <p className="w-full text-sm font-bold text-white line-clamp-1">{item.name}</p>
+        <p className="w-full text-sm font-bold text-white line-clamp-1">{itemName(item, lang)}</p>
         <p className="mt-1 text-base font-extrabold tabular-nums" style={{ color: accent }}>
           {formatPrice(price)}
         </p>

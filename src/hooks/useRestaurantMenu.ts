@@ -30,6 +30,8 @@ interface MenuOffer {
 interface MenuItem {
   id: string
   name: string
+  name_en: string | null
+  name_ar: string | null
   description: string | null
   price: number
   delivery_price: number | null
@@ -79,7 +81,7 @@ async function fetchRestaurantMenu(restaurantId: string): Promise<RestaurantMenu
     supabase
       .from('menu_items')
       .select(
-        'id, name, description, price, delivery_price, image_url, category_id, available_delivery, available_guest',
+        'id, name, name_en, name_ar, description, price, delivery_price, image_url, category_id, available_delivery, available_guest',
       )
       .eq('restaurant_id', restaurantId)
       .eq('available', true)

@@ -5,6 +5,8 @@ interface CachedMenuItem {
   id: string
   category_id: string | null
   name: string
+  name_en: string | null
+  name_ar: string | null
   description: string
   price: number
   cost: number

@@ -3,6 +3,7 @@ import { X, Minus, Plus, Send, Loader2 } from 'lucide-react'
 import Image from 'next/image'
 import { useState, useEffect } from 'react'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { itemName } from '@/lib/i18n/itemName'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 import type { DbMenuItem, KitchenNote, DraftEntry, ModifierGroup } from '../types'
@@ -30,7 +31,7 @@ export function ItemModal({
   onConfirmAndSend,
   onClose,
 }: Props) {
-  const { t: tr } = useLanguage()
+  const { t: tr, lang } = useLanguage()
   const [local, setLocal] = useState<DraftEntry>({ ...entry, selectedOptions: [...entry.selectedOptions] })
   const [modGroups, setModGroups] = useState<ModifierGroup[]>([])
   const [loadingMods, setLoadingMods] = useState(true)
@@ -96,7 +97,7 @@ export function ItemModal({
       <div className="w-full max-w-md bg-[#0d1220]/98 backdrop-blur-2xl border border-white/15 rounded-3xl shadow-2xl max-h-[88vh] flex flex-col overflow-hidden">
         {item.image_url ? (
           <div className="shrink-0 relative w-full aspect-[3/2] overflow-hidden">
-            <Image src={item.image_url} alt={item.name} fill sizes="500px" className="object-cover" />
+            <Image src={item.image_url} alt={itemName(item, lang)} fill sizes="500px" className="object-cover" />
             <div className="absolute inset-0 bg-gradient-to-t from-[#0d1220]/90 via-[#0d1220]/30 to-transparent" />
             <button
               onClick={onClose}
@@ -105,7 +106,7 @@ export function ItemModal({
               <X className="w-4 h-4" />
             </button>
             <div className="absolute bottom-3 left-5">
-              <h2 className="text-lg font-bold text-white drop-shadow-lg">{item.name}</h2>
+              <h2 className="text-lg font-bold text-white drop-shadow-lg">{itemName(item, lang)}</h2>
               <p className="text-sm font-semibold text-amber-400 tabular-nums mt-0.5">
                 {formatPrice(effectivePrice)} {tr.ord_each}
               </p>
@@ -114,7 +115,7 @@ export function ItemModal({
         ) : (
           <div className="shrink-0 flex items-center justify-between px-5 pt-5 pb-4 border-b border-white/8">
             <div>
-              <h2 className="text-base font-semibold text-white">{item.name}</h2>
+              <h2 className="text-base font-semibold text-white">{itemName(item, lang)}</h2>
               <p className="text-sm text-amber-400 tabular-nums mt-0.5">
                 {formatPrice(effectivePrice)} {tr.ord_each}
               </p>

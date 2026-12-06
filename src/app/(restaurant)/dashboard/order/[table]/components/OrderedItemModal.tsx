@@ -11,6 +11,8 @@ import type { DbOrderItem } from '../types'
 // Each action resolves to an error message, or null when it worked.
 interface Props {
   item: DbOrderItem
+  /** Name to show, in the current language. */
+  name: string
   restaurantId: string
   currentTable: string
   supabase: ReturnType<typeof createClient>
@@ -26,6 +28,7 @@ type View = 'menu' | 'void' | 'discount' | 'transfer' | 'price'
 
 export function OrderedItemModal({
   item,
+  name,
   restaurantId,
   currentTable,
   supabase,
@@ -145,7 +148,7 @@ export function OrderedItemModal({
       <div className="w-full max-w-sm bg-[#0d1220]/98 backdrop-blur-2xl border border-white/15 rounded-3xl shadow-2xl overflow-hidden">
         <div className="flex items-start justify-between px-5 pt-5 pb-4 border-b border-white/8">
           <div>
-            <p className="text-base font-semibold text-white leading-tight">{item.item_name}</p>
+            <p className="text-base font-semibold text-white leading-tight">{name}</p>
             <p className="text-xs text-white/40 mt-0.5">
               ×{item.qty} · <span className="text-emerald-400">{formatPrice(originalTotal)}</span>
             </p>

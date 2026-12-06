@@ -27,7 +27,7 @@ async function fetchOrderMenu(rid: string): Promise<OrderMenuData> {
       .order('sort_order'),
     supabase
       .from('menu_items')
-      .select('id,name,price,category_id,image_url')
+      .select('id,name,name_en,name_ar,price,category_id,image_url')
       .eq('restaurant_id', rid)
       .eq('available', true)
       .order('sort_order'),

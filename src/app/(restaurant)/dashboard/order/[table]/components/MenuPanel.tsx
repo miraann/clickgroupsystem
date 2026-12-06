@@ -2,6 +2,7 @@
 import { motion } from 'framer-motion'
 import Image from 'next/image'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { itemName } from '@/lib/i18n/itemName'
 import { cn } from '@/lib/utils'
 import type { DbCategory, DbMenuItem } from '../types'
 
@@ -37,7 +38,7 @@ export function MenuPanel({
   onItemTap,
   formatPrice,
 }: Props) {
-  const { t: tr } = useLanguage()
+  const { t: tr, lang } = useLanguage()
 
   // First-ever menu load (nothing cached yet) — light shimmer grid.
   if (loading && categories.length === 0) {
@@ -123,7 +124,7 @@ export function MenuPanel({
                       {item.image_url ? (
                         <Image
                           src={item.image_url}
-                          alt={item.name}
+                          alt={itemName(item, lang)}
                           fill
                           sizes="(max-width: 640px) 50vw, (max-width: 1280px) 33vw, 25vw"
                           className="object-cover transition-transform duration-300 group-hover:scale-105"
@@ -148,7 +149,7 @@ export function MenuPanel({
                           qty > 0 ? 'text-white' : 'text-white/90',
                         )}
                       >
-                        {item.name}
+                        {itemName(item, lang)}
                       </p>
                       <span className="my-1.5 h-0.5 w-10 rounded-full bg-gradient-to-r from-transparent via-amber-400 to-transparent" />
                       <p

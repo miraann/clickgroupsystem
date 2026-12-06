@@ -40,6 +40,7 @@ import { useItemsNeedingChoice } from '@/hooks/useItemsNeedingChoice'
 import { useRestaurantMenu } from '@/hooks/useRestaurantMenu'
 import { deviceOrderIds, rememberDeviceOrder } from '@/lib/deviceOrders'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { itemName } from '@/lib/i18n/itemName'
 import { textOnAccent } from '@/lib/menuAccent'
 import { sendPush } from '@/lib/push'
 import { createClient } from '@/lib/supabase/client'
@@ -846,7 +847,7 @@ function TrackOrderSection({
 // ── Main Page ──────────────────────────────────────────────────
 export default function DeliveryOrderPage() {
   const { slug } = useParams<{ slug: string }>()
-  const { t, isRTL } = useLanguage()
+  const { t, isRTL, lang } = useLanguage()
   const supabase = createClient()
   const { formatPrice } = useDefaultCurrency()
   const [restaurantId, setRestaurantId] = useState<string | null>(null)
@@ -998,7 +999,8 @@ export default function DeliveryOrderPage() {
     const deliveryCatIds = new Set(deliveryItems.map(i => i.category_id).filter(Boolean))
     setCategories(menuData.categories.filter(c => deliveryCatIds.has(c.id)) as unknown as Category[])
     setEvents(menuData.offers as unknown as EventOffer[])
-    setMenuItems(deliveryItems as unknown as MenuItem[])
+    // Names in the customer's language; the server takes the real name from the menu when the order is placed.
+    setMenuItems(deliveryItems.map(i => ({ ...i, name: itemName(i, lang) })) as unknown as MenuItem[])
     setKitchenNotes(menuData.notes as unknown as KitchenNote[])
 
     // Load template
@@ -1033,7 +1035,7 @@ export default function DeliveryOrderPage() {
     setDeliveryNote(typeof rs.delivery_note === 'string' ? rs.delivery_note : '')
 
     setLoading(false)
-  }, [menuData, menuLoading])
+  }, [menuData, menuLoading, lang])
 
   const addOne = (id: string) => {
     if (needsChoice.has(id) && !cart.has(id)) {

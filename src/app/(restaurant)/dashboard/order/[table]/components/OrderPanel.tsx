@@ -22,6 +22,8 @@ interface Props {
   onRemove: (itemId: string, qty: number) => void
   onEdit: (itemId: string) => void
   onAction: (item: DbOrderItem) => void
+  /** Name to show for a sent line, in the current language. */
+  nameOf: (item: DbOrderItem) => string
 }
 
 export function OrderPanel({
@@ -40,6 +42,7 @@ export function OrderPanel({
   onRemove,
   onEdit,
   onAction,
+  nameOf,
 }: Props) {
   const { t: tr } = useLanguage()
   return (
@@ -121,7 +124,7 @@ export function OrderPanel({
         ) : (
           <div className="p-3 sm:p-4 space-y-2 sm:space-y-2.5">
             {sentItems.map(i => (
-              <SentRow key={i.id} item={i} onAction={() => onAction(i)} formatPrice={formatPrice} />
+              <SentRow key={i.id} item={i} name={nameOf(i)} onAction={() => onAction(i)} formatPrice={formatPrice} />
             ))}
           </div>
         )}
