@@ -57,6 +57,21 @@ Pick the next version, e.g. `1.2`. Do the version bumps **in the same commit** s
    Settings → Apps page). APK URLs there come from `APK_DOWNLOAD_BASE`, so
    nothing else to change.
 
+### Next desktop release, in short
+
+1. Bump `"version"` in `electron-app/package.json` and its lockfile:
+   `cd electron-app && npm version 1.0.4 --no-git-tag-version`.
+2. Get it onto `main` (PR → merge).
+3. GitHub → **Actions → Desktop release (Windows) → Run workflow**, branch
+   `main`. Untick *publish_old_repo* (the 1.0.3 bridge is done).
+4. Test: download the run's artifact `clickgroup-pos-desktop-<version>` and
+   install it on one PC (login stays, printing, links open in the browser).
+5. Publish the drafts, **`clickgroup-releases` first**: *Edit* → tick
+   **Set as the latest release** → *Publish release*. If *publish_old_repo* was
+   left ticked, publish the `clickgroupsystem` draft after it the same way.
+
+The details of each step are below.
+
 ### Build and publish the EXE: the Desktop release workflow
 
 The EXE is built on a GitHub Windows machine by
@@ -203,6 +218,9 @@ when the APK-only releases v1.2 and v1.3 became Latest in September 2026.
   follows) with native Java.
 
 ### Moving desktop updates to clickgroup-releases (one time)
+
+Steps 1–3 were done on 2026-12-06 (v1.0.3 is Latest on both repos); steps 4–7
+remain.
 
 Installed desktops have the update repo baked in (`app-update.yml`): 1.0.1 and
 1.0.2 read `miraann/clickgroupsystem`. They will only switch by installing a

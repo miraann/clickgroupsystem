@@ -57,7 +57,8 @@ create policy customer_feedback_insert on public.customer_feedback for insert to
   with check (restaurant_id = (select public.pos_rid()));
 
 create policy customers_select on public.customers for select to authenticated
-  using (restaurant_id = (select public.pos_staff_rid()));
+  using (restaurant_id = (select public.pos_staff_rid())
+          and (select public.has_any_perm(array['settings.customer', 'dashboard.customer', 'delivery', 'settings.whatsapp'])));
 create policy customers_insert on public.customers for insert to authenticated
   with check (restaurant_id = (select public.pos_staff_rid())
           and (select public.has_any_perm(array['settings.customer', 'dashboard.customer', 'delivery'])));
@@ -75,7 +76,8 @@ create policy delivery_notifications_select on public.delivery_notifications for
           and (select public.has_any_perm(array['delivery', 'manage_delivery', 'driver_screen', 'settings.delivery'])));
 
 create policy delivery_orders_select on public.delivery_orders for select to authenticated
-  using (restaurant_id = (select public.pos_staff_rid()));
+  using (restaurant_id = (select public.pos_staff_rid())
+          and (select public.has_any_perm(array['delivery', 'manage_delivery', 'driver_screen', 'settings.delivery', 'dashboard.btn_delivery'])));
 create policy delivery_orders_update on public.delivery_orders for update to authenticated
   using (restaurant_id = (select public.pos_staff_rid())
           and (select public.has_any_perm(array['delivery', 'manage_delivery', 'driver_screen', 'settings.delivery']))
@@ -311,6 +313,7 @@ create policy kitchen_notes_delete on public.kitchen_notes for delete to authent
 
 create policy members_select on public.members for select to authenticated
   using (restaurant_id = (select public.pos_staff_rid())
+          and (select public.has_any_perm(array['settings.member', 'dashboard.member', 'settings.whatsapp']))
           and (select public.has_module('member')));
 create policy members_insert on public.members for insert to authenticated
   with check (restaurant_id = (select public.pos_staff_rid())
