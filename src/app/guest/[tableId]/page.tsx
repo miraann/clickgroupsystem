@@ -326,7 +326,7 @@ export default function GuestPage() {
     if (menuData.restaurant) setRestaurant(menuData.restaurant as unknown as Restaurant)
     const guestItems = menuData.items.filter(i => i.available_guest !== false)
     const guestCatIds = new Set(guestItems.map(i => i.category_id).filter(Boolean))
-    setCategories(menuData.categories.filter(c => guestCatIds.has(c.id)) as unknown as Category[])
+    setCategories(menuData.categories.filter(c => guestCatIds.has(c.id)).map(c => ({ ...c, name: itemName(c, lang) })) as unknown as Category[])
     setEvents(menuData.offers as unknown as EventOffer[])
     // Names in the guest's language; the server takes the real name from the menu when the order is sent.
     setMenuItems(guestItems.map(i => ({ ...i, name: itemName(i, lang) })) as unknown as MenuItem[])
