@@ -1,7 +1,4 @@
 'use client'
-import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
-import { cn } from '@/lib/utils'
 import {
   LayoutDashboard,
   Store,
@@ -15,6 +12,9 @@ import {
   Package2,
   MonitorSmartphone,
 } from 'lucide-react'
+import Link from 'next/link'
+import { usePathname, useRouter } from 'next/navigation'
+import { cn } from '@/lib/utils'
 
 const navItems = [
   { label: 'Dashboard', icon: LayoutDashboard, href: '/seller' },

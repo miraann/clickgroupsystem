@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
-import type { SupabaseClient } from '@supabase/supabase-js'
-import { rateLimit } from '@/lib/rate-limit'
-import { serviceClient } from '@/lib/supabase/service'
 import { serverError } from '@/lib/api-auth'
 import { IS_OFFLINE_EDITION } from '@/lib/edition'
 import { installForToken } from '@/lib/offlineCloud.server'
+import { rateLimit } from '@/lib/rate-limit'
+import { serviceClient } from '@/lib/supabase/service'
 import upload from '../../../../../offline/runtime/upload.cjs'
+import type { SupabaseClient } from '@supabase/supabase-js'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60

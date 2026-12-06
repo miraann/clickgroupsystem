@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireSeller, serverError } from '@/lib/api-auth'
-import { serviceClient } from '@/lib/supabase/service'
 import { IS_OFFLINE_EDITION } from '@/lib/edition'
 import { licenseKeyConfigured, licenseKeyProblem, issuePcLicense, normalizeInstallId } from '@/lib/offlineCloud.server'
+import { serviceClient } from '@/lib/supabase/service'
 
 export const runtime = 'nodejs'
 

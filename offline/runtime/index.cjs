@@ -64,6 +64,7 @@ async function startBackend({ cfg, log = console.log, autoLicense = null }) {
     // The check-in that keeps the seller's list current and brings renewals.
     const heartbeat = createHeartbeat({ cfg, pool, control: gateway.control })
     heartbeat.start()
+    gateway.control.setHeartbeat(heartbeat.beat)
     stops.push(() => heartbeat.stop())
 
     return { pool, stop, control: gateway.control, uploader, heartbeat }

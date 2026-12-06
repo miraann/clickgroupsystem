@@ -1804,6 +1804,10 @@ const en = {
   off_lic_iid: 'Install ID (this PC)',
   off_lic_withdrawn:
     'This licence was moved to another PC by your seller. Ask your seller for a code for this PC (send the Install ID below).',
+  off_lic_check: 'Check for a new code online',
+  off_lic_check_none: 'No new code yet. Your seller makes it for this PC (Install ID below).',
+  off_lic_check_offline: 'Could not reach the online system — check the internet connection.',
+  off_setup_install_id: 'Install ID of this PC (your seller may ask for it):',
   off_copy: 'Copy',
   off_copied: 'Copied',
   off_cloud_title: 'Connect to the online system',

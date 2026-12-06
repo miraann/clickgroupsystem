@@ -3,8 +3,8 @@
 // was last online, last sale and backup. Renewing a licence happens in
 // Restaurants → Offline licence (the PC picks the code up at its next
 // check-in); moving a licence to a new PC happens here.
-import { useCallback, useEffect, useState } from 'react'
 import { Check, Copy, HardDrive, Loader2, MonitorSmartphone, Search, ShieldAlert, Clock, X } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
 import { GlassCard, GlassCardHeader } from '@/components/ui/glass-card'
 import { SkeletonList } from '@/components/ui/SkeletonList'
 import { StatCard } from '@/components/ui/stat-card'

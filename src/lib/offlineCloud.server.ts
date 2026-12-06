@@ -4,10 +4,10 @@
 // tables are shared with the desktop app's own runtime.
 import 'server-only'
 import crypto from 'node:crypto'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import { provisionRestaurantAuth } from '@/lib/provision'
 import license from '../../offline/runtime/license.cjs'
 import restaurantImport from '../../offline/runtime/restaurant-import.cjs'
-import { provisionRestaurantAuth } from '@/lib/provision'
+import type { SupabaseClient } from '@supabase/supabase-js'
 
 type Row = Record<string, unknown>
 type Spec = { table: string; by: 'restaurant_id' | { col: string; parent: string } }
@@ -44,7 +44,7 @@ const publicPem = (k: crypto.KeyObject) =>
  */
 export function licenseKeyConfigured(): boolean {
   const k = signingKey()
-  return !!k && publicPem(k) === String(license.EMBEDDED_PUBLIC_KEY).trim()
+  return !!k && publicPem(k) === String(license.trustedPublicKey()).trim()
 }
 
 export const licenseKeyProblem = () =>

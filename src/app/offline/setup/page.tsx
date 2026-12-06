@@ -32,11 +32,13 @@ export default function OfflineSetupPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<{ name: string; licensed: boolean } | null>(null)
+  const [installId, setInstallId] = useState<string | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
 
   // Already set up (e.g. a second tab, or a tablet opening the address): move on.
   useEffect(() => {
     fetchOfflineStatus().then(s => {
+      if (s?.install?.id) setInstallId(s.install.id)
       if (!s?.activated) return
       router.replace(
         s.license.state === 'none' || s.license.state === 'expired' ? '/offline/license' : '/restaurant-login',
@@ -261,6 +263,14 @@ export default function OfflineSetupPage() {
           </span>
         </button>
       ))}
+      {installId && (
+        <p className="text-xs text-white/40 pt-1">
+          {t.off_setup_install_id}{' '}
+          <span className="font-mono text-white/70 select-all" dir="ltr">
+            {installId}
+          </span>
+        </p>
+      )}
     </OfflineShell>
   )
 }

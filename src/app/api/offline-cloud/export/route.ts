@@ -1,7 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { rateLimit, tooManyFailures, recordFailure } from '@/lib/rate-limit'
-import { checkRestaurantPassword } from '@/lib/restaurant-password'
-import { serviceClient } from '@/lib/supabase/service'
 import { serverError } from '@/lib/api-auth'
 import { IS_OFFLINE_EDITION } from '@/lib/edition'
 import {
@@ -11,6 +8,9 @@ import {
   createInstall,
   normalizeInstallId,
 } from '@/lib/offlineCloud.server'
+import { rateLimit, tooManyFailures, recordFailure } from '@/lib/rate-limit'
+import { checkRestaurantPassword } from '@/lib/restaurant-password'
+import { serviceClient } from '@/lib/supabase/service'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60

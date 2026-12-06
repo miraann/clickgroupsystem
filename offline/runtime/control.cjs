@@ -8,7 +8,8 @@
 //   POST license   { code } → a licence / renewal code from the seller
 //   POST connect   { email, password } → link to the online system and send
 //                  sales there whenever there is internet
-//   POST disconnect { password } → stop using the internet (until connect)
+//   POST disconnect { password } → stop sending sales (until connect)
+//   POST check-in  ask the online system now for this PC's latest licence code
 // It also decides what the app may do before activation or after the licence
 // has run out (gate()).
 const crypto = require('node:crypto')
@@ -71,6 +72,7 @@ function licenseStatus(lic, now) {
 function createControl({ cfg, pool, log = console.log, autoLicense = null }) {
   let cache = null
   let uploadNow = null // set by startBackend once the uploader runs
+  let checkInNow = null // likewise, the heartbeat
   let loadedAt = 0
 
   const getState = async key =>
@@ -291,6 +293,7 @@ function createControl({ cfg, pool, log = console.log, autoLicense = null }) {
       license = r.ok ? 'applied' : r.error
     }
     await load()
+    if (checkInNow) checkInNow().catch(() => {})
     log(
       `[activate] "${result.name}" set up (${Object.values(result.counts).reduce((a, b) => a + b, 0)} rows, ${pics.copied}/${result.files.size} pictures)`,
     )
@@ -466,6 +469,7 @@ function createControl({ cfg, pool, log = console.log, autoLicense = null }) {
   // Setting the PC up loads a whole restaurant: only from the PC itself.
   const LOCAL_ONLY = new Set(['activate', 'activate-file'])
   let uploadAsks = []
+  let checkInAsks = []
 
   async function handle(req, res) {
     const path = new URL(req.url, 'http://local').pathname.replace(/^\/offline\/v1\/?/, '')
@@ -490,6 +494,13 @@ function createControl({ cfg, pool, log = console.log, autoLicense = null }) {
         uploadAsks.push(Date.now())
         if (uploadNow) await uploadNow()
         return sendJson(res, 200, await status(local))
+      }
+      if (path === 'check-in' && req.method === 'POST') {
+        checkInAsks = checkInAsks.filter(t => Date.now() - t < 60000)
+        if (!local && checkInAsks.length >= 5) return sendJson(res, 429, { error: 'Try again in a minute.' })
+        checkInAsks.push(Date.now())
+        const reached = checkInNow ? await checkInNow() : false
+        return sendJson(res, 200, { ...(await status(local)), checkedIn: reached })
       }
       if (path === 'license' && req.method === 'POST') {
         const s = await state()
@@ -544,6 +555,9 @@ function createControl({ cfg, pool, log = console.log, autoLicense = null }) {
     withdrawLicense,
     setUploader: fn => {
       uploadNow = fn
+    },
+    setHeartbeat: fn => {
+      checkInNow = fn
     },
   }
 }

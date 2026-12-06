@@ -1,7 +1,7 @@
 'use client'
 // Licence status and renewal for the offline edition. The code comes from the
 // seller (signed by the cloud) and is checked on this PC with no internet.
-import { Loader2, ShieldCheck, ShieldAlert, Copy, Check } from 'lucide-react'
+import { Loader2, ShieldCheck, ShieldAlert, Copy, Check, RefreshCw } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { licenseLine } from '@/components/offline/licenseLine'
@@ -25,6 +25,36 @@ export default function OfflineLicensePage() {
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
+  const [checking, setChecking] = useState(false)
+
+  // The PC asks the online system for its code (the seller made one for this Install ID).
+  const checkOnline = async () => {
+    setChecking(true)
+    setError(null)
+    setSaved(null)
+    try {
+      const before = status?.license.validUntil
+      const res = await fetch('/offline/v1/check-in', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok || !json) {
+        setError(json?.error ?? t.rl_failed)
+        return
+      }
+      setStatus(json)
+      if (!json.checkedIn) setError(t.off_lic_check_offline)
+      else if (json.license?.validUntil && json.license.validUntil !== before)
+        setSaved(fill(t.off_lic_applied, { date: json.license.validUntil }))
+      else setSaved(t.off_lic_check_none)
+    } catch {
+      setError(t.rl_failed)
+    } finally {
+      setChecking(false)
+    }
+  }
 
   const copyId = async (id: string) => {
     await navigator.clipboard?.writeText(id).catch(() => {})
@@ -122,6 +152,15 @@ export default function OfflineLicensePage() {
           {t.off_lic_apply}
         </button>
       </form>
+      <button
+        type="button"
+        onClick={checkOnline}
+        disabled={checking}
+        className="w-full py-2.5 rounded-2xl bg-white/5 hover:bg-white/10 disabled:opacity-40 text-white/70 text-sm font-semibold transition-colors flex items-center justify-center gap-2"
+      >
+        {checking ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+        {t.off_lic_check}
+      </button>
       {usable && (
         <button
           onClick={() => router.replace('/dashboard')}

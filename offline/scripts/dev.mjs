@@ -31,7 +31,7 @@ const log = m => console.log(m)
 // A development stand-in for the seller's signing key, so the licence checks
 // and screens behave as in the real app: any restaurant here gets a one-year
 // licence. It lives in offline/.data; desktop app builds never contain it
-// (they trust offline/runtime/license-public.pem only). Set
+// (they trust only the key built into runtime/license.cjs). Set
 // CG_LICENSE_PUBLIC_KEY yourself to test against another key.
 const { createLicense, generateKeyPair } = require('../runtime/license.cjs')
 const devKeyFile = path.join(cfg.dataDir, 'license-dev-key.json')
