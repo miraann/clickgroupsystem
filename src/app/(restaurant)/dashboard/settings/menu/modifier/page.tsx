@@ -6,13 +6,19 @@ import { createClient } from '@/lib/supabase/client'
 import { logAudit } from '@/lib/logAudit'
 import { useDefaultCurrency } from '@/hooks/useDefaultCurrency'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { itemName } from '@/lib/i18n/itemName'
 import { useMenuModifiers, type CachedModifier, type CachedModOption } from '@/hooks/useMenuModifiers'
 import { motion, type Variants } from 'framer-motion'
 
 type ModOption = CachedModOption
 type Modifier = CachedModifier
 
-const EMPTY_FORM = { name: '', required: false, min_select: 0, max_select: 1 }
+const EMPTY_FORM = { name: '', name_en: '', name_ar: '', required: false, min_select: 0, max_select: 1 }
+
+// Empty translation boxes are stored as null (= use the main name).
+const trOrNull = (v: string | null | undefined) => v?.trim() || null
+
+const INPUT_SM = 'w-full bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-white/25 focus:outline-none focus:border-amber-500/50 transition-colors'
 
 const PAGE: Variants = {
   hidden: { opacity: 0, y: 20 },
@@ -31,7 +37,7 @@ const ITEM_VAR: Variants = {
 export default function ModifierPage() {
   const supabase = createClient()
   const { formatPrice } = useDefaultCurrency()
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
 
   const [restaurantId] = useState<string | null>(() =>
     typeof window !== 'undefined' ? localStorage.getItem('restaurant_id') : null
@@ -61,7 +67,7 @@ export default function ModifierPage() {
 
   const openEdit = (m: Modifier) => {
     setEditId(m.id)
-    setForm({ name: m.name, required: m.required, min_select: m.min_select, max_select: m.max_select })
+    setForm({ name: m.name, name_en: m.name_en ?? '', name_ar: m.name_ar ?? '', required: m.required, min_select: m.min_select, max_select: m.max_select })
     setDraftOptions([...m.modifier_options])
     setNewOpt({ name: '', price: 0 })
     setModal(true)
@@ -70,7 +76,7 @@ export default function ModifierPage() {
   // ── Add option to draft ────────────────────────────────────
   const addDraftOption = () => {
     if (!newOpt.name.trim()) return
-    setDraftOptions(os => [...os, { id: `new-${Date.now()}`, name: newOpt.name, price: newOpt.price, sort_order: os.length }])
+    setDraftOptions(os => [...os, { id: `new-${Date.now()}`, name: newOpt.name, name_en: null, name_ar: null, price: newOpt.price, sort_order: os.length }])
     setNewOpt({ name: '', price: 0 })
   }
 
@@ -82,7 +88,7 @@ export default function ModifierPage() {
     if (editId) {
       // Update modifier
       await supabase.from('menu_modifiers').update({
-        name: form.name, required: form.required,
+        name: form.name, name_en: trOrNull(form.name_en), name_ar: trOrNull(form.name_ar), required: form.required,
         min_select: form.min_select, max_select: form.max_select,
         updated_at: new Date().toISOString(),
       }).eq('id', editId)
@@ -91,19 +97,19 @@ export default function ModifierPage() {
       await supabase.from('modifier_options').delete().eq('modifier_id', editId)
       if (draftOptions.length > 0) {
         await supabase.from('modifier_options').insert(
-          draftOptions.map((o, i) => ({ modifier_id: editId, name: o.name, price: o.price, sort_order: i }))
+          draftOptions.map((o, i) => ({ modifier_id: editId, name: o.name, name_en: trOrNull(o.name_en), name_ar: trOrNull(o.name_ar), price: o.price, sort_order: i }))
         )
       }
     } else {
       const nextOrder = mods.length > 0 ? Math.max(...mods.map(m => m.sort_order)) + 1 : 0
       const { data: newMod, error } = await supabase
         .from('menu_modifiers')
-        .insert({ restaurant_id: restaurantId, name: form.name, required: form.required, min_select: form.min_select, max_select: form.max_select, sort_order: nextOrder })
+        .insert({ restaurant_id: restaurantId, name: form.name, name_en: trOrNull(form.name_en), name_ar: trOrNull(form.name_ar), required: form.required, min_select: form.min_select, max_select: form.max_select, sort_order: nextOrder })
         .select().single()
 
       if (!error && newMod && draftOptions.length > 0) {
         await supabase.from('modifier_options').insert(
-          draftOptions.map((o, i) => ({ modifier_id: newMod.id, name: o.name, price: o.price, sort_order: i }))
+          draftOptions.map((o, i) => ({ modifier_id: newMod.id, name: o.name, name_en: trOrNull(o.name_en), name_ar: trOrNull(o.name_ar), price: o.price, sort_order: i }))
         )
       }
     }
@@ -172,7 +178,7 @@ export default function ModifierPage() {
           return (
             <motion.div key={m.id} variants={ITEM_VAR} className="flex flex-col rounded-2xl border bg-white/5 border-white/10 p-3 hover:border-white/20 transition-colors">
               <div className="flex items-center gap-2 flex-wrap">
-                <p className="text-sm font-bold text-white">{m.name}</p>
+                <p className="text-sm font-bold text-white">{itemName(m, lang)}</p>
                 <span className={cn('text-[10px] px-1.5 py-0.5 rounded-md font-medium', m.required ? 'bg-rose-500/15 text-rose-400' : 'bg-white/8 text-white/40')}>
                   {m.required ? t.mod_required : t.mod_multi}
                 </span>
@@ -184,7 +190,7 @@ export default function ModifierPage() {
               <div className="mt-2.5 flex flex-1 flex-wrap gap-1.5 content-start">
                 {m.modifier_options.map(o => (
                   <span key={o.id} className="px-2 py-1 rounded-lg bg-white/5 border border-white/8 text-[11px] text-white/60">
-                    {o.name}{o.price > 0 && <span className="text-amber-400 ms-1">+{formatPrice(Number(o.price))}</span>}
+                    {itemName(o, lang)}{o.price > 0 && <span className="text-amber-400 ms-1">+{formatPrice(Number(o.price))}</span>}
                   </span>
                 ))}
                 {m.modifier_options.length === 0 && <span className="text-xs text-white/25">{t.mod_no_data}</span>}
@@ -239,6 +245,23 @@ export default function ModifierPage() {
                 />
               </div>
 
+              {/* English / Arabic names (optional) */}
+              <div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs text-white/50 mb-1.5 font-medium">{t.item_name_en}</label>
+                    <input dir="ltr" value={form.name_en} onChange={e => setForm(f => ({ ...f, name_en: e.target.value }))} placeholder={form.name || t.item_name_en}
+                      className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-white/25 focus:outline-none focus:border-amber-500/50 transition-colors" />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-white/50 mb-1.5 font-medium">{t.item_name_ar}</label>
+                    <input dir="rtl" lang="ar" value={form.name_ar} onChange={e => setForm(f => ({ ...f, name_ar: e.target.value }))} placeholder={form.name || t.item_name_ar}
+                      className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-white/25 focus:outline-none focus:border-amber-500/50 transition-colors" />
+                  </div>
+                </div>
+                <p className="mt-1.5 text-[11px] text-white/35">{t.item_name_tr_hint}</p>
+              </div>
+
               <div className="flex items-center justify-between p-3 bg-white/3 rounded-xl">
                 <span className="text-sm text-white/70">{t.mod_required}</span>
                 <button onClick={() => setForm(f => ({ ...f, required: !f.required }))} className="active:scale-95">
@@ -270,15 +293,25 @@ export default function ModifierPage() {
                 <label className="block text-xs text-white/50 mb-2 font-medium">{t.mod_option}</label>
                 <div className="space-y-2 mb-3">
                   {draftOptions.map((o, idx) => (
-                    <div key={o.id} className="flex items-center gap-2 px-3 py-2 bg-white/5 rounded-xl">
-                      <span className="flex-1 text-sm text-white">{o.name}</span>
-                      {o.price > 0 && <span className="text-xs text-amber-400">+{formatPrice(Number(o.price))}</span>}
-                      <button
-                        onClick={() => setDraftOptions(os => os.filter((_, i) => i !== idx))}
-                        className="w-5 h-5 rounded flex items-center justify-center text-white/30 hover:text-rose-400 transition-colors active:scale-95"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
+                    <div key={o.id} className="px-3 py-2 bg-white/5 rounded-xl">
+                      <div className="flex items-center gap-2">
+                        <span className="flex-1 text-sm text-white">{o.name}</span>
+                        {o.price > 0 && <span className="text-xs text-amber-400">+{formatPrice(Number(o.price))}</span>}
+                        <button
+                          onClick={() => setDraftOptions(os => os.filter((_, i) => i !== idx))}
+                          className="w-5 h-5 rounded flex items-center justify-center text-white/30 hover:text-rose-400 transition-colors active:scale-95"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                      <div className="mt-1.5 grid grid-cols-2 gap-2">
+                        <input dir="ltr" aria-label={`${o.name} — ${t.item_name_en}`} value={o.name_en ?? ''} placeholder={t.item_name_en}
+                          onChange={e => setDraftOptions(os => os.map((x, i) => i === idx ? { ...x, name_en: e.target.value } : x))}
+                          className={INPUT_SM} />
+                        <input dir="rtl" lang="ar" aria-label={`${o.name} — ${t.item_name_ar}`} value={o.name_ar ?? ''} placeholder={t.item_name_ar}
+                          onChange={e => setDraftOptions(os => os.map((x, i) => i === idx ? { ...x, name_ar: e.target.value } : x))}
+                          className={INPUT_SM} />
+                      </div>
                     </div>
                   ))}
                   {draftOptions.length === 0 && <p className="text-xs text-white/25 py-1">{t.mod_no_data}</p>}

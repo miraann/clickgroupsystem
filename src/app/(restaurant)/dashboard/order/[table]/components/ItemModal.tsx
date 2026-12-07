@@ -29,7 +29,7 @@ export function ItemModal({ item, entry, kitchenNotes, supabase, formatPrice, se
   useEffect(() => {
     supabase
       .from('menu_item_modifiers')
-      .select('menu_modifiers(id,name,required,min_select,max_select,modifier_options(id,name,price,sort_order))')
+      .select('menu_modifiers(id,name,name_en,name_ar,required,min_select,max_select,modifier_options(id,name,name_en,name_ar,price,sort_order))')
       .eq('item_id', item.id)
       .then(({ data }) => {
         if (data) {
@@ -39,6 +39,8 @@ export function ItemModal({ item, entry, kitchenNotes, supabase, formatPrice, se
             .map((mod: any) => ({
               id:         mod.id,
               name:       mod.name,
+              name_en:    mod.name_en,
+              name_ar:    mod.name_ar,
               required:   mod.required,
               min_select: mod.min_select,
               max_select: mod.max_select,
@@ -150,7 +152,7 @@ export function ItemModal({ item, entry, kitchenNotes, supabase, formatPrice, se
           ) : modGroups.map(group => (
             <div key={group.id}>
               <div className="flex items-center gap-2 mb-2.5">
-                <p className="text-xs text-white/40 font-semibold uppercase tracking-wider">{group.name}</p>
+                <p className="text-xs text-white/40 font-semibold uppercase tracking-wider">{itemName(group, lang)}</p>
                 {group.required && <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-rose-500/15 text-rose-400 border border-rose-500/20">{tr.mod_required}</span>}
                 <span className="text-[10px] text-white/25">{group.max_select === 1 ? tr.ord_pick_1 : `${tr.ord_up_to} ${group.max_select}`}</span>
               </div>
@@ -161,7 +163,7 @@ export function ItemModal({ item, entry, kitchenNotes, supabase, formatPrice, se
                     <button key={opt.id} onClick={() => toggleOption(group, opt)}
                       className={cn('flex items-center justify-between px-3 py-2.5 rounded-xl border text-sm transition-all active:scale-95',
                         selected ? 'bg-amber-500/20 border-amber-500/40 text-amber-300' : 'bg-white/5 border-white/10 text-white/55 hover:bg-white/8')}>
-                      <span className="font-medium truncate">{opt.name}</span>
+                      <span className="font-medium truncate">{itemName(opt, lang)}</span>
                       {opt.price > 0 && (
                         <span className={cn('text-xs tabular-nums shrink-0 ml-2', selected ? 'text-amber-400' : 'text-white/30')}>
                           +{formatPrice(Number(opt.price))}
