@@ -46,6 +46,8 @@ const ACTION_CFG: Record<string, { emoji: string; labelKey: string; color: strin
   update_settings:    { emoji: '⚙️', labelKey: 'al_act_settings',       color: 'bg-violet-500/20 text-violet-300 border-violet-500/30' },
   print:              { emoji: '🖨️', labelKey: 'al_act_print',          color: 'bg-slate-400/20 text-slate-300 border-slate-400/25' },
   print_bill:         { emoji: '🧾', labelKey: 'al_act_print_bill',     color: 'bg-slate-400/20 text-slate-300 border-slate-400/25' },
+  close_day:          { emoji: '🌙', labelKey: 'al_act_close_day',      color: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30' },
+  restore_backup:     { emoji: '♻️', labelKey: 'al_act_restore_backup', color: 'bg-violet-500/20 text-violet-300 border-violet-500/30' },
   transfer_item:      { emoji: '🔀', labelKey: 'al_act_transfer',       color: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30' },
   kds_cooking:        { emoji: '🔥', labelKey: 'al_act_kds_cooking',    color: 'bg-orange-500/20 text-orange-300 border-orange-500/30' },
   kds_ready:          { emoji: '✅', labelKey: 'al_act_kds_ready',      color: 'bg-green-500/20 text-green-300 border-green-500/30' },
@@ -91,7 +93,7 @@ type TWords = {
   al_table: string; al_reason: string; al_via: string; al_added: string
   al_updated: string; al_deleted: string; al_toggled: string; al_printed: string
   al_items_count: string; al_waiter_req: string; al_customer: string
-  al_item_word: string; al_settings_word: string; al_record_word: string
+  al_item_word: string; al_settings_word: string; al_record_word: string; al_invoices_word: string
   entityMap: Record<string, string>
 }
 function ent(tw: TWords, val: unknown): string {
@@ -124,6 +126,10 @@ function buildDetail(action: string, meta: Record<string, unknown>, tw: TWords):
       return `${tw.al_updated} ${ent(tw, m.section ?? m.entity) ?? tw.al_settings_word}${m.field ? `: ${m.field}` : ''}`
     case 'print': case 'print_bill':
       return `${tw.al_printed} ${m.type ?? 'bill'}${m.table ? ` — ${tw.al_table} ${m.table}` : ''}`
+    case 'restore_backup':
+      return `${m.business_date ?? ''} — +${m.inserted ?? 0} / ~${m.updated ?? 0}${m.skipped ? ` / ✕${m.skipped}` : ''}`
+    case 'close_day':
+      return `${m.business_date ?? ''}${m.invoices !== undefined ? ` — ${m.invoices} ${tw.al_invoices_word}` : ''}`
     case 'transfer_item':
       return `${m.item_name ?? tw.al_item_word} → ${tw.al_table} ${m.to_table ?? '?'}`
     case 'pay_later':
@@ -187,7 +193,7 @@ export default function AuditLogPage() {
     al_toggled: t.al_toggled, al_printed: t.al_printed,
     al_items_count: t.al_items_count, al_waiter_req: t.al_waiter_req,
     al_customer: t.al_customer, al_item_word: t.al_item_word,
-    al_settings_word: t.al_settings_word, al_record_word: t.al_record_word,
+    al_settings_word: t.al_settings_word, al_record_word: t.al_record_word, al_invoices_word: t.al_invoices_word,
     entityMap: {
       menu_item:          t.al_ent_menu_item,
       menu_category:      t.al_ent_menu_category,

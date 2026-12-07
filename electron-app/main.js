@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, shell, session } = require('electron')
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, shell, session, dialog } = require('electron')
 const { autoUpdater } = require('electron-updater')
 const net = require('net')
 const os = require('os')
@@ -168,6 +168,52 @@ function readSavedSlug() {
     return typeof slug === 'string' && slug.trim() ? slug.trim() : null
   } catch {
     return null
+  }
+}
+
+// ── Day-close backup folder ───────────────────────────────────────────────────
+// Picked by the owner in Settings → Database with the native folder dialog;
+// the page only ever hands over a file name and the (encrypted) bytes, never a path.
+const BACKUP_PREFS = path.join(app.getPath('userData'), 'clickgroup-backup.json')
+const BACKUP_NAME = /^clickgroup-[^\\/:*?"<>|\x00-\x1f]{1,80}\.cgbak$/
+const BACKUP_MAX_BYTES = 200 * 1024 * 1024
+
+function readBackupDir() {
+  try {
+    const dir = JSON.parse(fs.readFileSync(BACKUP_PREFS, 'utf8')).dir
+    return typeof dir === 'string' && path.isAbsolute(dir) ? dir : null
+  } catch {
+    return null
+  }
+}
+
+function writeBackupDir(dir) {
+  if (dir) fs.writeFileSync(BACKUP_PREFS, JSON.stringify({ dir }), 'utf8')
+  else fs.rmSync(BACKUP_PREFS, { force: true })
+}
+
+async function saveBackupFile(name, data) {
+  const dir = readBackupDir()
+  if (!dir) return { ok: false, code: 'no_folder' }
+  if (typeof name !== 'string' || !BACKUP_NAME.test(name) || name.includes('..')) {
+    return { ok: false, error: 'Bad file name' }
+  }
+  // Encrypted .cgbak bytes from the page (a Uint8Array arrives as one over IPC).
+  if (!(data instanceof Uint8Array) || data.byteLength === 0 || data.byteLength > BACKUP_MAX_BYTES) {
+    return { ok: false, error: 'Bad backup data' }
+  }
+  if (!fs.existsSync(dir)) {
+    return { ok: false, error: `Backup folder not found: ${dir} (is the USB stick plugged in?)` }
+  }
+  const file = path.join(dir, name)
+  const part = `${file}.part`
+  try {
+    await fs.promises.writeFile(part, Buffer.from(data.buffer, data.byteOffset, data.byteLength))
+    await fs.promises.rename(part, file)
+    return { ok: true, file }
+  } catch (e) {
+    await fs.promises.rm(part, { force: true }).catch(() => {})
+    return { ok: false, error: e.message }
   }
 }
 
@@ -664,6 +710,33 @@ app.whenReady().then(() => {
       sock.connect(port, ip)
     })
   })
+
+  // ── Day-close backups — Settings → Database / Daily Report ─────────────────
+  handle('backup:get-folder', async () => ({ dir: readBackupDir() }))
+
+  handle('backup:choose-folder', async () => {
+    const res = await dialog.showOpenDialog(mainWindow, {
+      title: 'Where should backups be saved? (a USB stick or another drive is safest)',
+      defaultPath: readBackupDir() || app.getPath('documents'),
+      properties: ['openDirectory', 'createDirectory'],
+    })
+    if (res.canceled || !res.filePaths[0]) return { ok: false, canceled: true }
+    try {
+      writeBackupDir(res.filePaths[0])
+      return { ok: true, dir: res.filePaths[0] }
+    } catch (e) {
+      return { ok: false, error: e.message }
+    }
+  })
+
+  handle('backup:clear-folder', async () => {
+    try {
+      writeBackupDir(null)
+    } catch {}
+    return { ok: true }
+  })
+
+  handle('backup:save', async (_, { name, data } = {}) => saveBackupFile(name, data))
 
   // ── Update IPC — driven by the Advanced settings page ──────────────────────
   handle('updates:getVersion', async () => app.getVersion())
