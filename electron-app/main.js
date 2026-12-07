@@ -173,9 +173,9 @@ function readSavedSlug() {
 
 // ── Day-close backup folder ───────────────────────────────────────────────────
 // Picked by the owner in Settings → Database with the native folder dialog;
-// the page only ever hands over a file name and the text, never a path.
+// the page only ever hands over a file name and the (encrypted) bytes, never a path.
 const BACKUP_PREFS = path.join(app.getPath('userData'), 'clickgroup-backup.json')
-const BACKUP_NAME = /^clickgroup-[^\\/:*?"<>|\x00-\x1f]{1,80}\.json$/
+const BACKUP_NAME = /^clickgroup-[^\\/:*?"<>|\x00-\x1f]{1,80}\.cgbak$/
 const BACKUP_MAX_BYTES = 200 * 1024 * 1024
 
 function readBackupDir() {
@@ -192,14 +192,15 @@ function writeBackupDir(dir) {
   else fs.rmSync(BACKUP_PREFS, { force: true })
 }
 
-async function saveBackupFile(name, text) {
+async function saveBackupFile(name, data) {
   const dir = readBackupDir()
   if (!dir) return { ok: false, code: 'no_folder' }
   if (typeof name !== 'string' || !BACKUP_NAME.test(name) || name.includes('..')) {
     return { ok: false, error: 'Bad file name' }
   }
-  if (typeof text !== 'string' || Buffer.byteLength(text, 'utf8') > BACKUP_MAX_BYTES) {
-    return { ok: false, error: 'Backup is too large' }
+  // Encrypted .cgbak bytes from the page (a Uint8Array arrives as one over IPC).
+  if (!(data instanceof Uint8Array) || data.byteLength === 0 || data.byteLength > BACKUP_MAX_BYTES) {
+    return { ok: false, error: 'Bad backup data' }
   }
   if (!fs.existsSync(dir)) {
     return { ok: false, error: `Backup folder not found: ${dir} (is the USB stick plugged in?)` }
@@ -207,7 +208,7 @@ async function saveBackupFile(name, text) {
   const file = path.join(dir, name)
   const part = `${file}.part`
   try {
-    await fs.promises.writeFile(part, text, 'utf8')
+    await fs.promises.writeFile(part, Buffer.from(data.buffer, data.byteOffset, data.byteLength))
     await fs.promises.rename(part, file)
     return { ok: true, file }
   } catch (e) {
@@ -735,7 +736,7 @@ app.whenReady().then(() => {
     return { ok: true }
   })
 
-  handle('backup:save', async (_, { name, text } = {}) => saveBackupFile(name, text))
+  handle('backup:save', async (_, { name, data } = {}) => saveBackupFile(name, data))
 
   // ── Update IPC — driven by the Advanced settings page ──────────────────────
   handle('updates:getVersion', async () => app.getVersion())

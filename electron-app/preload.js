@@ -20,12 +20,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.invoke('print-windows-printer', { base64Bytes, printerName }),
 
   // Day-close backups: the folder is picked with the native dialog and kept by
-  // the app; the page only passes a file name and the file's text.
+  // the app; the page only passes a file name and the file's (encrypted) bytes.
   backup: {
     getFolder: () => ipcRenderer.invoke('backup:get-folder'),
     chooseFolder: () => ipcRenderer.invoke('backup:choose-folder'),
     clearFolder: () => ipcRenderer.invoke('backup:clear-folder'),
-    save: (name, text) => ipcRenderer.invoke('backup:save', { name, text }),
+    save: (name, data) => ipcRenderer.invoke('backup:save', { name, data }),
   },
 
   // In-app updates (electron-updater) — driven by Settings → Advanced

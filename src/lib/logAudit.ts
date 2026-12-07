@@ -17,6 +17,7 @@ export type AuditAction =
   | 'pay_later'
   // End of the business day (backup file saved on the device)
   | 'close_day'
+  | 'restore_backup'
   // KDS
   | 'kds_cooking'
   | 'kds_ready'

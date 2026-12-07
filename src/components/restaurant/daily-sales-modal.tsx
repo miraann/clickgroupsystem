@@ -37,6 +37,23 @@ interface InvoiceRow {
 
 interface ExpenseRow { id: string; amount: number }
 
+// GET /api/restaurant/close-day — shown before the day is closed
+interface CloseInfo {
+  open_orders: number
+  open_tables: number
+  backup_password_set: boolean | null
+  edition: 'online' | 'offline'
+}
+// POST /api/restaurant/close-day
+interface CloseResult {
+  mode?: 'file' | 'local'
+  data?: string
+  file?: string
+  uploaded?: boolean | null
+  summary?: { open_orders?: number; open_tables?: number }
+  error?: string
+}
+
 interface Props {
   restaurantId: string
   restaurantName?: string
@@ -114,7 +131,8 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
   // Close day & backup
   const { can } = usePermissions()
   const canCloseDay = can('dashboard.btn_close_day')
-  const [closeStep, setCloseStep]     = useState<'idle' | 'confirm' | 'working' | 'done' | 'error'>('idle')
+  const [closeStep, setCloseStep]     = useState<'idle' | 'checking' | 'confirm' | 'working' | 'done' | 'error'>('idle')
+  const [closeInfo, setCloseInfo]     = useState<CloseInfo | null>(null)
   const [closeFolder, setCloseFolder] = useState<string | null>(null)
   const [closeMsg, setCloseMsg]       = useState('')
   const [closeNote, setCloseNote]     = useState('')
@@ -361,13 +379,28 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
   const openCloseDay = async () => {
     setCloseMsg('')
     setCloseNote('')
-    setCloseFolder(backupMode() === 'download' ? null : await getBackupFolder().catch(() => null))
-    setCloseStep('confirm')
+    setCloseInfo(null)
+    setCloseStep('checking')
+    try {
+      const [res, folder] = await Promise.all([
+        fetch('/api/restaurant/close-day', { cache: 'no-store' }),
+        backupMode() === 'download' ? Promise.resolve(null) : getBackupFolder().catch(() => null),
+      ])
+      const info = (await res.json().catch(() => null)) as CloseInfo | null
+      if (!res.ok || !info) throw new Error((info as { error?: string } | null)?.error ?? `HTTP ${res.status}`)
+      setCloseInfo(info)
+      setCloseFolder(folder)
+      setCloseStep('confirm')
+    } catch (e) {
+      setCloseMsg(t.dsr_close_day_failed.replace('{msg}', e instanceof Error ? e.message : String(e)))
+      setCloseStep('error')
+    }
   }
 
   const handleCloseDay = async () => {
+    const local = closeInfo?.edition === 'offline'
     // Ask for folder access first: the browser only allows its prompt right after a click.
-    if (!(await ensureBackupFolderAccess().catch(() => false))) {
+    if (!local && !(await ensureBackupFolderAccess().catch(() => false))) {
       setCloseMsg(t.dsr_close_day_denied)
       setCloseStep('error')
       return
@@ -380,15 +413,22 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ businessDate: businessDateIso, from: start.toISOString(), to: end.toISOString() }),
       })
-      const text = await res.text()
-      let json: { error?: string; summary?: { open_orders?: number } } | null = null
-      try { json = JSON.parse(text) } catch { /* not JSON */ }
+      const json = (await res.json().catch(() => null)) as CloseResult | null
       if (!res.ok || !json) throw new Error(json?.error ?? `HTTP ${res.status}`)
 
-      const where = await saveBackupFile(backupFileName(restaurantName, restaurantId, businessDateIso), text)
+      const notes: string[] = []
+      if (json.mode === 'local') {
+        setCloseMsg(t.dsr_close_day_local_done.replace('{file}', json.file ?? ''))
+        if (json.uploaded) notes.push(t.dsr_close_day_uploaded)
+      } else {
+        const bytes = Uint8Array.from(atob(json.data ?? ''), c => c.charCodeAt(0))
+        const where = await saveBackupFile(backupFileName(restaurantName, restaurantId, businessDateIso), bytes)
+        setCloseMsg(t.dsr_close_day_done.replace('{file}', where))
+        notes.push(t.dsr_close_day_encrypted)
+      }
       const open = json.summary?.open_orders ?? 0
-      setCloseMsg(t.dsr_close_day_done.replace('{file}', where))
-      setCloseNote(open > 0 ? t.dsr_close_day_open_orders.replace('{n}', String(open)) : '')
+      if (open > 0) notes.push(t.dsr_close_day_open_orders.replace('{n}', String(open)))
+      setCloseNote(notes.join(' '))
       setCloseStep('done')
     } catch (e) {
       setCloseMsg(t.dsr_close_day_failed.replace('{msg}', e instanceof Error ? e.message : String(e)))
@@ -607,10 +647,29 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
                   </button>
                 )}
 
-                {closeStep === 'confirm' && (
+                {closeStep === 'checking' && (
+                  <div className="flex items-center justify-center gap-2 py-2.5 text-sm font-semibold text-indigo-700">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    {t.dsr_checking}
+                  </div>
+                )}
+
+                {closeStep === 'confirm' && closeInfo && (
                   <>
                     <p className="text-sm font-bold text-gray-900">{t.dsr_close_day_title}</p>
-                    {closeFolder ? (
+                    {closeInfo.open_tables > 0 && (
+                      <p className="flex items-start gap-1.5 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-300 rounded-lg px-2.5 py-1.5">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-px" />
+                        {t.dsr_close_day_open_tables.replace('{n}', String(closeInfo.open_tables))}
+                      </p>
+                    )}
+                    {closeInfo.edition === 'offline' ? (
+                      <p className="text-xs text-gray-600">{t.dsr_close_day_local_body}</p>
+                    ) : closeInfo.backup_password_set === false ? (
+                      <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5">
+                        {t.dsr_close_day_need_password}
+                      </p>
+                    ) : closeFolder ? (
                       <>
                         <p className="text-xs text-gray-600">
                           {t.dsr_close_day_body.replace('{restaurant}', restaurantName ?? '').replace('{date}', numericDate)}
@@ -634,7 +693,8 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
                       </button>
                       <button
                         onClick={handleCloseDay}
-                        className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-500 transition-all"
+                        disabled={closeInfo.edition === 'online' && closeInfo.backup_password_set === false}
+                        className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-500 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         <Moon className="w-4 h-4" />
                         {t.dsr_close_day_confirm}

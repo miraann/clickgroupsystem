@@ -13,7 +13,7 @@ interface DesktopBackupApi {
   getFolder: () => Promise<{ dir: string | null }>
   chooseFolder: () => Promise<{ ok: boolean; dir?: string; canceled?: boolean; error?: string }>
   clearFolder: () => Promise<{ ok: boolean }>
-  save: (name: string, text: string) => Promise<{ ok: boolean; file?: string; code?: string; error?: string }>
+  save: (name: string, data: Uint8Array) => Promise<{ ok: boolean; file?: string; code?: string; error?: string }>
 }
 
 type PermissionMode = { mode: 'readwrite' }
@@ -122,8 +122,8 @@ export async function ensureBackupFolderAccess(): Promise<boolean> {
   return (await handle.requestPermission(opts)) === 'granted'
 }
 
-function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+function download(name: string, data: Uint8Array) {
+  const url = URL.createObjectURL(new Blob([data as BlobPart], { type: 'application/octet-stream' }))
   const a = document.createElement('a')
   a.href = url
   a.download = name
@@ -134,10 +134,10 @@ function download(name: string, text: string) {
 }
 
 /** Save the file to the chosen folder (or download it). Returns where it went, for showing. */
-export async function saveBackupFile(name: string, text: string): Promise<string> {
+export async function saveBackupFile(name: string, data: Uint8Array): Promise<string> {
   const mode = backupMode()
   if (mode === 'desktop') {
-    const r = await desktopApi()!.save(name, text)
+    const r = await desktopApi()!.save(name, data)
     if (r.ok && r.file) return r.file
     if (r.code !== 'no_folder') throw new Error(r.error || 'Could not save the backup')
   } else if (mode === 'browser') {
@@ -145,16 +145,16 @@ export async function saveBackupFile(name: string, text: string): Promise<string
     if (handle) {
       const file = await handle.getFileHandle(name, { create: true })
       const out = await file.createWritable()
-      await out.write(text)
+      await out.write(data as BufferSource)
       await out.close()
       return `${handle.name}/${name}`
     }
   }
-  download(name, text)
+  download(name, data)
   return name
 }
 
-/** "clickgroup-<restaurant>-<YYYY-MM-DD>.json", safe as a Windows / Android file name. */
+/** "clickgroup-<restaurant>-<YYYY-MM-DD>.cgbak" (encrypted), safe as a Windows / Android file name. */
 export function backupFileName(restaurantName: string | undefined, restaurantId: string, businessDate: string) {
   const base =
     (restaurantName ?? '')
@@ -163,5 +163,5 @@ export function backupFileName(restaurantName: string | undefined, restaurantId:
       .replace(/\s+/g, '-')
       .replace(/\.+$/, '')
       .slice(0, 40) || restaurantId.slice(0, 8)
-  return `clickgroup-${base}-${businessDate}.json`
+  return `clickgroup-${base}-${businessDate}.cgbak`
 }
