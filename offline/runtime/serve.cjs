@@ -62,6 +62,7 @@ async function handle(m) {
         return await backup.restore(cfg, m.file)
       } finally {
         backend = await startBackend({ cfg, log })
+        backend.control.setBackup(o => queue(() => backup.backupNow(cfg, o)))
       }
     }
     case 'stop':
@@ -94,6 +95,7 @@ process.on('disconnect', () =>
 ;(async () => {
   try {
     backend = await startBackend({ cfg, log })
+    backend.control.setBackup(o => queue(() => backup.backupNow(cfg, o)))
     send({ type: 'ready', dataDir: cfg.dataDir, ports: cfg.ports })
   } catch (e) {
     send({ type: 'fatal', message: e.message, logDir: cfg.logDir })

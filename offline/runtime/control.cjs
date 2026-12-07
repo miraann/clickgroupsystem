@@ -10,6 +10,9 @@
 //                  sales there whenever there is internet
 //   POST disconnect { password } → stop sending sales (until connect)
 //   POST check-in  ask the online system now for this PC's latest licence code
+//   POST backup    { tag } Close Day on the daily report: a full database backup
+//                  now, then the sales upload when sync is on. Only the app
+//                  server on this PC (service key over loopback) may ask.
 // It also decides what the app may do before activation or after the licence
 // has run out (gate()).
 const crypto = require('node:crypto')
@@ -73,6 +76,8 @@ function createControl({ cfg, pool, log = console.log, autoLicense = null }) {
   let cache = null
   let uploadNow = null // set by startBackend once the uploader runs
   let checkInNow = null // likewise, the heartbeat
+  let backupNow = null // set by serve.cjs (queued with restores); dev falls back to a direct dump
+  let backupRunning = null
   let loadedAt = 0
 
   const getState = async key =>
@@ -464,6 +469,35 @@ function createControl({ cfg, pool, log = console.log, autoLicense = null }) {
     sendJson(res, 200, await status(isLoopback(req)))
   }
 
+  /**
+   * Close Day: the whole database to the backups folder, then the sales to
+   * the online system if this PC is linked. A second click while one runs
+   * waits for that one instead of starting another dump.
+   */
+  async function closeDayBackup(tag) {
+    if (!backupRunning) {
+      backupRunning = (async () => {
+        const run = backupNow ?? (o => require('./backup.cjs').backupNow(cfg, o))
+        const r = await run({ tag })
+        log(`[backup] ${tag}: saved ${path.basename(r.file)} (${Math.round(r.size / 1024)} kB)`)
+        let uploaded = null
+        if (uploadNow && (await syncEnabled())) {
+          // Don't hold the till up when the internet is slow: the regular
+          // upload carries on in the background either way.
+          const done = await Promise.race([
+            uploadNow().then(() => true),
+            new Promise(resolve => setTimeout(() => resolve(false), 20000).unref()),
+          ])
+          uploaded = done ? !(await getState('sync'))?.lastError : null
+        }
+        return { file: path.basename(r.file), dir: path.dirname(r.file), size: r.size, uploaded }
+      })().finally(() => {
+        backupRunning = null
+      })
+    }
+    return backupRunning
+  }
+
   /** Names this PC answers to: what the app window and the tablets type. */
   const myHosts = () => ['127.0.0.1', 'localhost', '::1', os.hostname().toLowerCase(), ...lanAddresses()]
   // Setting the PC up loads a whole restaurant: only from the PC itself.
@@ -494,6 +528,12 @@ function createControl({ cfg, pool, log = console.log, autoLicense = null }) {
         uploadAsks.push(Date.now())
         if (uploadNow) await uploadNow()
         return sendJson(res, 200, await status(local))
+      }
+      if (path === 'backup' && req.method === 'POST') {
+        if (!local || verify(bearer(req), cfg.secrets.jwtSecret)?.role !== 'service_role')
+          return sendJson(res, 403, { error: 'Not allowed.' })
+        const { tag } = await readJson(req)
+        return sendJson(res, 200, await closeDayBackup(tag === 'close-day' ? 'close-day' : 'manual'))
       }
       if (path === 'check-in' && req.method === 'POST') {
         checkInAsks = checkInAsks.filter(t => Date.now() - t < 60000)
@@ -558,6 +598,9 @@ function createControl({ cfg, pool, log = console.log, autoLicense = null }) {
     },
     setHeartbeat: fn => {
       checkInNow = fn
+    },
+    setBackup: fn => {
+      backupNow = fn
     },
   }
 }

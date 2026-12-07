@@ -155,6 +155,7 @@ const PERMISSION_TREE: PermNode[] = [
         label: 'Header Buttons',
         children: [
           { key: 'dashboard.btn_reports', label: 'Reports ($)' },
+          { key: 'dashboard.btn_close_day', label: 'Close Day & Backup' },
           { key: 'dashboard.btn_audit_log', label: 'Audit Log' },
           { key: 'dashboard.btn_staff', label: 'Staff' },
           { key: 'dashboard.btn_waiter', label: 'Waiter Calls' },
@@ -323,6 +324,7 @@ const PERM_L10N: Record<string, { ku: string; ar: string }> = {
   'dashboard.access': { ku: 'دەستگەیشتن بە پەڕەی داشبۆرد', ar: 'الوصول إلى صفحة لوحة التحكم' },
   'dashboard.header_buttons': { ku: 'دوگمەکانی سەرەوە', ar: 'أزرار الرأس' },
   'dashboard.btn_reports': { ku: 'ڕاپۆرتەکان ($)', ar: 'التقارير ($)' },
+  'dashboard.btn_close_day': { ku: 'داخستنی ڕۆژ و باکئەپ', ar: 'إغلاق اليوم والنسخ الاحتياطي' },
   'dashboard.btn_audit_log': { ku: 'لۆگی چاودێری', ar: 'سجل التدقيق' },
   'dashboard.btn_staff': { ku: 'ستاف', ar: 'الموظفون' },
   'dashboard.btn_waiter': { ku: 'بانگی گارسۆن', ar: 'نداءات النادل' },
@@ -451,6 +453,7 @@ const PERM_MODULE_MAP: Record<string, string | null> = {
   'dashboard.cfd_order': null,
   'dashboard.header_buttons': null,
   'dashboard.btn_reports': null,
+  'dashboard.btn_close_day': null,
   'dashboard.btn_audit_log': null,
   'dashboard.btn_staff': null,
   'dashboard.btn_waiter': null,

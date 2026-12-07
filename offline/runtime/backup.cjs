@@ -1,12 +1,13 @@
 // Backups of the restaurant's data: the whole database as one pg_dump file
 // (custom format) plus a mirror of the uploaded pictures, kept in
-// <dataDir>/backups (or a folder the owner picks), newest 14 kept.
+// <dataDir>/backups (or a folder the owner picks), newest 30 kept.
 const fs = require('node:fs')
 const path = require('node:path')
 const { spawn } = require('node:child_process')
 const { psql } = require('./postgres.cjs')
 
-const KEEP = 14
+// A month of Close Day backups, plus the automatic daily ones and safety copies.
+const KEEP = 30
 const NAME = /^clickgroup-(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2})(-[a-z-]+)?\.dump$/
 
 const tool = (cfg, name) => path.join(cfg.pgBin, process.platform === 'win32' ? `${name}.exe` : name)
