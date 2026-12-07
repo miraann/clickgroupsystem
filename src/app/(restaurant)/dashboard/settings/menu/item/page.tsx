@@ -32,8 +32,8 @@ import { useMenuCategories } from '@/hooks/useMenuCategories'
 import { useMenuItems } from '@/hooks/useMenuItems'
 import { useMenuModifiers } from '@/hooks/useMenuModifiers'
 import { storedFileUrl } from '@/lib/edition'
-import { useLanguage } from '@/lib/i18n/LanguageContext'
 import { itemName } from '@/lib/i18n/itemName'
+import { useLanguage } from '@/lib/i18n/LanguageContext'
 import { logAudit } from '@/lib/logAudit'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
@@ -113,7 +113,7 @@ export default function ItemPage() {
 
   const error = null
   const categories = swrCats ?? []
-  const modifiers = (swrMods ?? []).map(m => ({ id: m.id, name: m.name, required: m.required }))
+  const modifiers = (swrMods ?? []).map(m => ({ id: m.id, name: itemName(m, lang), required: m.required }))
   const items = (swrItems?.items ?? []) as Item[]
   const itemModMap = swrItems?.modMap ?? new Map<string, string[]>()
   const invItems = (swrInv?.items ?? [])

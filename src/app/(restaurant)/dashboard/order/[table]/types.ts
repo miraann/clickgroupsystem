@@ -39,10 +39,12 @@ export interface DraftEntry {
 export interface ModifierGroup {
   id: string
   name: string
+  name_en?: string | null
+  name_ar?: string | null
   required: boolean
   min_select: number
   max_select: number
-  options: { id: string; name: string; price: number }[]
+  options: { id: string; name: string; name_en?: string | null; name_ar?: string | null; price: number }[]
 }
 
 export interface DbOrderItem {

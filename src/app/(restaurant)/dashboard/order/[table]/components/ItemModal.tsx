@@ -2,8 +2,8 @@
 import { X, Minus, Plus, Send, Loader2 } from 'lucide-react'
 import Image from 'next/image'
 import { useState, useEffect } from 'react'
-import { useLanguage } from '@/lib/i18n/LanguageContext'
 import { itemName } from '@/lib/i18n/itemName'
+import { useLanguage } from '@/lib/i18n/LanguageContext'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 import type { DbMenuItem, KitchenNote, DraftEntry, ModifierGroup } from '../types'
@@ -39,7 +39,9 @@ export function ItemModal({
   useEffect(() => {
     supabase
       .from('menu_item_modifiers')
-      .select('menu_modifiers(id,name,required,min_select,max_select,modifier_options(id,name,price,sort_order))')
+      .select(
+        'menu_modifiers(id,name,name_en,name_ar,required,min_select,max_select,modifier_options(id,name,name_en,name_ar,price,sort_order))',
+      )
       .eq('item_id', item.id)
       .then(({ data }) => {
         if (data) {
@@ -49,6 +51,8 @@ export function ItemModal({
             .map((mod: any) => ({
               id: mod.id,
               name: mod.name,
+              name_en: mod.name_en,
+              name_ar: mod.name_ar,
               required: mod.required,
               min_select: mod.min_select,
               max_select: mod.max_select,
@@ -191,7 +195,9 @@ export function ItemModal({
             modGroups.map(group => (
               <div key={group.id}>
                 <div className="flex items-center gap-2 mb-2.5">
-                  <p className="text-xs text-white/40 font-semibold uppercase tracking-wider">{group.name}</p>
+                  <p className="text-xs text-white/40 font-semibold uppercase tracking-wider">
+                    {itemName(group, lang)}
+                  </p>
                   {group.required && (
                     <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-rose-500/15 text-rose-400 border border-rose-500/20">
                       {tr.mod_required}
@@ -215,7 +221,7 @@ export function ItemModal({
                             : 'bg-white/5 border-white/10 text-white/55 hover:bg-white/8',
                         )}
                       >
-                        <span className="font-medium truncate">{opt.name}</span>
+                        <span className="font-medium truncate">{itemName(opt, lang)}</span>
                         {opt.price > 0 && (
                           <span
                             className={cn(
