@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/client'
 import { getStaffHome } from '@/lib/permissions/staffHome'
 import { getRuntime, CASHIER_APK_URL } from '@/lib/appUpdate'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
+import { LOGIN_ERROR, loginErrorText } from '@/lib/loginErrors'
 
 const supabase = createClient()
 
@@ -50,6 +51,7 @@ export default function POSLoginPage() {
   const [status, setStatus] = useState<'idle' | 'checking' | 'success' | 'error'>('idle')
   const [shake, setShake]   = useState(false)
   const [suspended, setSuspended] = useState(false)
+  const [errMsg, setErrMsg] = useState<string | null>(null)
   // Is this browser one of the restaurant's devices? ('checking' still shows the keypad.)
   const [device, setDevice] = useState<'checking' | 'ok' | 'missing' | 'setup_failed'>('checking')
   const [time, setTime]     = useState<Date | null>(null)
@@ -131,20 +133,35 @@ export default function POSLoginPage() {
   const checkPin = useCallback(async (enteredPin: string) => {
     if (enteredPin.length !== 6 || !slug) return
     setStatus('checking')
+    setErrMsg(null)
 
-    const res = await fetch('/api/pos/login', {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ slug, pin: enteredPin }),
-    })
+    // A wrong PIN shows the short "Incorrect PIN" line; anything else (too
+    // many tries, no connection, server trouble) keeps its own message until
+    // the next key press.
+    const fail = (msg: string | null) => {
+      setErrMsg(msg)
+      setStatus('error')
+      setShake(true)
+      setTimeout(() => { setPin(''); setStatus('idle'); setShake(false) }, 700)
+    }
+
+    let res: Response
+    try {
+      res = await fetch('/api/pos/login', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ slug, pin: enteredPin }),
+      })
+    } catch {
+      fail(loginErrorText(t, null, 0))
+      return
+    }
 
     if (!res.ok) {
       const body = await res.json().catch(() => null)
       setSuspended(body?.code === 'restaurant_suspended')
       if (body?.code === 'device_not_set_up') { setPin(''); setStatus('idle'); setDevice('missing'); return }
-      setStatus('error')
-      setShake(true)
-      setTimeout(() => { setPin(''); setStatus('idle'); setShake(false) }, 700)
+      fail(body?.code === LOGIN_ERROR.wrongPin || body?.code === 'restaurant_suspended' ? null : loginErrorText(t, body, res.status))
       return
     }
 
@@ -182,10 +199,11 @@ export default function POSLoginPage() {
 
     setStatus('success')
     setTimeout(() => router.push(nextDest ?? getStaffHome(staff.permissions ?? {}, restaurant.menu_slug ?? slug)), 350)
-  }, [slug, router, nextDest])
+  }, [slug, router, nextDest, t])
 
   const handleKey = useCallback((key: Key) => {
     if (status === 'checking' || status === 'success') return
+    setErrMsg(null)
     if (key === 'del') { setPin(p => p.slice(0, -1)); setStatus('idle'); return }
     if (key === 'clr') { setPin(''); setStatus('idle'); return }
     if (pin.length >= 6) return
@@ -298,21 +316,24 @@ export default function POSLoginPage() {
         )}
 
         {/* Status message */}
-        <div className="text-center h-6 mb-6">
+        <div className="text-center min-h-6 mb-6">
           {status === 'success' && (
             <p className="text-sm text-emerald-400 font-medium flex items-center justify-center gap-1.5">
               <CheckCircle2 className="w-4 h-4" /> {t.pl_welcome}
             </p>
           )}
-          {status === 'error' && !suspended && (
+          {status === 'error' && !suspended && !errMsg && (
             <p className="text-sm text-rose-400 font-medium">{t.pl_incorrect}</p>
+          )}
+          {errMsg && !suspended && (status === 'error' || status === 'idle') && (
+            <p className="text-sm text-rose-400 font-medium leading-snug px-4">{errMsg}</p>
           )}
           {status === 'checking' && (
             <p className="text-sm text-amber-400/70 font-medium flex items-center justify-center gap-1.5">
               <Loader2 className="w-3.5 h-3.5 animate-spin" /> {t.pl_verifying}
             </p>
           )}
-          {status === 'idle' && pin.length === 0 && (
+          {status === 'idle' && pin.length === 0 && !errMsg && (
             <p className="text-sm text-white/20">{t.pl_tap_numbers}</p>
           )}
         </div>

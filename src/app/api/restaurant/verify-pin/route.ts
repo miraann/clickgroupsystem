@@ -7,6 +7,7 @@ import { verifyPendingToken, RESTAURANT_PENDING_COOKIE } from '@/lib/session'
 import { verifySecret } from '@/lib/crypto'
 import { startPosSession } from '@/lib/posSession.server'
 import { isUsableStatus, suspendedResponse } from '@/lib/restaurantStatus'
+import { LOGIN_ERROR } from '@/lib/loginErrors'
 
 function serviceClient() {
   return createClient(
@@ -18,29 +19,29 @@ function serviceClient() {
 
 export async function POST(req: NextRequest) {
   if (!(await rateLimit(req, 'restaurant/verify-pin', 5, 60_000))) {
-    return NextResponse.json({ error: 'Too many attempts. Try again later.' }, { status: 429 })
+    return NextResponse.json({ error: 'Too many attempts. Try again later.', code: LOGIN_ERROR.rateLimited }, { status: 429 })
   }
 
   try {
     const pendingCookie = req.cookies.get(RESTAURANT_PENDING_COOKIE)?.value
     if (!pendingCookie) {
-      return NextResponse.json({ error: 'Session expired. Please log in again.' }, { status: 401 })
+      return NextResponse.json({ error: 'Session expired. Please log in again.', code: LOGIN_ERROR.sessionExpired }, { status: 401 })
     }
 
     const rid = await verifyPendingToken(pendingCookie)
     if (!rid) {
-      return NextResponse.json({ error: 'Session expired. Please log in again.' }, { status: 401 })
+      return NextResponse.json({ error: 'Session expired. Please log in again.', code: LOGIN_ERROR.sessionExpired }, { status: 401 })
     }
 
     // Wrong owner PINs are counted per restaurant, whatever IP they come from.
     const failKey = `verify-pin:${rid}`
     if (await tooManyFailures(failKey, 10, 10 * 60_000)) {
-      return NextResponse.json({ error: 'Too many attempts. Try again later.' }, { status: 429 })
+      return NextResponse.json({ error: 'Too many attempts. Try again later.', code: LOGIN_ERROR.rateLimited }, { status: 429 })
     }
 
     const { pin } = await req.json() as { pin?: string }
     if (!pin || !/^\d{4,8}$/.test(pin)) {
-      return NextResponse.json({ error: 'Invalid PIN.' }, { status: 400 })
+      return NextResponse.json({ error: 'Invalid PIN.', code: LOGIN_ERROR.wrongPin }, { status: 400 })
     }
 
     const supabase = serviceClient()
@@ -50,7 +51,7 @@ export async function POST(req: NextRequest) {
     ])
 
     if (!restaurant) {
-      return NextResponse.json({ error: 'Restaurant not found.' }, { status: 404 })
+      return NextResponse.json({ error: 'Restaurant not found.', code: LOGIN_ERROR.restaurantNotFound }, { status: 404 })
     }
     if (!isUsableStatus(restaurant.status as string)) return suspendedResponse()
 
@@ -59,12 +60,12 @@ export async function POST(req: NextRequest) {
     // tenant-writable, so honouring it would let any staff set the owner PIN.
     const pinHash = secretRow?.owner_pin_hash as string | undefined
     if (!pinHash) {
-      return NextResponse.json({ error: 'No PIN configured. Ask your seller administrator to set an owner PIN.' }, { status: 403 })
+      return NextResponse.json({ error: 'No PIN configured. Ask your seller administrator to set an owner PIN.', code: LOGIN_ERROR.noOwnerPin }, { status: 403 })
     }
 
     if (!(await verifySecret(pin, pinHash))) {
       await recordFailure(failKey, 10 * 60_000)
-      return NextResponse.json({ error: 'Incorrect PIN.' }, { status: 401 })
+      return NextResponse.json({ error: 'Incorrect PIN.', code: LOGIN_ERROR.wrongPin }, { status: 401 })
     }
 
     const res = NextResponse.json({
@@ -80,7 +81,7 @@ export async function POST(req: NextRequest) {
     // + the signed __pos_restaurant cookie.
     const existing = await devicePassFor(req, restaurant.id)
     if (!(await startPosSession(req, res, { restaurantId: restaurant.id, kind: 'owner', deviceId: existing?.did }))) {
-      return NextResponse.json({ error: 'Sign-in is not available right now. Please try again.' }, { status: 503 })
+      return NextResponse.json({ error: 'Sign-in is not available right now. Please try again.', code: LOGIN_ERROR.unavailable }, { status: 503 })
     }
 
     // Clear the pending cookie
@@ -95,6 +96,6 @@ export async function POST(req: NextRequest) {
     if (!IS_OFFLINE_EDITION) await setDevicePass(res, restaurant.id, existing?.did)
     return res
   } catch {
-    return NextResponse.json({ error: 'Internal error.' }, { status: 500 })
+    return NextResponse.json({ error: 'Internal error.', code: LOGIN_ERROR.serverError }, { status: 500 })
   }
 }

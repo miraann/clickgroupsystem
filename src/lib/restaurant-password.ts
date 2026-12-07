@@ -2,6 +2,7 @@ import 'server-only'
 import { serviceClient } from '@/lib/supabase/service'
 import { hashSecret, verifySecret, isLegacyPlaintext } from '@/lib/crypto'
 import { isUsableStatus, RESTAURANT_SUSPENDED } from '@/lib/restaurantStatus'
+import { LOGIN_ERROR } from '@/lib/loginErrors'
 
 export interface PasswordCheckOk {
   ok: true
@@ -34,7 +35,7 @@ export async function checkRestaurantPassword(
     .maybeSingle()
 
   if (!restaurant) {
-    return { ok: false, status: 401, error: 'Incorrect email or password.' }
+    return { ok: false, status: 401, error: 'Incorrect email or password.', code: LOGIN_ERROR.badCredentials }
   }
 
   const { data: secretRow } = await sb
@@ -45,11 +46,11 @@ export async function checkRestaurantPassword(
 
   const stored = secretRow?.password_hash as string | undefined
   if (!stored) {
-    return { ok: false, status: 401, error: 'No password set. Contact support.' }
+    return { ok: false, status: 401, error: 'No password set. Contact support.', code: LOGIN_ERROR.noPassword }
   }
 
   if (!(await verifySecret(password, stored))) {
-    return { ok: false, status: 401, error: 'Incorrect email or password.' }
+    return { ok: false, status: 401, error: 'Incorrect email or password.', code: LOGIN_ERROR.badCredentials }
   }
 
   if (isLegacyPlaintext(stored)) {
