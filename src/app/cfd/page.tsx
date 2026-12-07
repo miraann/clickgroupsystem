@@ -3,6 +3,21 @@ import { Monitor, Eye, EyeOff, Loader2, ArrowRight } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState, useEffect } from 'react'
 import { useWakeLock } from '@/hooks/useWakeLock'
+import { getTranslations, type Lang } from '@/lib/i18n/translations'
+import { loginErrorText } from '@/lib/loginErrors'
+
+// This screen has no LanguageProvider: read the saved language the same way
+// (localStorage 'user_language', Kurdish by default) for the error texts.
+function savedLangTexts() {
+  let lang: Lang = 'ku'
+  try {
+    const saved = localStorage.getItem('user_language')
+    if (saved === 'en' || saved === 'ar' || saved === 'ku') lang = saved
+  } catch {
+    /* ignore */
+  }
+  return getTranslations(lang)
+}
 
 // One-time pairing screen for the CFD (Customer Facing Display) app.
 // The native shell always boots here (/cfd). Once a restaurant has been paired
@@ -56,14 +71,14 @@ export default function CFDPairing() {
       const data = await res.json().catch(() => ({}))
 
       if (!res.ok) {
-        setError(data.error ?? 'Login failed.')
+        setError(loginErrorText(savedLangTexts(), data, res.status))
         setLoading(false)
         return
       }
 
       const slug: string | undefined = data.restaurant?.menu_slug
       if (!slug) {
-        setError('This restaurant has no menu slug configured. Contact support.')
+        setError(savedLangTexts().le_not_set_up)
         setLoading(false)
         return
       }
@@ -71,7 +86,7 @@ export default function CFDPairing() {
       localStorage.setItem(SLUG_KEY, slug)
       router.replace(`/cfd/${slug}`)
     } catch {
-      setError('Network error. Check the connection and try again.')
+      setError(loginErrorText(savedLangTexts(), null, 0))
       setLoading(false)
     }
   }

@@ -1,26 +1,36 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { IS_OFFLINE_EDITION, SECURE_COOKIES } from '@/lib/edition'
 import { devicePassFor, setDevicePass } from '@/lib/devicePass'
+import { IS_OFFLINE_EDITION, SECURE_COOKIES } from '@/lib/edition'
+import { LOGIN_ERROR } from '@/lib/loginErrors'
 import { rateLimit, tooManyFailures, recordFailure } from '@/lib/rate-limit'
 import { checkRestaurantPassword } from '@/lib/restaurant-password'
 import { createPendingToken, RESTAURANT_PENDING_COOKIE } from '@/lib/session'
 
 export async function POST(req: NextRequest) {
   if (!(await rateLimit(req, 'restaurant/login', 10, 60_000))) {
-    return NextResponse.json({ error: 'Too many requests. Try again later.' }, { status: 429 })
+    return NextResponse.json(
+      { error: 'Too many requests. Try again later.', code: LOGIN_ERROR.rateLimited },
+      { status: 429 },
+    )
   }
 
   try {
     const { email, password } = (await req.json()) as { email?: string; password?: string }
 
     if (!email?.trim() || !password?.trim()) {
-      return NextResponse.json({ error: 'Email and password are required.' }, { status: 400 })
+      return NextResponse.json(
+        { error: 'Email and password are required.', code: LOGIN_ERROR.missingFields },
+        { status: 400 },
+      )
     }
 
     // Failed passwords are also counted per account, whatever IP they come from.
     const failKey = `restaurant/login:${email.trim().toLowerCase()}`
     if (await tooManyFailures(failKey, 10, 10 * 60_000)) {
-      return NextResponse.json({ error: 'Too many attempts. Try again later.' }, { status: 429 })
+      return NextResponse.json(
+        { error: 'Too many attempts. Try again later.', code: LOGIN_ERROR.rateLimited },
+        { status: 429 },
+      )
     }
 
     const check = await checkRestaurantPassword(email, password.trim())
@@ -52,6 +62,6 @@ export async function POST(req: NextRequest) {
     }
     return res
   } catch {
-    return NextResponse.json({ error: 'Internal error.' }, { status: 500 })
+    return NextResponse.json({ error: 'Internal error.', code: LOGIN_ERROR.serverError }, { status: 500 })
   }
 }
