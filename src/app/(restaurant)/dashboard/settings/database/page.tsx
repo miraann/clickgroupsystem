@@ -5,9 +5,10 @@ import {
   Database, Download, Upload, Trash2, ShieldAlert,
   Clock, HardDrive, FileJson, AlertTriangle, Check,
   Loader2, RefreshCw, Users, ShoppingCart,
-  UtensilsCrossed, CalendarDays, UserCheck, Package,
+  UtensilsCrossed, CalendarDays, UserCheck, Package, FolderOpen,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { backupMode, getBackupFolder, chooseBackupFolder, clearBackupFolder, type BackupMode } from '@/lib/backupFolder'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
 import { createClient } from '@/lib/supabase/client'
 import { useRestaurantSettings } from '@/hooks/useRestaurantSettings'
@@ -57,6 +58,42 @@ export default function DatabasePage() {
 
   // Export
   const [exporting, setExporting] = useState(false)
+
+  // Backup folder on this device (used by Daily Report → Close Day & Backup)
+  const [folderMode, setFolderMode]   = useState<BackupMode | null>(null) // null until checked on this device
+  const [folderLabel, setFolderLabel] = useState<string | null>(null)
+  const [folderBusy, setFolderBusy]   = useState(false)
+  const [folderMsg, setFolderMsg]     = useState<{ ok: boolean; text: string } | null>(null)
+
+  useEffect(() => {
+    getBackupFolder()
+      .catch(() => null)
+      .then(label => {
+        setFolderMode(backupMode())
+        setFolderLabel(label)
+      })
+  }, [])
+
+  const handleChooseFolder = async () => {
+    setFolderBusy(true)
+    setFolderMsg(null)
+    try {
+      const label = await chooseBackupFolder()
+      if (label) {
+        setFolderLabel(label)
+        setFolderMsg({ ok: true, text: t.db_backup_folder_saved })
+      }
+    } catch (e) {
+      setFolderMsg({ ok: false, text: e instanceof Error ? e.message : String(e) })
+    }
+    setFolderBusy(false)
+  }
+
+  const handleClearFolder = async () => {
+    await clearBackupFolder()
+    setFolderLabel(null)
+    setFolderMsg(null)
+  }
 
   // Retention cleanup
   const [cleaning,     setCleaning]     = useState(false)
@@ -295,6 +332,66 @@ export default function DatabasePage() {
             {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
             {exporting ? t.db_exporting : t.db_download}
           </button>
+        </div>
+      </motion.div>
+
+      {/* Backup Folder (this device) */}
+      <motion.div variants={ITEM} className="rounded-2xl border border-white/10 bg-white/3 backdrop-blur-xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-white/8 flex items-center gap-3">
+          <FolderOpen className="w-4 h-4 text-emerald-400" />
+          <p className="text-sm font-semibold text-white">{t.db_backup_folder}</p>
+        </div>
+        <div className="px-5 py-4 space-y-3">
+          <p className="text-xs text-white/35">{t.db_backup_folder_desc}</p>
+
+          {folderMode === null ? null : folderMode === 'download' ? (
+            <p className="text-xs bg-amber-500/8 border border-amber-500/15 text-amber-400/80 px-3 py-2 rounded-lg">
+              {t.db_backup_folder_unsupported}
+            </p>
+          ) : (
+            <>
+              <div className="flex items-center gap-2">
+                <div
+                  dir="ltr"
+                  title={folderLabel ?? undefined}
+                  className={cn(
+                    'flex-1 min-w-0 px-3 py-2.5 rounded-xl border text-sm truncate font-mono',
+                    folderLabel ? 'bg-white/5 border-white/10 text-white/80' : 'bg-white/3 border-dashed border-white/12 text-white/35 font-sans',
+                  )}
+                >
+                  {folderLabel ?? t.db_backup_folder_none}
+                </div>
+                <button
+                  onClick={handleChooseFolder}
+                  disabled={folderBusy}
+                  className="shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-400 text-sm font-medium hover:bg-emerald-500/25 transition-all disabled:opacity-50 disabled:cursor-wait"
+                >
+                  {folderBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <FolderOpen className="w-4 h-4" />}
+                  {folderLabel ? t.db_backup_folder_change : t.db_backup_folder_choose}
+                </button>
+                {folderLabel && (
+                  <button
+                    onClick={handleClearFolder}
+                    className="shrink-0 px-3 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white/45 text-sm hover:text-rose-400 hover:border-rose-500/25 transition-all"
+                  >
+                    {t.db_backup_folder_clear}
+                  </button>
+                )}
+              </div>
+              {folderMode === 'browser' && <p className="text-[11px] text-white/30">{t.db_backup_folder_browser_note}</p>}
+            </>
+          )}
+
+          {folderMsg && (
+            <p
+              className={cn(
+                'text-xs px-3 py-2 rounded-lg border',
+                folderMsg.ok ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-rose-500/10 border-rose-500/20 text-rose-400',
+              )}
+            >
+              {folderMsg.text}
+            </p>
+          )}
         </div>
       </motion.div>
 
