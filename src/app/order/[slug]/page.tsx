@@ -37,7 +37,7 @@ const deliveryPrice = (m: { price: number; delivery_price: number | null }) => m
 interface KitchenNote { id: string; text: string }
 interface GuestSelectedOption { modifier_id: string; modifier_name: string; option_id: string; option_name: string; price: number }
 interface CartEntry  { qty: number; selectedOptions: GuestSelectedOption[]; noteIds: string[]; customNote: string }
-interface ModGroup { id: string; name: string; required: boolean; min_select: number; max_select: number; options: { id: string; name: string; price: number }[] }
+interface ModGroup { id: string; name: string; name_en?: string | null; name_ar?: string | null; required: boolean; min_select: number; max_select: number; options: { id: string; name: string; name_en?: string | null; name_ar?: string | null; price: number }[] }
 
 type TemplateId = 'classic' | 'dark' | 'warm' | 'bold' | 'elegant' | 'neon'
 
@@ -1791,7 +1791,7 @@ function DeliveryItemModal({ item, initial, kitchenNotes, supabase, formatPrice,
   onConfirm: (entry: CartEntry) => void
   onClose: () => void
 }) {
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
   const onAccent = textOnAccent(accent)
   const [local, setLocal] = useState<CartEntry>({ ...initial, selectedOptions: [...initial.selectedOptions], noteIds: [...initial.noteIds] })
   const [modGroups, setModGroups] = useState<ModGroup[]>([])
@@ -1800,14 +1800,14 @@ function DeliveryItemModal({ item, initial, kitchenNotes, supabase, formatPrice,
   useEffect(() => {
     supabase
       .from('menu_item_modifiers')
-      .select('menu_modifiers(id,name,required,min_select,max_select,modifier_options(id,name,price,sort_order))')
+      .select('menu_modifiers(id,name,name_en,name_ar,required,min_select,max_select,modifier_options(id,name,name_en,name_ar,price,sort_order))')
       .eq('item_id', item.id)
       .then(({ data }) => {
         if (data) {
           setModGroups((data as any[])
             .map(r => r.menu_modifiers).filter(Boolean)
             .map((m: any) => ({
-              id: m.id, name: m.name, required: m.required,
+              id: m.id, name: m.name, name_en: m.name_en, name_ar: m.name_ar, required: m.required,
               min_select: m.min_select, max_select: m.max_select,
               options: [...(m.modifier_options ?? [])].sort((a: any, b: any) => a.sort_order - b.sort_order),
             })))
@@ -1906,7 +1906,7 @@ function DeliveryItemModal({ item, initial, kitchenNotes, supabase, formatPrice,
             <div key={group.id} className="px-4 py-3">
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-sm font-bold text-gray-900">{group.name}</span>
+                  <span className="text-sm font-bold text-gray-900">{itemName(group, lang)}</span>
                   {group.required && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-red-100 text-red-500 font-bold">{t.gm_required}</span>}
                 </div>
                 <span className="text-xs text-gray-400">{group.max_select === 1 ? t.gm_choose_1 : `${t.gm_up_to} ${group.max_select}`}</span>
@@ -1922,7 +1922,7 @@ function DeliveryItemModal({ item, initial, kitchenNotes, supabase, formatPrice,
                         style={selected ? { borderColor: accent, background: accent } : undefined}>
                         {selected && <div className="w-1.5 h-1.5 rounded-full" style={{ background: onAccent }} />}
                       </div>
-                      <span className={`flex-1 text-sm font-medium text-left ${selected ? 'text-gray-900' : 'text-gray-700'}`}>{opt.name}</span>
+                      <span className={`flex-1 text-sm font-medium text-left ${selected ? 'text-gray-900' : 'text-gray-700'}`}>{itemName(opt, lang)}</span>
                       {opt.price > 0 && <span className={`text-xs font-bold tabular-nums ${selected ? '' : 'text-gray-400'}`} style={selected ? { color: accent } : undefined}>+{formatPrice(opt.price)}</span>}
                     </button>
                   )

@@ -82,7 +82,7 @@ export default function ItemPage() {
 
   const error      = null
   const categories = swrCats ?? []
-  const modifiers  = (swrMods  ?? []).map(m => ({ id: m.id, name: m.name, required: m.required }))
+  const modifiers  = (swrMods  ?? []).map(m => ({ id: m.id, name: itemName(m, lang), required: m.required }))
   const items      = (swrItems?.items ?? []) as Item[]
   const itemModMap = swrItems?.modMap ?? new Map<string, string[]>()
   const invItems   = (swrInv?.items ?? []).filter(i => i.active).map(i => ({ id: i.id, name: i.name, sku: i.sku, unit_id: i.unit_id }))
