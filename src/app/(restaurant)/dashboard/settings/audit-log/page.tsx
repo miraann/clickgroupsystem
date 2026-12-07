@@ -64,6 +64,16 @@ const ACTION_CFG: Record<string, { emoji: string; labelKey: string; color: strin
     labelKey: 'al_act_print_bill',
     color: 'bg-slate-400/20 text-slate-300 border-slate-400/25',
   },
+  close_day: {
+    emoji: '🌙',
+    labelKey: 'al_act_close_day',
+    color: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30',
+  },
+  restore_backup: {
+    emoji: '♻️',
+    labelKey: 'al_act_restore_backup',
+    color: 'bg-violet-500/20 text-violet-300 border-violet-500/30',
+  },
   transfer_item: { emoji: '🔀', labelKey: 'al_act_transfer', color: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30' },
   kds_cooking: {
     emoji: '🔥',
@@ -148,6 +158,7 @@ type TWords = {
   al_item_word: string
   al_settings_word: string
   al_record_word: string
+  al_invoices_word: string
   entityMap: Record<string, string>
 }
 function ent(tw: TWords, val: unknown): string {
@@ -184,6 +195,10 @@ function buildDetail(action: string, meta: Record<string, unknown>, tw: TWords):
     case 'print':
     case 'print_bill':
       return `${tw.al_printed} ${m.type ?? 'bill'}${m.table ? ` — ${tw.al_table} ${m.table}` : ''}`
+    case 'restore_backup':
+      return `${m.business_date ?? ''} — +${m.inserted ?? 0} / ~${m.updated ?? 0}${m.skipped ? ` / ✕${m.skipped}` : ''}`
+    case 'close_day':
+      return `${m.business_date ?? ''}${m.invoices !== undefined ? ` — ${m.invoices} ${tw.al_invoices_word}` : ''}`
     case 'transfer_item':
       return `${m.item_name ?? tw.al_item_word} → ${tw.al_table} ${m.to_table ?? '?'}`
     case 'pay_later':
@@ -261,6 +276,7 @@ export default function AuditLogPage() {
     al_item_word: t.al_item_word,
     al_settings_word: t.al_settings_word,
     al_record_word: t.al_record_word,
+    al_invoices_word: t.al_invoices_word,
     entityMap: {
       menu_item: t.al_ent_menu_item,
       menu_category: t.al_ent_menu_category,
