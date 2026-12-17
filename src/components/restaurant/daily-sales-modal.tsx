@@ -1,8 +1,12 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Printer, Loader2, BarChart2, CheckCircle2, AlertCircle } from 'lucide-react'
+import { X, Printer, Loader2, BarChart2, CheckCircle2, AlertCircle, Moon, FolderOpen } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { usePermissions } from '@/lib/permissions/PermissionsContext'
+import {
+  backupFileName, backupMode, ensureBackupFolderAccess, getBackupFolder, saveBackupFile,
+} from '@/lib/backupFolder'
 import { enqueuePrint } from '@/lib/printQueue'
 import { sendPrinterBytes } from '@/lib/sendToPrinter'
 import { useLanguage } from '@/lib/i18n/LanguageContext'
@@ -32,6 +36,23 @@ interface InvoiceRow {
 }
 
 interface ExpenseRow { id: string; amount: number }
+
+// GET /api/restaurant/close-day — shown before the day is closed
+interface CloseInfo {
+  open_orders: number
+  open_tables: number
+  backup_password_set: boolean | null
+  edition: 'online' | 'offline'
+}
+// POST /api/restaurant/close-day
+interface CloseResult {
+  mode?: 'file' | 'local'
+  data?: string
+  file?: string
+  uploaded?: boolean | null
+  summary?: { open_orders?: number; open_tables?: number }
+  error?: string
+}
 
 interface Props {
   restaurantId: string
@@ -70,6 +91,27 @@ function DoubleLine() {
   return <div className="my-1.5 border-t-2 border-double border-gray-600" />
 }
 
+// The business day runs from the configured start time to the same time the
+// next day — a restaurant open past midnight sets this later than 00:00 so a
+// 1am sale still counts toward the day that's still open.
+function businessDayRange(dayStartTime: string, date?: string): { start: Date; end: Date } {
+  const [dayStartH, dayStartM] = dayStartTime.split(':').map(Number)
+  let start: Date
+  if (date) {
+    // A specific past day was picked — anchor to it exactly, no "hasn't
+    // started yet" rollback (that only applies to the live/open day).
+    const [y, mo, d] = date.split('-').map(Number)
+    start = new Date(y, mo - 1, d, dayStartH || 0, dayStartM || 0, 0, 0)
+  } else {
+    start = new Date()
+    start.setHours(dayStartH || 0, dayStartM || 0, 0, 0)
+    if (new Date() < start) start.setDate(start.getDate() - 1)
+  }
+  const end = new Date(start)
+  end.setDate(end.getDate() + 1)
+  return { start, end }
+}
+
 // ── Main component ────────────────────────────────────────────
 export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '00:00', date, formatPrice, onClose }: Props) {
   const { t, lang } = useLanguage()
@@ -86,27 +128,19 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
   const [printStatus, setPrintStatus] = useState<'idle' | 'sending' | 'ok' | 'error'>('idle')
   const [printError,  setPrintError]  = useState('')
 
+  // Close day & backup
+  const { can } = usePermissions()
+  const canCloseDay = can('dashboard.btn_close_day')
+  const [closeStep, setCloseStep]     = useState<'idle' | 'checking' | 'confirm' | 'working' | 'done' | 'error'>('idle')
+  const [closeInfo, setCloseInfo]     = useState<CloseInfo | null>(null)
+  const [closeFolder, setCloseFolder] = useState<string | null>(null)
+  const [closeMsg, setCloseMsg]       = useState('')
+  const [closeNote, setCloseNote]     = useState('')
+
   useEffect(() => {
     const load = async () => {
-      const now = new Date()
       const [dayStartH, dayStartM] = dayStartTime.split(':').map(Number)
-
-      // The business day runs from the configured start time to the same time
-      // the next day — a restaurant open past midnight sets this later than
-      // 00:00 so a 1am sale still counts toward the day that's still open.
-      let start: Date
-      if (date) {
-        // A specific past day was picked — anchor to it exactly, no "hasn't
-        // started yet" rollback (that only applies to the live/open day).
-        const [y, mo, d] = date.split('-').map(Number)
-        start = new Date(y, mo - 1, d, dayStartH || 0, dayStartM || 0, 0, 0)
-      } else {
-        start = new Date()
-        start.setHours(dayStartH || 0, dayStartM || 0, 0, 0)
-        if (now < start) start.setDate(start.getDate() - 1)
-      }
-      const end = new Date(start)
-      end.setDate(end.getDate() + 1)
+      const { start, end } = businessDayRange(dayStartTime, date)
 
       const monthStart = new Date(start.getFullYear(), start.getMonth(), 1, dayStartH || 0, dayStartM || 0, 0, 0)
 
@@ -338,6 +372,70 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
     if (!hw) handlePrint()
   }
 
+  // ── Close the business day: backup file → this device's backup folder ──
+  const pad2 = (n: number) => String(n).padStart(2, '0')
+  const businessDateIso = `${businessDate.getFullYear()}-${pad2(businessDate.getMonth() + 1)}-${pad2(businessDate.getDate())}`
+
+  const openCloseDay = async () => {
+    setCloseMsg('')
+    setCloseNote('')
+    setCloseInfo(null)
+    setCloseStep('checking')
+    try {
+      const [res, folder] = await Promise.all([
+        fetch('/api/restaurant/close-day', { cache: 'no-store' }),
+        backupMode() === 'download' ? Promise.resolve(null) : getBackupFolder().catch(() => null),
+      ])
+      const info = (await res.json().catch(() => null)) as CloseInfo | null
+      if (!res.ok || !info) throw new Error((info as { error?: string } | null)?.error ?? `HTTP ${res.status}`)
+      setCloseInfo(info)
+      setCloseFolder(folder)
+      setCloseStep('confirm')
+    } catch (e) {
+      setCloseMsg(t.dsr_close_day_failed.replace('{msg}', e instanceof Error ? e.message : String(e)))
+      setCloseStep('error')
+    }
+  }
+
+  const handleCloseDay = async () => {
+    const local = closeInfo?.edition === 'offline'
+    // Ask for folder access first: the browser only allows its prompt right after a click.
+    if (!local && !(await ensureBackupFolderAccess().catch(() => false))) {
+      setCloseMsg(t.dsr_close_day_denied)
+      setCloseStep('error')
+      return
+    }
+    setCloseStep('working')
+    try {
+      const { start, end } = businessDayRange(dayStartTime, date)
+      const res = await fetch('/api/restaurant/close-day', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ businessDate: businessDateIso, from: start.toISOString(), to: end.toISOString() }),
+      })
+      const json = (await res.json().catch(() => null)) as CloseResult | null
+      if (!res.ok || !json) throw new Error(json?.error ?? `HTTP ${res.status}`)
+
+      const notes: string[] = []
+      if (json.mode === 'local') {
+        setCloseMsg(t.dsr_close_day_local_done.replace('{file}', json.file ?? ''))
+        if (json.uploaded) notes.push(t.dsr_close_day_uploaded)
+      } else {
+        const bytes = Uint8Array.from(atob(json.data ?? ''), c => c.charCodeAt(0))
+        const where = await saveBackupFile(backupFileName(restaurantName, restaurantId, businessDateIso), bytes)
+        setCloseMsg(t.dsr_close_day_done.replace('{file}', where))
+        notes.push(t.dsr_close_day_encrypted)
+      }
+      const open = json.summary?.open_orders ?? 0
+      if (open > 0) notes.push(t.dsr_close_day_open_orders.replace('{n}', String(open)))
+      setCloseNote(notes.join(' '))
+      setCloseStep('done')
+    } catch (e) {
+      setCloseMsg(t.dsr_close_day_failed.replace('{msg}', e instanceof Error ? e.message : String(e)))
+      setCloseStep('error')
+    }
+  }
+
   return (
     <>
       {/* Print-only styles (no global pollution) */}
@@ -535,6 +633,103 @@ export function DailySalesModal({ restaurantId, restaurantName, dayStartTime = '
                 </div>
               )}
             </div>
+
+            {/* Close day & backup */}
+            {!loading && canCloseDay && (
+              <div className="shrink-0 px-4 py-3 bg-gray-100 border-t border-gray-200 space-y-2">
+                {closeStep === 'idle' && (
+                  <button
+                    onClick={openCloseDay}
+                    className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-500 active:scale-[0.98] transition-all"
+                  >
+                    <Moon className="w-4 h-4" />
+                    {t.dsr_close_day}
+                  </button>
+                )}
+
+                {closeStep === 'checking' && (
+                  <div className="flex items-center justify-center gap-2 py-2.5 text-sm font-semibold text-indigo-700">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    {t.dsr_checking}
+                  </div>
+                )}
+
+                {closeStep === 'confirm' && closeInfo && (
+                  <>
+                    <p className="text-sm font-bold text-gray-900">{t.dsr_close_day_title}</p>
+                    {closeInfo.open_tables > 0 && (
+                      <p className="flex items-start gap-1.5 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-300 rounded-lg px-2.5 py-1.5">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-px" />
+                        {t.dsr_close_day_open_tables.replace('{n}', String(closeInfo.open_tables))}
+                      </p>
+                    )}
+                    {closeInfo.edition === 'offline' ? (
+                      <p className="text-xs text-gray-600">{t.dsr_close_day_local_body}</p>
+                    ) : closeInfo.backup_password_set === false ? (
+                      <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5">
+                        {t.dsr_close_day_need_password}
+                      </p>
+                    ) : closeFolder ? (
+                      <>
+                        <p className="text-xs text-gray-600">
+                          {t.dsr_close_day_body.replace('{restaurant}', restaurantName ?? '').replace('{date}', numericDate)}
+                        </p>
+                        <p dir="ltr" className="flex items-center gap-1.5 text-xs font-mono text-gray-800 bg-white border border-gray-200 rounded-lg px-2.5 py-1.5 break-all">
+                          <FolderOpen className="w-3.5 h-3.5 shrink-0 text-gray-500" />
+                          {closeFolder}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                        {t.dsr_close_day_no_folder}
+                      </p>
+                    )}
+                    <div className="flex gap-2 pt-1">
+                      <button
+                        onClick={() => setCloseStep('idle')}
+                        className="flex-1 py-2 rounded-xl bg-gray-200 text-gray-700 text-sm font-semibold hover:bg-gray-300 transition-all"
+                      >
+                        {t.cancel}
+                      </button>
+                      <button
+                        onClick={handleCloseDay}
+                        disabled={closeInfo.edition === 'online' && closeInfo.backup_password_set === false}
+                        className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-500 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        <Moon className="w-4 h-4" />
+                        {t.dsr_close_day_confirm}
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                {closeStep === 'working' && (
+                  <div className="flex items-center justify-center gap-2 py-2.5 text-sm font-semibold text-indigo-700">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    {t.dsr_closing}
+                  </div>
+                )}
+
+                {(closeStep === 'done' || closeStep === 'error') && (
+                  <div
+                    className={`px-3 py-2 rounded-lg border text-xs space-y-1 ${
+                      closeStep === 'done' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-700'
+                    }`}
+                  >
+                    <p className="flex items-start gap-1.5 break-all">
+                      {closeStep === 'done' ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-px" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-px" />}
+                      <span>{closeMsg}</span>
+                    </p>
+                    {closeNote && <p className="text-amber-700">{closeNote}</p>}
+                    {closeStep === 'error' && (
+                      <button onClick={() => setCloseStep('idle')} className="underline font-semibold">
+                        {t.close}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </motion.div>
         </motion.div>
       </AnimatePresence>
