@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { serverError } from '@/lib/api-auth'
-import { openBackup } from '@/lib/backup/cgbak.server'
+import { openBackup, readBackupHeader } from '@/lib/backup/cgbak.server'
 import { DAY_CLOSE_FORMAT } from '@/lib/backup/dayClose.server'
 import { checkOwner, countFailure, isLocked, loadBackupKey, OWNER_CHECK_STATUS } from '@/lib/backup/ownerCheck.server'
 import { IS_OFFLINE_EDITION } from '@/lib/edition'
@@ -48,7 +48,13 @@ export async function POST(req: NextRequest) {
       if (owner !== 'ok') return bad(owner, OWNER_CHECK_STATUS[owner])
     }
 
-    const opened = await openBackup(Buffer.from(await file.arrayBuffer()), backupPassword, await loadBackupKey(rid))
+    const bytes = Buffer.from(await file.arrayBuffer())
+    // Another restaurant's file: say so before asking its password (the
+    // readable header is only a hint; the sealed copy is checked below).
+    const claimed = readBackupHeader(bytes)
+    if (claimed && claimed.header.rid !== rid) return bad('other_restaurant', 403)
+
+    const opened = await openBackup(bytes, backupPassword, await loadBackupKey(rid))
     if (!opened.ok) {
       if (opened.code === 'wrong_password') await countFailure(rid)
       return bad(opened.code, opened.code === 'wrong_password' ? 403 : 400)
